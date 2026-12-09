@@ -74,6 +74,12 @@ public partial class App : Application
         _tray.RestartServerRequested += () => _server.Restart();
         _tray.OpenSettingsRequested += () => OpenWithShell(SettingsStore.FilePath);
         _tray.OpenLogsRequested += () => OpenWithShell(Log.Directory);
+        _tray.ModelSelected += model => _controller.SwitchModel(model);
+        _tray.LanguageSelected += language => _controller.SetLanguage(language);
+        _tray.TranscriptModeSelected += mode => _controller.SetTranscriptMode(mode);
+        var autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt.exe"));
+        _tray.MenuStateProvider = () => _controller.GetMenuState() with { Autostart = SafeAutostartState(autostart) };
+        _tray.AutostartToggled += enable => ToggleAutostart(autostart, enable);
         _tray.SetState(TrayState.Loading, "서버 시작 중");
 
         _server.StatusChanged += status => Dispatcher.BeginInvoke(() => _controller.OnServerStatus(status));
@@ -125,6 +131,36 @@ public partial class App : Application
     {
         _hook?.Reinstall();
         Dispatcher.BeginInvoke(() => _controller?.OnResumeOrUnlock());
+    }
+
+    private static AutostartState SafeAutostartState(Autostart autostart)
+    {
+        try
+        {
+            return autostart.GetState();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"자동 실행 상태를 읽지 못함: {ex.Message}");
+            return AutostartState.Off;
+        }
+    }
+
+    private void ToggleAutostart(Autostart autostart, bool enable)
+    {
+        try
+        {
+            if (enable) autostart.Enable();
+            else autostart.Disable();
+            Log.Info(enable ? $"자동 실행 켬: {autostart.Command}" : "자동 실행 끔");
+            _overlay?.ShowStatus(OverlayKind.Info, enable ? "Windows 시작 시 자동 실행 켬" : "자동 실행 끔",
+                autoHide: TimeSpan.FromSeconds(1.5));
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"자동 실행 설정 실패: {ex.Message}");
+            _overlay?.ShowStatus(OverlayKind.Error, "자동 실행을 바꾸지 못함", ex.Message, TimeSpan.FromSeconds(4));
+        }
     }
 
     private static void OpenWithShell(string path)

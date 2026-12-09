@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Windows.Threading;
 using Voxt.Audio;
 using Voxt.Input;
@@ -215,7 +216,7 @@ internal sealed class DictationController : IDisposable
                 _overlay.ShowStatus(OverlayKind.Error, "서버가 준비되지 않음", "트레이에서 '마지막 녹음 다시 변환'으로 재시도", TimeSpan.FromSeconds(4));
                 return;
             }
-            string language = duration >= _settings.ShortClipSeconds ? _settings.Language : _settings.ShortClipLanguage;
+            string language = _settings.LanguageFor(duration);
             var timeout = TimeSpan.FromSeconds(_settings.Server.TimeoutBaseSeconds + _settings.Server.TimeoutPerAudioSecond * duration);
             long id = ++_requestCounter;
 
@@ -281,6 +282,68 @@ internal sealed class DictationController : IDisposable
     {
         _recording = false;
         _tick.Stop();
+    }
+
+    // ---------------- 트레이 설정 ----------------
+
+    /// <summary>트레이 메뉴를 열 때의 설정 상태 (자동 실행 상태는 App이 채운다).</summary>
+    public TrayMenuState GetMenuState() => new(
+        _settings.Server.Model,
+        ModelLockReason(),
+        _settings.Language,
+        $"자동 감지 ({_settings.ShortClipSeconds:0.#}초 미만은 {TrayIcon.LanguageName(_settings.ShortClipLanguage)})",
+        _settings.TranscriptMode,
+        AutostartState.Off);
+
+    private string? ModelLockReason()
+    {
+        if (!string.IsNullOrWhiteSpace(_settings.Server.Url)) return "외부 서버를 쓰는 중이라 바꿀 수 없음";
+        if (_recording || _machine.Phase != HotkeyPhase.Idle) return "녹음·변환 중에는 바꿀 수 없음";
+        return null;
+    }
+
+    /// <summary>모델을 바꾸고 서버를 다시 시작한다. 녹음·변환 중에는 막는다.</summary>
+    public void SwitchModel(string model)
+    {
+        if (ModelLockReason() is { } reason)
+        {
+            _overlay.ShowStatus(OverlayKind.Info, "모델을 바꾸지 못함", reason, TimeSpan.FromSeconds(2.5));
+            return;
+        }
+        if (string.Equals(model, _settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
+        Log.Info($"모델 전환: {_settings.Server.Model} → {model}");
+        _settings.Server.Model = model;
+        bool saved = SaveSetting(["server", "model"], model);
+        _readyAnnounced = false; // 준비되면 다시 알린다
+        if (saved) _overlay.ShowStatus(OverlayKind.Working, "모델 바꾸는 중", model, TimeSpan.FromMinutes(2));
+        _server.Restart();
+    }
+
+    public void SetLanguage(string language)
+    {
+        _settings.Language = language;
+        if (SaveSetting(["language"], language))
+            _overlay.ShowStatus(OverlayKind.Info, $"언어: {TrayIcon.LanguageName(language)}", autoHide: TimeSpan.FromSeconds(1.5));
+    }
+
+    public void SetTranscriptMode(string mode)
+    {
+        _settings.TranscriptMode = mode;
+        if (SaveSetting(["transcriptMode"], mode))
+            _overlay.ShowStatus(OverlayKind.Info, $"받아쓰기 방식: {mode}", autoHide: TimeSpan.FromSeconds(1.5));
+    }
+
+    /// <summary>설정 파일에 저장한다. 실패해도 이번 실행에는 적용된 상태로 둔다.</summary>
+    private bool SaveSetting(string[] keyPath, string value)
+    {
+        if (SettingsStore.TrySaveValue(keyPath, JsonValue.Create(value), out var error))
+        {
+            Log.Info($"설정 저장: {string.Join('.', keyPath)} = {value}");
+            return true;
+        }
+        Log.Warn($"설정 저장 실패 ({string.Join('.', keyPath)}): {error}");
+        _overlay.ShowStatus(OverlayKind.Warning, "설정을 저장하지 못함 (이번 실행에만 적용)", error, TimeSpan.FromSeconds(6));
+        return false;
     }
 
     // ---------------- 서버와 시스템 이벤트 ----------------

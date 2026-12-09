@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Voxt;
@@ -27,6 +28,12 @@ internal sealed class AppSettings
 
     public ServerSettings Server { get; set; } = new();
     public PasteSettings Paste { get; set; } = new();
+
+    /// <summary>녹음 길이에 맞는 언어. 자동 감지일 때만 짧은 녹음에 ShortClipLanguage를 쓴다 (짧으면 감지가 틀리기 쉬움).</summary>
+    public string LanguageFor(double durationSeconds) =>
+        string.Equals(Language, "auto", StringComparison.OrdinalIgnoreCase) && durationSeconds < ShortClipSeconds
+            ? ShortClipLanguage
+            : Language;
 }
 
 internal sealed class ServerSettings
@@ -118,6 +125,34 @@ internal static class SettingsStore
             error = $"설정 파일 형식이 잘못돼 기본값을 씁니다: {ex.Message}";
             return CreateDefaults();
         }
+    }
+
+    /// <summary>값 하나를 설정 파일에 저장한다 (트레이 메뉴). 다른 값과 주석은 그대로 둔다.</summary>
+    public static bool TrySaveValue(IReadOnlyList<string> keyPath, JsonNode? value, out string? error) =>
+        TrySaveValue(FilePath, keyPath, value, out error);
+
+    public static bool TrySaveValue(string path, IReadOnlyList<string> keyPath, JsonNode? value, out string? error)
+    {
+        error = null;
+        try
+        {
+            string json = File.Exists(path) ? File.ReadAllText(path) : "{}";
+            string updated = JsonValuePatcher.SetValue(json, keyPath, value);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string temp = path + ".tmp";
+            File.WriteAllText(temp, updated);
+            File.Move(temp, path, overwrite: true);
+            return true;
+        }
+        catch (JsonException ex)
+        {
+            error = $"설정 파일 형식이 잘못됐습니다: {ex.Message}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = $"설정 파일에 쓰지 못했습니다: {ex.Message}";
+        }
+        return false;
     }
 
     public static AppSettings CreateDefaults()

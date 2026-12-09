@@ -9,6 +9,17 @@ internal enum TrayState { Idle, Recording, Working, Loading, Error }
 
 internal sealed record HistoryItem(DateTime Time, string Text);
 
+/// <summary>메뉴를 열 때의 설정 상태.</summary>
+/// <param name="ModelLockReason">모델을 바꿀 수 없을 때 그 이유 (녹음·변환 중, 외부 서버).</param>
+/// <param name="AutoLanguageLabel">"자동 감지" 항목 이름 (짧은 녹음 규칙 포함).</param>
+internal sealed record TrayMenuState(
+    string Model,
+    string? ModelLockReason,
+    string Language,
+    string AutoLanguageLabel,
+    string TranscriptMode,
+    AutostartState Autostart);
+
 /// <summary>트레이 아이콘과 메뉴. 아이콘 색: 대기(회색) / 녹음(빨강) / 변환(주황) / 로딩(파랑) / 오류(진한 빨강 + 느낌표).</summary>
 internal sealed class TrayIcon : IDisposable
 {
@@ -17,6 +28,10 @@ internal sealed class TrayIcon : IDisposable
     private readonly Forms.ToolStripMenuItem _statusItem = new() { Enabled = false };
     private readonly Forms.ToolStripMenuItem _historyItem = new("최근 기록 다시 복사");
     private readonly Forms.ToolStripMenuItem _retryItem = new("마지막 녹음 다시 변환");
+    private readonly Forms.ToolStripMenuItem _modelItem = new("모델");
+    private readonly Forms.ToolStripMenuItem _languageItem = new("언어");
+    private readonly Forms.ToolStripMenuItem _modeItem = new("받아쓰기 방식");
+    private readonly Forms.ToolStripMenuItem _autostartItem = new("Windows 시작 시 자동 실행");
     private readonly Dictionary<TrayState, Icon> _icons = [];
     private readonly List<IntPtr> _iconHandles = [];
 
@@ -26,6 +41,14 @@ internal sealed class TrayIcon : IDisposable
     public event Action? OpenSettingsRequested;
     public event Action? OpenLogsRequested;
     public event Action? ExitRequested;
+    public event Action<string>? ModelSelected;
+    public event Action<string>? LanguageSelected;
+    public event Action<string>? TranscriptModeSelected;
+    /// <summary>true면 켜기, false면 끄기.</summary>
+    public event Action<bool>? AutostartToggled;
+
+    /// <summary>메뉴를 열 때 현재 설정을 가져온다.</summary>
+    public Func<TrayMenuState>? MenuStateProvider { get; set; }
 
     /// <summary>메뉴를 열 때 최근 기록을 가져온다 (최신순).</summary>
     public Func<IReadOnlyList<HistoryItem>> HistoryProvider { get; set; } = () => [];
@@ -43,6 +66,12 @@ internal sealed class TrayIcon : IDisposable
         _retryItem.Click += (_, _) => RetryLastRequested?.Invoke();
         _menu.Items.Add(_retryItem);
         _menu.Items.Add(new Forms.ToolStripSeparator());
+        _menu.Items.Add(_modelItem);
+        _menu.Items.Add(_languageItem);
+        _menu.Items.Add(_modeItem);
+        _menu.Items.Add(new Forms.ToolStripSeparator());
+        _autostartItem.Click += (_, _) => AutostartToggled?.Invoke(!_autostartItem.Checked);
+        _menu.Items.Add(_autostartItem);
         _menu.Items.Add(new Forms.ToolStripMenuItem("서버 다시 시작", null, (_, _) => RestartServerRequested?.Invoke()));
         _menu.Items.Add(new Forms.ToolStripMenuItem("설정 파일 열기", null, (_, _) => OpenSettingsRequested?.Invoke()));
         _menu.Items.Add(new Forms.ToolStripMenuItem("로그 폴더 열기", null, (_, _) => OpenLogsRequested?.Invoke()));
@@ -64,11 +93,78 @@ internal sealed class TrayIcon : IDisposable
         _statusItem.Text = text.Length > 80 ? text[..80] + "…" : text;
     }
 
+    private static readonly (string Value, string Label)[] ModelChoices =
+        [("2.0", "2.0 · 정확 (GPU 권장)"), ("nano", "nano · 가벼움 (CPU에서도 빠름)")];
+
+    private static readonly (string Value, string Label)[] ModeChoices =
+        [("clean", "clean · 군더더기 정리"), ("verbatim", "verbatim · 말한 그대로")];
+
     private void RebuildDynamicItems()
     {
         _retryItem.Enabled = CanRetry();
-        foreach (Forms.ToolStripItem item in _historyItem.DropDownItems) item.Dispose();
-        _historyItem.DropDownItems.Clear();
+        RebuildHistory();
+        if (MenuStateProvider?.Invoke() is not { } state) return;
+
+        _modelItem.Text = $"모델: {state.Model}";
+        FillChoices(_modelItem, ModelChoices, state.Model, state.ModelLockReason, v => ModelSelected?.Invoke(v));
+
+        (string Value, string Label)[] languages = [("auto", state.AutoLanguageLabel), ("ko", "한국어"), ("en", "English")];
+        _languageItem.Text = $"언어: {LanguageName(state.Language)}";
+        FillChoices(_languageItem, languages, state.Language, null, v => LanguageSelected?.Invoke(v));
+
+        _modeItem.Text = $"받아쓰기 방식: {state.TranscriptMode}";
+        FillChoices(_modeItem, ModeChoices, state.TranscriptMode, null, v => TranscriptModeSelected?.Invoke(v));
+
+        _autostartItem.Checked = state.Autostart == AutostartState.On;
+        _autostartItem.Text = state.Autostart switch
+        {
+            AutostartState.OtherPath => "Windows 시작 시 자동 실행 (다른 위치의 voxt가 등록됨)",
+            AutostartState.DisabledInTaskManager => "Windows 시작 시 자동 실행 (작업 관리자에서 꺼짐)",
+            _ => "Windows 시작 시 자동 실행",
+        };
+    }
+
+    public static string LanguageName(string code) => code.ToLowerInvariant() switch
+    {
+        "auto" => "자동",
+        "ko" => "한국어",
+        "en" => "English",
+        _ => code,
+    };
+
+    /// <summary>하위 메뉴를 선택지로 채운다. 설정 파일에만 있는 값이면 맨 위에 표시한다.</summary>
+    private static void FillChoices(Forms.ToolStripMenuItem parent, IEnumerable<(string Value, string Label)> choices,
+        string current, string? lockReason, Action<string> onSelect)
+    {
+        ClearDropDown(parent);
+        bool found = false;
+        foreach (var (value, label) in choices)
+        {
+            bool isCurrent = string.Equals(value, current, StringComparison.OrdinalIgnoreCase);
+            found |= isCurrent;
+            var item = new Forms.ToolStripMenuItem(label) { Checked = isCurrent, Enabled = lockReason is null };
+            if (!isCurrent) item.Click += (_, _) => onSelect(value);
+            parent.DropDownItems.Add(item);
+        }
+        if (!found)
+            parent.DropDownItems.Insert(0, new Forms.ToolStripMenuItem($"{current} (설정 파일)") { Checked = true, Enabled = false });
+        if (lockReason is not null)
+        {
+            parent.DropDownItems.Insert(0, new Forms.ToolStripSeparator());
+            parent.DropDownItems.Insert(0, new Forms.ToolStripMenuItem(lockReason) { Enabled = false });
+        }
+    }
+
+    private static void ClearDropDown(Forms.ToolStripMenuItem parent)
+    {
+        var items = parent.DropDownItems.Cast<Forms.ToolStripItem>().ToList();
+        parent.DropDownItems.Clear();
+        foreach (var item in items) item.Dispose();
+    }
+
+    private void RebuildHistory()
+    {
+        ClearDropDown(_historyItem);
         var history = HistoryProvider();
         _historyItem.Enabled = history.Count > 0;
         foreach (var entry in history)

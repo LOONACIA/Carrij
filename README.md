@@ -32,13 +32,14 @@ dotnet build -c Release
 - Enter는 누르지 않는다. 붙여넣은 내용을 확인한 뒤 직접 보낸다
 - 관리자 권한 창에는 붙여넣을 수 없어 클립보드에만 넣는다 (Ctrl+V로 직접 붙여넣기)
 - 원래 클립보드 내용(텍스트·이미지·파일 목록)은 붙여넣은 뒤 되돌린다. 받아쓴 텍스트는 Win+V 기록에 남지 않는다
-- 트레이 메뉴: 최근 기록 다시 복사, 마지막 녹음 다시 변환, 서버 다시 시작, 설정 파일·로그 폴더 열기
+- 트레이 메뉴: 최근 기록 다시 복사, 마지막 녹음 다시 변환, 모델(2.0/nano)·언어·받아쓰기 방식(clean/verbatim) 바꾸기, Windows 시작 시 자동 실행, 서버 다시 시작, 설정 파일·로그 폴더 열기
+- 트레이에서 바꾼 값은 `settings.json`에 바로 저장된다 (파일의 주석과 다른 값은 그대로 둔다). 모델을 바꾸면 서버가 다시 시작된다
 
 트레이 아이콘 색: 회색 대기 · 빨강 녹음 · 주황 변환 · 파랑 로딩 · 진한 빨강(!) 오류
 
 ## 설정
 
-`%LOCALAPPDATA%\voxt\settings.json` (처음 실행할 때 기본값으로 만든다. 바꾼 뒤에는 voxt를 다시 시작)
+`%LOCALAPPDATA%\voxt\settings.json` (처음 실행할 때 기본값으로 만든다. 파일을 직접 고쳤으면 voxt를 다시 시작)
 
 ```jsonc
 {
@@ -46,7 +47,7 @@ dotnet build -c Release
   "holdThresholdMs": 300,           // 이보다 짧게 누르면 탭 모드
   "shortClipSeconds": 4,            // 이보다 짧은 녹음은 언어를 shortClipLanguage로 지정
   "shortClipLanguage": "ko",
-  "language": "auto",
+  "language": "auto",              // auto, ko, en 등. auto일 때만 짧은 녹음 규칙 적용
   "transcriptMode": "clean",        // clean 또는 verbatim
   "server": {
     "model": "2.0",                 // 2.0, nano 또는 Hugging Face 모델 ID
