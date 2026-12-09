@@ -1,0 +1,42 @@
+[project]
+name = "voxt-server"
+version = "0.1.0"
+description = "Local speech-to-text server for voxt (Cohere Transcribe 2)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch==2.15.0",
+    # Cohere Transcribe 2 support is only on transformers main for now; pinned to a full commit SHA.
+    "transformers @ git+https://github.com/huggingface/transformers@61a74f023997861252da227d113bb57c18e03067",
+    "accelerate",
+    "numpy",
+    "soundfile>=0.13.0",
+    "soxr",
+    "fastapi>=0.166.0",
+    "uvicorn>=0.56.0",
+    "python-multipart>=0.0.34",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+spike = [
+    "sounddevice",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu132" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
