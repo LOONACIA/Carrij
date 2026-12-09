@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Voxt.Tests/Voxt.Tests.csproj" />
+  <Project Path="Voxt/Voxt.csproj" />
+</Solution>

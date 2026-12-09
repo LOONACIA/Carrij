@@ -1,0 +1,131 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Voxt;
+
+/// <summary>기기별 설정. %LOCALAPPDATA%\voxt\settings.json (없으면 기본값으로 만든다).</summary>
+internal sealed class AppSettings
+{
+    /// <summary>단축키 조합. 키 이름은 Ctrl, Win, Alt, Shift (좌우 구분: LCtrl, RWin 등), F1~F24, 0x가상키코드.</summary>
+    public List<string> Hotkey { get; set; } = ["Ctrl", "Win"];
+
+    /// <summary>이보다 짧게 눌렀다 떼면 탭(토글) 모드, 길면 홀드 모드.</summary>
+    public int HoldThresholdMs { get; set; } = 300;
+
+    public double MinRecordingSeconds { get; set; } = 0.5;
+    public double MaxRecordingSeconds { get; set; } = 300;
+
+    /// <summary>이보다 짧은 녹음은 언어 자동 감지 대신 ShortClipLanguage로 지정한다 (모델 카드 권장).</summary>
+    public double ShortClipSeconds { get; set; } = 4;
+    public string ShortClipLanguage { get; set; } = "ko";
+    public string Language { get; set; } = "auto";
+
+    /// <summary>clean 또는 verbatim.</summary>
+    public string TranscriptMode { get; set; } = "clean";
+
+    public int HistorySize { get; set; } = 10;
+
+    public ServerSettings Server { get; set; } = new();
+    public PasteSettings Paste { get; set; } = new();
+}
+
+internal sealed class ServerSettings
+{
+    /// <summary>외부 서버 주소. 지정하면 서버를 직접 실행하지 않는다 (예: http://127.0.0.1:8765).</summary>
+    public string? Url { get; set; }
+
+    /// <summary>외부 서버의 토큰 (VOXT_TOKEN).</summary>
+    public string? Token { get; set; }
+
+    /// <summary>server 폴더 경로. 비우면 실행 파일 위쪽 폴더에서 찾는다.</summary>
+    public string? Directory { get; set; }
+
+    /// <summary>2.0, nano 또는 Hugging Face 모델 ID.</summary>
+    public string Model { get; set; } = "2.0";
+
+    /// <summary>auto, cuda, cpu.</summary>
+    public string Device { get; set; } = "auto";
+
+    public int? Threads { get; set; }
+
+    /// <summary>변환 시간 제한 = 기본 + 녹음 길이(초) × 초당 추가.</summary>
+    public double TimeoutBaseSeconds { get; set; } = 20;
+    public double TimeoutPerAudioSecond { get; set; } = 0.5;
+
+    /// <summary>서버가 예기치 않게 종료됐을 때 5분 안에 자동으로 다시 시작하는 최대 횟수.</summary>
+    public int MaxAutoRestarts { get; set; } = 3;
+}
+
+internal sealed class PasteSettings
+{
+    /// <summary>false면 붙여넣지 않고 클립보드에만 넣는다.</summary>
+    public bool AutoPaste { get; set; } = true;
+
+    public bool RestoreClipboard { get; set; } = true;
+
+    /// <summary>Ctrl+V를 보낸 뒤 원래 클립보드를 되돌리기까지 기다리는 시간.</summary>
+    public int RestoreDelayMs { get; set; } = 500;
+
+    /// <summary>붙여넣기 전에 Ctrl·Win 등이 떼어지기를 기다리는 최대 시간.</summary>
+    public int ModifierReleaseTimeoutMs { get; set; } = 1500;
+}
+
+internal static class SettingsStore
+{
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+    };
+
+    public static string DataDirectory { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "voxt");
+
+    public static string FilePath { get; } = Path.Combine(DataDirectory, "settings.json");
+
+    /// <summary>설정을 읽는다. 파일이 없으면 기본값으로 만들고, 형식이 틀리면 기본값을 쓰되 파일은 건드리지 않는다.</summary>
+    public static AppSettings Load(out string? error) => Load(FilePath, out error);
+
+    public static AppSettings Load(string path, out string? error)
+    {
+        error = null;
+        if (!File.Exists(path))
+        {
+            var created = CreateDefaults();
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, JsonSerializer.Serialize(created, Options));
+            }
+            catch (Exception ex)
+            {
+                error = $"설정 파일을 만들지 못했습니다: {ex.Message}";
+            }
+            return created;
+        }
+        try
+        {
+            var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options) ?? CreateDefaults();
+            loaded.Server ??= new ServerSettings();
+            loaded.Paste ??= new PasteSettings();
+            return loaded;
+        }
+        catch (Exception ex)
+        {
+            error = $"설정 파일 형식이 잘못돼 기본값을 씁니다: {ex.Message}";
+            return CreateDefaults();
+        }
+    }
+
+    public static AppSettings CreateDefaults()
+    {
+        var settings = new AppSettings();
+        // NVIDIA 드라이버가 없으면(노트북) CPU로도 빠른 nano를 기본으로
+        if (!File.Exists(Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe")))
+            settings.Server.Model = "nano";
+        return settings;
+    }
+}

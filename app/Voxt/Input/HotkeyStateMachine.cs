@@ -1,0 +1,265 @@
+namespace Voxt.Input;
+
+internal enum HotkeyAction
+{
+    None,
+    /// <summary>단축키가 눌려 녹음을 시작한다 (홀드인지 탭인지는 아직 모름).</summary>
+    Start,
+    /// <summary>짧게 눌렀다 떼서 탭 모드로 녹음을 계속한다.</summary>
+    EnterToggle,
+    /// <summary>녹음을 끝내고 변환한다.</summary>
+    Stop,
+    /// <summary>녹음을 취소한다.</summary>
+    Cancel,
+    /// <summary>변환 중에 단축키를 눌렀다.</summary>
+    Busy,
+}
+
+internal enum HotkeyPhase
+{
+    Idle,
+    /// <summary>단축키를 누른 채 녹음 중.</summary>
+    Pressed,
+    /// <summary>탭으로 시작해 키를 뗀 채 녹음 중.</summary>
+    Toggled,
+    /// <summary>변환 중. 끝나면 외부에서 <see cref="HotkeyStateMachine.SetIdle"/>를 부른다.</summary>
+    Busy,
+}
+
+/// <param name="Swallow">true면 이 키 이벤트를 다른 앱에 넘기지 않는다.</param>
+/// <param name="InjectMask">true면 Win/Alt를 뗄 때 시작 메뉴·메뉴 막대가 열리지 않도록 더미 키를 주입한다.</param>
+internal readonly record struct KeyResult(bool Swallow, HotkeyAction Action, bool InjectMask = false, string? Reason = null);
+
+/// <summary>
+/// 단축키(기본 Ctrl+Win) 홀드·탭 판정. 키보드 훅 스레드에서 불리므로 빠르고 스레드에 안전해야 한다.
+/// 키 이벤트는 가로채지 않고 통과시키며, 녹음 중의 Esc만 down부터 짝이 되는 up까지 소비한다.
+/// </summary>
+internal sealed class HotkeyStateMachine
+{
+    public const int VK_ESCAPE = 0x1B;
+
+    /// <summary>
+    /// 추적하지 않는 키. 한국어 키보드의 한/영·한자 키처럼 key up을 보내지 않는 입력기 키가 있어서,
+    /// 추적하면 "계속 눌린 키"로 남아 단축키를 막는다. (VK_HANGUL, VK_IME_ON, VK_JUNJA, VK_FINAL, VK_HANJA,
+    /// VK_IME_OFF, VK_CONVERT, VK_NONCONVERT, VK_PROCESSKEY, VK_PACKET, 0xFF)
+    /// </summary>
+    private static readonly HashSet<int> Untracked = [0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0xE5, 0xE7, 0xFF];
+
+    /// <summary>함께 눌려 있으면 "다른 단축키"로 보는 수정키 (Shift, Ctrl, Alt, Win).</summary>
+    private static readonly HashSet<int> ModifierKeys = [0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C];
+
+    private readonly int[][] _groups;
+    private readonly HashSet<int> _comboKeys;
+    private readonly bool _needsMask;
+    private readonly int _holdThresholdMs;
+    private readonly Func<int, bool>? _isPhysicallyDown;
+    private readonly HashSet<int> _down = [];
+    private readonly Lock _gate = new();
+    private HotkeyPhase _phase = HotkeyPhase.Idle;
+    private long _pressedAt;
+    private bool _swallowingEsc;
+
+    /// <param name="isPhysicallyDown">
+    /// 놓친 key up(잠금 화면 전환 등) 때문에 눌린 키 목록이 틀어지지 않도록, 새 키가 눌릴 때 나머지 키를 실제 상태로 다시 확인한다.
+    /// </param>
+    public HotkeyStateMachine(Hotkey hotkey, int holdThresholdMs, Func<int, bool>? isPhysicallyDown = null)
+    {
+        _groups = hotkey.Groups;
+        _comboKeys = [.. _groups.SelectMany(g => g)];
+        _needsMask = hotkey.NeedsMenuMask;
+        _holdThresholdMs = holdThresholdMs;
+        _isPhysicallyDown = isPhysicallyDown;
+    }
+
+    public HotkeyPhase Phase
+    {
+        get { lock (_gate) return _phase; }
+    }
+
+    public KeyResult OnKey(int vk, bool isDown, long nowMs)
+    {
+        if (Untracked.Contains(vk)) return default;
+        lock (_gate)
+        {
+            bool repeat = isDown && _down.Contains(vk);
+            if (isDown)
+            {
+                if (!repeat) PruneStale(vk);
+                _down.Add(vk);
+            }
+            else
+            {
+                _down.Remove(vk);
+            }
+
+            if (vk == VK_ESCAPE) return OnEscape(isDown);
+
+            bool fresh = isDown && !repeat;
+            switch (_phase)
+            {
+                case HotkeyPhase.Idle:
+                    if (fresh && ComboJustFormed(vk))
+                    {
+                        _phase = HotkeyPhase.Pressed;
+                        _pressedAt = nowMs;
+                        return new KeyResult(false, HotkeyAction.Start, _needsMask);
+                    }
+                    if (fresh && BlockedBy(vk) is { } blocker)
+                        return new KeyResult(false, HotkeyAction.None, Reason: $"단축키 무시: 다른 수정키가 눌려 있음 ({blocker})");
+                    break;
+
+                case HotkeyPhase.Pressed:
+                    if (fresh && !_comboKeys.Contains(vk))
+                    {
+                        // Ctrl+Win+D 같은 Windows 단축키: 녹음만 취소하고 키는 그대로 통과
+                        _phase = HotkeyPhase.Idle;
+                        return new KeyResult(false, HotkeyAction.Cancel, Reason: "다른 키를 눌러 취소됨");
+                    }
+                    if (!isDown && _comboKeys.Contains(vk) && !ComboHeld())
+                    {
+                        if (nowMs - _pressedAt < _holdThresholdMs)
+                        {
+                            _phase = HotkeyPhase.Toggled;
+                            return new KeyResult(false, HotkeyAction.EnterToggle);
+                        }
+                        _phase = HotkeyPhase.Busy;
+                        return new KeyResult(false, HotkeyAction.Stop);
+                    }
+                    break;
+
+                case HotkeyPhase.Toggled:
+                    if (fresh && ComboJustFormed(vk))
+                    {
+                        _phase = HotkeyPhase.Busy;
+                        return new KeyResult(false, HotkeyAction.Stop, _needsMask);
+                    }
+                    break;
+
+                case HotkeyPhase.Busy:
+                    if (fresh && ComboJustFormed(vk))
+                        return new KeyResult(false, HotkeyAction.Busy, _needsMask);
+                    break;
+            }
+            return default;
+        }
+    }
+
+    private KeyResult OnEscape(bool isDown)
+    {
+        if (isDown)
+        {
+            if (_phase is HotkeyPhase.Pressed or HotkeyPhase.Toggled)
+            {
+                _phase = HotkeyPhase.Idle;
+                _swallowingEsc = true;
+                return new KeyResult(true, HotkeyAction.Cancel, Reason: "Esc로 취소됨");
+            }
+            // 소비한 Esc의 자동 반복
+            if (_swallowingEsc) return new KeyResult(true, HotkeyAction.None);
+            return default;
+        }
+        if (_swallowingEsc)
+        {
+            _swallowingEsc = false;
+            return new KeyResult(true, HotkeyAction.None);
+        }
+        return default;
+    }
+
+    /// <summary>변환이 끝났거나 녹음을 버렸을 때. Busy일 때만 Idle로 돌아간다.</summary>
+    public void SetIdle()
+    {
+        lock (_gate)
+        {
+            if (_phase == HotkeyPhase.Busy) _phase = HotkeyPhase.Idle;
+        }
+    }
+
+    /// <summary>녹음 시작 실패, 마이크 분리, 절전 등. 녹음 중일 때만 Idle로 돌아간다.</summary>
+    public bool CancelRecording()
+    {
+        lock (_gate)
+        {
+            if (_phase is not (HotkeyPhase.Pressed or HotkeyPhase.Toggled)) return false;
+            _phase = HotkeyPhase.Idle;
+            return true;
+        }
+    }
+
+    /// <summary>최대 녹음 길이에 도달했을 때. 녹음 중이었으면 Busy로 바꾸고 true.</summary>
+    public bool ForceStop()
+    {
+        lock (_gate)
+        {
+            if (_phase is not (HotkeyPhase.Pressed or HotkeyPhase.Toggled)) return false;
+            _phase = HotkeyPhase.Busy;
+            return true;
+        }
+    }
+
+    /// <summary>단축키 없이 변환을 시작할 때(마지막 녹음 다시 변환). Idle이었으면 Busy로 바꾸고 true.</summary>
+    public bool TryEnterBusy()
+    {
+        lock (_gate)
+        {
+            if (_phase != HotkeyPhase.Idle) return false;
+            _phase = HotkeyPhase.Busy;
+            return true;
+        }
+    }
+
+    /// <summary>절전 복귀·잠금 해제 때 키 상태를 초기화한다. 변환 중이면 Busy는 유지한다.</summary>
+    public void Reset()
+    {
+        lock (_gate)
+        {
+            _down.Clear();
+            _swallowingEsc = false;
+            if (_phase != HotkeyPhase.Busy) _phase = HotkeyPhase.Idle;
+        }
+    }
+
+    private bool ComboHeld()
+    {
+        foreach (var group in _groups)
+        {
+            bool any = false;
+            foreach (var key in group)
+            {
+                if (_down.Contains(key)) { any = true; break; }
+            }
+            if (!any) return false;
+        }
+        return true;
+    }
+
+    private bool ComboJustFormed(int vk) => _comboKeys.Contains(vk) && ComboHeld() && OtherModifiers().Count == 0;
+
+    /// <summary>조합은 성립했지만 다른 수정키 때문에 무시될 때 그 키들 (진단 로그용).</summary>
+    private string? BlockedBy(int vk)
+    {
+        if (!_comboKeys.Contains(vk) || !ComboHeld()) return null;
+        var others = OtherModifiers();
+        return others.Count == 0 ? null : string.Join(",", others.Select(k => $"0x{k:X2}"));
+    }
+
+    /// <summary>
+    /// Ctrl+Shift+Win처럼 조합 밖의 수정키가 함께 눌려 있으면 다른 단축키로 본다.
+    /// 일반 키는 보지 않는다 (key up을 놓친 키가 단축키를 영원히 막지 않도록).
+    /// </summary>
+    private List<int> OtherModifiers()
+    {
+        var others = new List<int>();
+        foreach (var key in _down)
+        {
+            if (!_comboKeys.Contains(key) && ModifierKeys.Contains(key)) others.Add(key);
+        }
+        return others;
+    }
+
+    private void PruneStale(int currentVk)
+    {
+        if (_isPhysicallyDown is null || _down.Count == 0) return;
+        _down.RemoveWhere(k => k != currentVk && !_isPhysicallyDown(k));
+    }
+}

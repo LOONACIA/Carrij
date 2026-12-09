@@ -1,0 +1,162 @@
+using System.Diagnostics;
+using System.Windows;
+using Microsoft.Win32;
+using Voxt.Audio;
+using Voxt.Input;
+using Voxt.Output;
+using Voxt.Server;
+using Voxt.UI;
+
+namespace Voxt;
+
+public partial class App : Application
+{
+    private Mutex? _singleInstance;
+    private TranscriptionClient? _client;
+    private ServerHost? _server;
+    private KeyboardHook? _hook;
+    private ClipboardPaster? _paster;
+    private OverlayWindow? _overlay;
+    private TrayIcon? _tray;
+    private DictationController? _controller;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _singleInstance = new Mutex(true, @"Local\voxt-single-instance", out bool created);
+        if (!created)
+        {
+            MessageBox.Show("voxt가 이미 실행 중입니다. 트레이 아이콘을 확인하세요.", "voxt", MessageBoxButton.OK, MessageBoxImage.Information);
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            Shutdown();
+            return;
+        }
+
+        Log.Init(Path.Combine(SettingsStore.DataDirectory, "logs"));
+        Log.Info($"voxt 시작 (v{typeof(App).Assembly.GetName().Version})");
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Log.Error("처리되지 않은 UI 오류", args.Exception);
+            args.Handled = true;
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Error("처리되지 않은 오류", args.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            Log.Error("관찰되지 않은 작업 오류", args.Exception);
+            args.SetObserved();
+        };
+
+        var settings = SettingsStore.Load(out var settingsError);
+        if (settingsError is not null) Log.Warn(settingsError);
+        Hotkey hotkey;
+        try
+        {
+            hotkey = Hotkey.Parse(settings.Hotkey);
+        }
+        catch (FormatException ex)
+        {
+            Log.Warn($"단축키 설정 오류, 기본값 사용: {ex.Message}");
+            settingsError ??= $"단축키 설정 오류: {ex.Message}";
+            hotkey = Hotkey.Default;
+        }
+
+        _overlay = new OverlayWindow();
+        _tray = new TrayIcon();
+        _paster = new ClipboardPaster();
+        _client = new TranscriptionClient();
+        _server = new ServerHost(settings.Server, _client);
+        var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs, KeyboardHook.IsPhysicallyDown);
+        _controller = new DictationController(settings, machine, hotkey, _server, _client, new AudioRecorder(), _paster,
+            _overlay, _tray, Dispatcher);
+
+        _tray.ExitRequested += () => Shutdown();
+        _tray.RestartServerRequested += () => _server.Restart();
+        _tray.OpenSettingsRequested += () => OpenWithShell(SettingsStore.FilePath);
+        _tray.OpenLogsRequested += () => OpenWithShell(Log.Directory);
+        _tray.SetState(TrayState.Loading, "서버 시작 중");
+
+        _server.StatusChanged += status => Dispatcher.BeginInvoke(() => _controller.OnServerStatus(status));
+        _server.Start();
+
+        _hook = new KeyboardHook(machine, (action, reason) => Dispatcher.BeginInvoke(() => _controller.OnHotkey(action, reason)));
+        try
+        {
+            _hook.Start();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("키보드 훅 설치 실패", ex);
+            _overlay.ShowStatus(OverlayKind.Error, "단축키를 등록하지 못함", ex.Message, TimeSpan.FromSeconds(8));
+        }
+
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+
+        if (settingsError is not null)
+            _overlay.ShowStatus(OverlayKind.Warning, "설정 파일 확인 필요", settingsError, TimeSpan.FromSeconds(8));
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend) Dispatcher.BeginInvoke(() => _controller?.OnSuspendOrLock());
+        else if (e.Mode == PowerModes.Resume) OnResumeOrUnlock();
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        switch (e.Reason)
+        {
+            case SessionSwitchReason.SessionLock:
+            case SessionSwitchReason.ConsoleDisconnect:
+            case SessionSwitchReason.RemoteDisconnect:
+                Dispatcher.BeginInvoke(() => _controller?.OnSuspendOrLock());
+                break;
+            case SessionSwitchReason.SessionUnlock:
+            case SessionSwitchReason.ConsoleConnect:
+            case SessionSwitchReason.RemoteConnect:
+                OnResumeOrUnlock();
+                break;
+        }
+    }
+
+    /// <summary>절전 복귀·잠금 해제: 키 상태를 초기화하고, Windows가 훅을 떼었을 수 있으니 다시 건다.</summary>
+    private void OnResumeOrUnlock()
+    {
+        _hook?.Reinstall();
+        Dispatcher.BeginInvoke(() => _controller?.OnResumeOrUnlock());
+    }
+
+    private static void OpenWithShell(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"열기 실패 {path}: {ex.Message}");
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        _hook?.Dispose();
+        _controller?.Dispose();
+        _server?.Dispose();
+        _client?.Dispose();
+        _paster?.Dispose();
+        _tray?.Dispose();
+        _overlay?.Close();
+        if (_singleInstance is not null)
+        {
+            Log.Info("voxt 종료");
+            _singleInstance.ReleaseMutex();
+            _singleInstance.Dispose();
+        }
+        Log.Close();
+        base.OnExit(e);
+    }
+}

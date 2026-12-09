@@ -1,0 +1,146 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
+using Forms = System.Windows.Forms;
+
+namespace Voxt.UI;
+
+internal enum TrayState { Idle, Recording, Working, Loading, Error }
+
+internal sealed record HistoryItem(DateTime Time, string Text);
+
+/// <summary>트레이 아이콘과 메뉴. 아이콘 색: 대기(회색) / 녹음(빨강) / 변환(주황) / 로딩(파랑) / 오류(진한 빨강 + 느낌표).</summary>
+internal sealed class TrayIcon : IDisposable
+{
+    private readonly Forms.NotifyIcon _icon = new();
+    private readonly Forms.ContextMenuStrip _menu = new();
+    private readonly Forms.ToolStripMenuItem _statusItem = new() { Enabled = false };
+    private readonly Forms.ToolStripMenuItem _historyItem = new("최근 기록 다시 복사");
+    private readonly Forms.ToolStripMenuItem _retryItem = new("마지막 녹음 다시 변환");
+    private readonly Dictionary<TrayState, Icon> _icons = [];
+    private readonly List<IntPtr> _iconHandles = [];
+
+    public event Action<HistoryItem>? CopyHistoryRequested;
+    public event Action? RetryLastRequested;
+    public event Action? RestartServerRequested;
+    public event Action? OpenSettingsRequested;
+    public event Action? OpenLogsRequested;
+    public event Action? ExitRequested;
+
+    /// <summary>메뉴를 열 때 최근 기록을 가져온다 (최신순).</summary>
+    public Func<IReadOnlyList<HistoryItem>> HistoryProvider { get; set; } = () => [];
+
+    /// <summary>메뉴를 열 때 "마지막 녹음 다시 변환"을 쓸 수 있는지.</summary>
+    public Func<bool> CanRetry { get; set; } = () => false;
+
+    public TrayIcon()
+    {
+        foreach (var state in Enum.GetValues<TrayState>()) _icons[state] = CreateIcon(state);
+
+        _menu.Items.Add(_statusItem);
+        _menu.Items.Add(new Forms.ToolStripSeparator());
+        _menu.Items.Add(_historyItem);
+        _retryItem.Click += (_, _) => RetryLastRequested?.Invoke();
+        _menu.Items.Add(_retryItem);
+        _menu.Items.Add(new Forms.ToolStripSeparator());
+        _menu.Items.Add(new Forms.ToolStripMenuItem("서버 다시 시작", null, (_, _) => RestartServerRequested?.Invoke()));
+        _menu.Items.Add(new Forms.ToolStripMenuItem("설정 파일 열기", null, (_, _) => OpenSettingsRequested?.Invoke()));
+        _menu.Items.Add(new Forms.ToolStripMenuItem("로그 폴더 열기", null, (_, _) => OpenLogsRequested?.Invoke()));
+        _menu.Items.Add(new Forms.ToolStripSeparator());
+        _menu.Items.Add(new Forms.ToolStripMenuItem("종료", null, (_, _) => ExitRequested?.Invoke()));
+        _menu.Opening += (_, _) => RebuildDynamicItems();
+
+        _icon.ContextMenuStrip = _menu;
+        _icon.Icon = _icons[TrayState.Loading];
+        _icon.Text = "voxt";
+        _icon.Visible = true;
+    }
+
+    public void SetState(TrayState state, string status)
+    {
+        _icon.Icon = _icons[state];
+        var text = $"voxt · {status}";
+        _icon.Text = text.Length > 127 ? text[..127] : text;
+        _statusItem.Text = text.Length > 80 ? text[..80] + "…" : text;
+    }
+
+    private void RebuildDynamicItems()
+    {
+        _retryItem.Enabled = CanRetry();
+        foreach (Forms.ToolStripItem item in _historyItem.DropDownItems) item.Dispose();
+        _historyItem.DropDownItems.Clear();
+        var history = HistoryProvider();
+        _historyItem.Enabled = history.Count > 0;
+        foreach (var entry in history)
+        {
+            var oneLine = entry.Text.ReplaceLineEndings(" ");
+            var label = oneLine.Length > 48 ? oneLine[..48] + "…" : oneLine;
+            var item = new Forms.ToolStripMenuItem($"{entry.Time:HH:mm}  {label.Replace("&", "&&")}");
+            item.Click += (_, _) => CopyHistoryRequested?.Invoke(entry);
+            _historyItem.DropDownItems.Add(item);
+        }
+    }
+
+    private Icon CreateIcon(TrayState state)
+    {
+        var color = state switch
+        {
+            TrayState.Idle => Color.FromArgb(0x8A, 0x8F, 0x98),
+            TrayState.Recording => Color.FromArgb(0xE5, 0x48, 0x4D),
+            TrayState.Working => Color.FromArgb(0xF5, 0xA5, 0x24),
+            TrayState.Loading => Color.FromArgb(0x4C, 0x8D, 0xF6),
+            _ => Color.FromArgb(0xB4, 0x23, 0x18),
+        };
+        using var bmp = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+            using var fill = new SolidBrush(color);
+            g.FillEllipse(fill, 1, 1, 30, 30);
+            using var white = new SolidBrush(Color.White);
+            if (state == TrayState.Error)
+            {
+                g.FillRectangle(white, 14, 7, 4, 12);
+                g.FillEllipse(white, 14, 21, 4, 4);
+            }
+            else
+            {
+                // 마이크 모양
+                using var body = RoundedRect(new RectangleF(12, 6, 8, 13), 4);
+                g.FillPath(white, body);
+                using var pen = new Pen(Color.White, 2f);
+                g.DrawArc(pen, 9, 10, 14, 12, 0, 180);
+                g.DrawLine(pen, 16, 22, 16, 26);
+            }
+        }
+        IntPtr handle = bmp.GetHicon();
+        _iconHandles.Add(handle);
+        return Icon.FromHandle(handle);
+    }
+
+    private static GraphicsPath RoundedRect(RectangleF r, float radius)
+    {
+        var path = new GraphicsPath();
+        float d = radius * 2;
+        path.AddArc(r.X, r.Y, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
+    public void Dispose()
+    {
+        _icon.Visible = false;
+        _icon.Dispose();
+        _menu.Dispose();
+        foreach (var icon in _icons.Values) icon.Dispose();
+        foreach (var handle in _iconHandles) DestroyIcon(handle);
+    }
+}
