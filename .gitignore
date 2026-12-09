@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# 개인 음성 녹음과 그 인식 결과는 커밋하지 않음
+spike/samples/
+spike/results/
