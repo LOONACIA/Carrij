@@ -4,24 +4,25 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:Voxt.UI"
         Title="voxt 설정"
-        Width="600" Height="940" MinWidth="500" MinHeight="460"
+        Width="600" Height="960" MinWidth="500" MinHeight="460"
         ThemeMode="System"
+        Background="{DynamicResource PaperDesk}"
+        Foreground="{DynamicResource Ink}"
+        FontFamily="Segoe UI, Malgun Gothic"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True">
+    <!--
+        "종이와 타자기": 아이보리 종이(어두운 테마는 밤의 수첩)에 잉크 글자, 빨강은 타자기 리본.
+        색은 UI/Paper.cs가 창 리소스에 넣는다 (PaperDesk·PaperSheet·Ink·Ribbon 등, Fluent 키도 덮어씀).
+    -->
     <Window.Resources>
         <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-        <!-- 오버레이의 녹음 점·음량 막대와 같은 색 -->
-        <SolidColorBrush x:Key="VoxtRed" Color="#E5484D" />
-
-        <Style x:Key="GroupHeader" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="2,22,0,8" />
-        </Style>
+        <FontFamily x:Key="Serif">pack://application:,,,/Fonts/#MaruBuri, Batang</FontFamily>
+        <FontFamily x:Key="Typewriter">pack://application:,,,/Fonts/#Courier Prime, Malgun Gothic</FontFamily>
 
         <Style x:Key="Caption" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Style.Triggers>
                 <!-- 비어 있으면 자리를 차지하지 않게 -->
@@ -31,72 +32,159 @@
             </Style.Triggers>
         </Style>
 
+        <!-- 작은 머리글: 타자기 글꼴, 자간 넓게 -->
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Typewriter}" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource InkFaint}" />
+        </Style>
+
         <Style x:Key="Glyph" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource Icons}" />
-            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
 
-        <Style x:Key="Divider" TargetType="Border">
-            <Setter Property="Height" Value="1" />
-            <Setter Property="Background" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+        <!-- 장 제목: 세리프 + 오른쪽으로 이어지는 선 -->
+        <Style x:Key="Chapter" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Margin" Value="0,28,0,10" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{TemplateBinding Content}" FontFamily="{StaticResource Serif}" FontSize="18"
+                                       Foreground="{DynamicResource Ink}" />
+                            <Rectangle Grid.Column="1" Height="1" Margin="14,3,0,0" VerticalAlignment="Center"
+                                       Fill="{DynamicResource PaperEdge}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
-        <!-- ───────── 단축키 키캡 ───────── -->
+        <!-- 종이 한 장: 줄들을 담는다. 마지막 줄의 밑줄은 종이 테두리에 가려진다 -->
+        <Style x:Key="Sheet" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource PaperSheet}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource PaperEdge}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="ClipToBounds" Value="True" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="6" ShadowDepth="1" Direction="270" Opacity="0.08" />
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ───────── 단축키 키캡: 둥근 테가 있는 타자기 키 ───────── -->
         <Style x:Key="Keycap" TargetType="Border">
-            <Setter Property="MinWidth" Value="64" />
-            <Setter Property="Height" Value="50" />
-            <Setter Property="Padding" Value="18,0" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="BorderThickness" Value="1,1,1,3" />
-            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+            <Setter Property="MinWidth" Value="56" />
+            <Setter Property="Height" Value="56" />
+            <Setter Property="CornerRadius" Value="28" />
+            <Setter Property="BorderThickness" Value="2.5" />
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="Background" Value="{DynamicResource KeyFace}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource KeyRing}" />
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <DropShadowEffect BlurRadius="5" ShadowDepth="2" Direction="270" Opacity="0.25" />
+                </Setter.Value>
+            </Setter>
         </Style>
         <Style x:Key="KeycapText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="20" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFamily" Value="{StaticResource Typewriter}" />
+            <Setter Property="FontSize" Value="19" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="Margin" Value="14,0" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Margin" Value="0,0,0,1" />
         </Style>
         <Style x:Key="KeyPlus" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Typewriter}" />
             <Setter Property="FontSize" Value="18" />
             <Setter Property="Margin" Value="10,0" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkFaint}" />
         </Style>
         <Style x:Key="KeyPrompt" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Serif}" />
             <Setter Property="FontSize" Value="18" />
-            <Setter Property="Height" Value="50" />
-            <Setter Property="Padding" Value="0,13,0,0" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <Setter Property="Height" Value="56" />
+            <Setter Property="Padding" Value="0,16,0,0" />
+            <Setter Property="Foreground" Value="{DynamicResource Ribbon}" />
         </Style>
 
-        <!-- ───────── 설정 한 줄 (카드) ───────── -->
+        <!-- ───────── 버튼: 잉크로 그린 테두리, 누르면 살짝 내려간다 ───────── -->
+        <Style x:Key="InkButton" TargetType="ButtonBase">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+            <Setter Property="Background" Value="{DynamicResource KeyFace}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
+            <Setter Property="Padding" Value="14,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border x:Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1.2" CornerRadius="4" Padding="{TemplateBinding Padding}"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Border.RenderTransform>
+                                <TranslateTransform />
+                            </Border.RenderTransform>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource PaperSheetHover}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource PaperSheetPressed}" />
+                                <Setter TargetName="Face" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <TranslateTransform Y="1" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Ribbon}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource Ribbon}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ───────── 설정 한 줄: 종이 위의 줄, 아래에 연한 괘선 ───────── -->
         <Style TargetType="ui:SettingCard">
-            <Setter Property="Margin" Value="0,0,0,4" />
-            <Setter Property="Padding" Value="16,11" />
-            <Setter Property="MinHeight" Value="64" />
+            <Setter Property="Padding" Value="18,12" />
+            <Setter Property="MinHeight" Value="62" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ui:SettingCard">
-                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6"
-                                Padding="{TemplateBinding Padding}">
+                        <Border BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1"
+                                Padding="{TemplateBinding Padding}" Background="Transparent">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="36" />
+                                    <ColumnDefinition Width="34" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Style="{StaticResource Glyph}" Text="{TemplateBinding Icon}" />
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                    <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" />
-                                    <TextBlock Style="{StaticResource Caption}" Text="{TemplateBinding Description}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" FontSize="14" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="{TemplateBinding Description}" Margin="0,3,0,0" />
                                 </StackPanel>
                                 <ContentPresenter Grid.Column="2" VerticalAlignment="Center" />
                             </Grid>
@@ -105,41 +193,36 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- 세부 조정 안의 줄: 카드 테두리 없이 -->
+        <!-- 세부 조정 안의 줄: 아이콘 자리 없이 들여 쓴다 -->
         <Style x:Key="InnerRow" TargetType="ui:SettingCard" BasedOn="{StaticResource {x:Type ui:SettingCard}}">
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="MinHeight" Value="58" />
-            <Setter Property="Padding" Value="16,9" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="MinHeight" Value="56" />
+            <Setter Property="Padding" Value="18,9" />
         </Style>
 
-        <!-- ───────── 선택지 몇 개 중 하나 ───────── -->
+        <!-- ───────── 몇 개 중 하나: 고른 것에 빨간 밑줄 ───────── -->
         <Style x:Key="SegmentGroup" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource ControlAltFillColorTertiaryBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="7" />
-            <Setter Property="Padding" Value="2" />
+            <Setter Property="Padding" Value="0" />
         </Style>
         <Style x:Key="Segment" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource InkFaint}" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Chip" CornerRadius="5" Padding="12,0" MinWidth="56" Height="28"
-                                Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
-                        </Border>
+                        <Grid Background="Transparent" Margin="2,0">
+                            <TextBlock x:Name="Label" Text="{TemplateBinding Content}" Margin="9,4,9,7" FontSize="14"
+                                       HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                            <Rectangle x:Name="Underline" Height="2.5" VerticalAlignment="Bottom" Margin="6,0,6,1" RadiusX="1" RadiusY="1"
+                                       Fill="{DynamicResource Ribbon}" Visibility="Hidden" />
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
-                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource ControlElevationBorderBrush}" />
-                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="Underline" Property="Visibility" Value="Visible" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
@@ -150,60 +233,32 @@
             </Setter>
         </Style>
 
-        <!-- ───────── 켬/끔 스위치 ───────── -->
+        <!-- ───────── 켬/끔: 투표용지 네모 칸에 빨간 체크 ───────── -->
         <Style x:Key="Switch" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
                         <StackPanel Orientation="Horizontal" Background="Transparent">
-                            <TextBlock x:Name="StateText" Text="끔" VerticalAlignment="Center" Margin="0,0,12,1" />
-                            <Grid Width="40" Height="20" VerticalAlignment="Center">
-                                <Border x:Name="Track" CornerRadius="10" BorderThickness="1"
-                                        Background="{DynamicResource ToggleSwitchFillOff}"
-                                        BorderBrush="{DynamicResource ToggleSwitchStrokeOff}" />
-                                <Ellipse x:Name="Knob" Width="12" Height="12" HorizontalAlignment="Left" Margin="4,0,0,0"
-                                         Fill="{DynamicResource ToggleSwitchKnobFillOff}">
-                                    <Ellipse.RenderTransform>
-                                        <TranslateTransform />
-                                    </Ellipse.RenderTransform>
-                                </Ellipse>
+                            <TextBlock x:Name="StateText" Text="끔" VerticalAlignment="Center" Margin="0,0,10,0"
+                                       FontFamily="{StaticResource Typewriter}" FontSize="13" Foreground="{DynamicResource InkFaint}" />
+                            <Grid Width="22" Height="22" VerticalAlignment="Center">
+                                <Border x:Name="Box" CornerRadius="2" BorderThickness="1.5" Margin="2"
+                                        Background="{DynamicResource KeyFace}" BorderBrush="{DynamicResource InkSoft}" />
+                                <!-- 손으로 그은 체크: 칸 밖으로 살짝 삐져나온다 -->
+                                <Path x:Name="Check" Data="M 4,11 L 9,16.5 L 21,2.5" Stroke="{DynamicResource Ribbon}" StrokeThickness="2.6"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden" />
                             </Grid>
                         </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ToggleSwitchFillOffPointerOver}" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Ink}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="StateText" Property="Text" Value="켬" />
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ToggleSwitchFillOn}" />
-                                <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource ToggleSwitchStrokeOn}" />
-                                <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource ToggleSwitchKnobFillOn}" />
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Knob"
-                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                             To="20" Duration="0:0:0.12" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Knob"
-                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
-                                                             To="0" Duration="0:0:0.12" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
+                                <Setter TargetName="StateText" Property="Foreground" Value="{DynamicResource Ink}" />
+                                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                             </Trigger>
-                            <MultiTrigger>
-                                <MultiTrigger.Conditions>
-                                    <Condition Property="IsChecked" Value="True" />
-                                    <Condition Property="IsMouseOver" Value="True" />
-                                </MultiTrigger.Conditions>
-                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource ToggleSwitchFillOnPointerOver}" />
-                            </MultiTrigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
                             </Trigger>
@@ -213,24 +268,27 @@
             </Setter>
         </Style>
 
-        <!-- ───────── − 값 + ───────── -->
+        <!-- ───────── − 값 + : 둥근 타자기 키 두 개 사이에 타자기 숫자 ───────── -->
         <Style x:Key="StepButton" TargetType="RepeatButton">
             <Setter Property="Focusable" Value="False" />
             <Setter Property="Delay" Value="400" />
             <Setter Property="Interval" Value="90" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RepeatButton">
-                        <Border x:Name="Hit" Width="32" Background="Transparent" CornerRadius="4">
-                            <TextBlock FontFamily="{StaticResource Icons}" FontSize="11" Text="{TemplateBinding Content}"
+                        <Border x:Name="Key" Width="26" Height="26" CornerRadius="13" BorderThickness="1.5"
+                                Background="{DynamicResource KeyFace}" BorderBrush="{DynamicResource InkSoft}">
+                            <TextBlock Text="{TemplateBinding Content}" FontFamily="{StaticResource Typewriter}" FontSize="15"
+                                       FontWeight="Bold" Margin="0,0,0,1" Foreground="{DynamicResource Ink}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Hit" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter TargetName="Key" Property="BorderBrush" Value="{DynamicResource Ink}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Hit" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                                <Setter TargetName="Key" Property="Background" Value="{DynamicResource PaperSheetPressed}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.3" />
@@ -244,16 +302,12 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ui:Stepper">
-                        <Border Height="32" Padding="1" CornerRadius="5" BorderThickness="1"
-                                Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource ControlElevationBorderBrush}">
-                            <StackPanel Orientation="Horizontal">
-                                <RepeatButton x:Name="PART_Decrease" Style="{StaticResource StepButton}" Content="&#xE738;" />
-                                <TextBlock Text="{TemplateBinding Text}" MinWidth="64" TextAlignment="Center" VerticalAlignment="Center"
-                                           Typography.NumeralAlignment="Tabular" />
-                                <RepeatButton x:Name="PART_Increase" Style="{StaticResource StepButton}" Content="&#xE710;" />
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Orientation="Horizontal">
+                            <RepeatButton x:Name="PART_Decrease" Style="{StaticResource StepButton}" Content="−" />
+                            <TextBlock Text="{TemplateBinding Text}" MinWidth="76" TextAlignment="Center" VerticalAlignment="Center"
+                                       FontFamily="{StaticResource Typewriter}" FontSize="14" FontWeight="Bold" />
+                            <RepeatButton x:Name="PART_Increase" Style="{StaticResource StepButton}" Content="+" />
+                        </StackPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
@@ -264,33 +318,32 @@
             </Setter>
         </Style>
 
-        <!-- ───────── 접히는 카드 (세부 조정) ───────── -->
-        <Style x:Key="CardExpander" TargetType="Expander">
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <!-- ───────── 접히는 종이 (세부 조정) ───────── -->
+        <Style x:Key="SheetExpander" TargetType="Expander">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Expander">
-                        <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6">
-                            <StackPanel>
+                        <Border Style="{StaticResource Sheet}">
+                            <StackPanel Margin="0,0,0,-1">
                                 <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Cursor="Hand"
                                               Foreground="{TemplateBinding Foreground}">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
-                                            <Border x:Name="Hit" Background="Transparent" CornerRadius="5" Padding="16,11" MinHeight="64">
+                                            <Border x:Name="Hit" Background="Transparent" Padding="18,12" MinHeight="62">
                                                 <ContentPresenter />
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="Hit" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                    <Setter TargetName="Hit" Property="Background" Value="{DynamicResource PaperSheetHover}" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
                                     </ToggleButton.Template>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="36" />
+                                            <ColumnDefinition Width="34" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
@@ -301,7 +354,7 @@
                                     </Grid>
                                 </ToggleButton>
                                 <StackPanel x:Name="Body" Visibility="Collapsed">
-                                    <Border Style="{StaticResource Divider}" />
+                                    <Rectangle Height="1" Fill="{DynamicResource PaperRule}" />
                                     <ContentPresenter />
                                 </StackPanel>
                             </StackPanel>
@@ -319,121 +372,134 @@
     </Window.Resources>
 
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="24,20,24,24">
+        <StackPanel Margin="26,22,26,28">
 
-            <!-- ───────── 머리: 단축키와 마이크 ───────── -->
-            <Border x:Name="Hero" CornerRadius="8" BorderThickness="1"
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <!-- ───────── 머리: 줄 친 공책 한 장에 단축키와 마이크 ───────── -->
+            <Border x:Name="Hero" Style="{StaticResource Sheet}" BorderThickness="1">
                 <Grid>
-                    <!-- 녹음 점에서 번지는 은은한 빛 -->
-                    <Border CornerRadius="7" IsHitTestVisible="False">
-                        <Border.Background>
-                            <RadialGradientBrush Center="0.06,0.07" GradientOrigin="0.06,0.07" RadiusX="0.75" RadiusY="0.6">
-                                <GradientStop Color="#2EE5484D" Offset="0" />
-                                <GradientStop Color="#0CE5484D" Offset="0.55" />
-                                <GradientStop Color="#00E5484D" Offset="1" />
-                            </RadialGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <StackPanel Margin="24,18,24,20">
+                    <!-- 공책 괘선 (글자를 가리지 않게 연하게) -->
+                    <Rectangle IsHitTestVisible="False" Opacity="0.55">
+                        <Rectangle.Fill>
+                            <DrawingBrush TileMode="Tile" Viewport="0,0,8,28" ViewportUnits="Absolute"
+                                          Viewbox="0,0,8,28" ViewboxUnits="Absolute">
+                                <DrawingBrush.Drawing>
+                                    <GeometryDrawing Brush="{DynamicResource PaperRule}">
+                                        <GeometryDrawing.Geometry>
+                                            <RectangleGeometry Rect="0,27,8,1" />
+                                        </GeometryDrawing.Geometry>
+                                    </GeometryDrawing>
+                                </DrawingBrush.Drawing>
+                            </DrawingBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <!-- 왼쪽 여백의 빨간 세로줄 -->
+                    <Rectangle Width="1.5" HorizontalAlignment="Left" Margin="40,0,0,0" Fill="{DynamicResource PaperMargin}"
+                               IsHitTestVisible="False" />
+
+                    <StackPanel Margin="58,20,24,22">
                         <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse x:Name="ServerDot" Width="6" Height="6" Margin="0,1,7,0" VerticalAlignment="Center"
-                                         Fill="{DynamicResource SystemFillColorCautionBrush}" />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,8,0,0">
+                                <Ellipse x:Name="ServerDot" Width="7" Height="7" Margin="0,1,7,0" VerticalAlignment="Center"
+                                         Fill="{DynamicResource InkAmber}" />
                                 <TextBlock x:Name="ServerStatus" Style="{StaticResource Caption}"
-                                           VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="300" />
+                                           VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="260" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="10" Height="10" Fill="{StaticResource VoxtRed}" VerticalAlignment="Center" />
-                                <TextBlock Text="voxt" FontSize="16" FontWeight="SemiBold" Margin="8,0,0,2" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="voxt" FontFamily="{StaticResource Serif}" FontSize="30" Foreground="{DynamicResource Ink}" />
+                                    <Ellipse Width="9" Height="9" Fill="{DynamicResource Ribbon}" VerticalAlignment="Bottom" Margin="3,0,0,8" />
+                                </StackPanel>
+                                <TextBlock Text="말하면, 받아 적습니다." FontFamily="{StaticResource Serif}" FontSize="13.5"
+                                           Foreground="{DynamicResource InkSoft}" Margin="1,3,0,0" />
                             </StackPanel>
                         </DockPanel>
-    
-                        <TextBlock Style="{StaticResource Caption}" Text="받아쓰기 단축키" Margin="0,22,0,10" />
+
+                        <TextBlock Style="{StaticResource Label}" Text="받아쓰기 단축키" Margin="0,26,0,12" />
                         <DockPanel>
-                            <Button x:Name="HotkeyButton" DockPanel.Dock="Right" Content="바꾸기" MinWidth="88" VerticalAlignment="Center" />
+                            <Button x:Name="HotkeyButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="바꾸기"
+                                    MinWidth="80" VerticalAlignment="Center" />
                             <StackPanel x:Name="HotkeyKeys" Orientation="Horizontal" VerticalAlignment="Center" />
                         </DockPanel>
-                        <TextBlock x:Name="HotkeyHint" Style="{StaticResource Caption}" FontSize="13" Margin="0,12,0,0" />
-    
-                        <Border Style="{StaticResource Divider}" Margin="-24,20,-24,16" />
-    
+                        <TextBlock x:Name="HotkeyHint" Style="{StaticResource Caption}" FontSize="13" Margin="0,14,0,0" />
+
+                        <TextBlock Style="{StaticResource Label}" Text="마이크" Margin="0,26,0,10" />
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE720;" Margin="0,0,14,0" />
-                            <ComboBox x:Name="MicCombo" Grid.Column="1" />
-                            <ToggleButton x:Name="MicTestButton" Grid.Column="2" Content="테스트" MinWidth="88" Margin="8,0,0,0" />
+                            <ComboBox x:Name="MicCombo" />
+                            <ToggleButton x:Name="MicTestButton" Style="{StaticResource InkButton}" Grid.Column="1" Content="테스트"
+                                          MinWidth="80" Margin="10,0,0,0" />
                         </Grid>
-                        <Grid x:Name="MicMeter" Height="6" Margin="32,14,0,0">
-                            <Border CornerRadius="3" Background="{DynamicResource ControlStrongFillColorDisabledBrush}" Opacity="0.3" />
-                            <Border x:Name="MicLevelFill" CornerRadius="3" Background="{StaticResource VoxtRed}"
-                                    HorizontalAlignment="Left" Width="0" />
-                        </Grid>
-                        <TextBlock x:Name="MicHint" Style="{StaticResource Caption}" Margin="32,8,0,0" />
+                        <!-- 음량: 자의 눈금처럼, 소리가 큰 만큼 빨간 잉크로 채운다 -->
+                        <UniformGrid x:Name="MicTicks" Rows="1" Height="14" Margin="0,14,0,0" />
+                        <TextBlock x:Name="MicHint" Style="{StaticResource Caption}" Margin="0,8,0,0" />
                     </StackPanel>
                 </Grid>
             </Border>
 
             <!-- ───────── 받아쓰기 ───────── -->
-            <TextBlock Style="{StaticResource GroupHeader}" Text="받아쓰기" />
+            <ContentControl Style="{StaticResource Chapter}" Content="받아쓰기" />
+            <Border Style="{StaticResource Sheet}">
+                <StackPanel Margin="0,0,0,-1">
+                    <ui:SettingCard x:Name="ModelCard" Icon="&#xE950;" Header="모델">
+                        <Border Style="{StaticResource SegmentGroup}">
+                            <StackPanel x:Name="ModelSegments" Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Tag="2.0" Content="2.0" />
+                                <RadioButton Style="{StaticResource Segment}" Tag="nano" Content="nano" />
+                            </StackPanel>
+                        </Border>
+                    </ui:SettingCard>
 
-            <ui:SettingCard x:Name="ModelCard" Icon="&#xE950;" Header="모델">
-                <Border Style="{StaticResource SegmentGroup}">
-                    <StackPanel x:Name="ModelSegments" Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource Segment}" Tag="2.0" Content="2.0" />
-                        <RadioButton Style="{StaticResource Segment}" Tag="nano" Content="nano" />
-                    </StackPanel>
-                </Border>
-            </ui:SettingCard>
+                    <ui:SettingCard x:Name="LanguageCard" Icon="&#xE8C1;" Header="언어">
+                        <Border Style="{StaticResource SegmentGroup}">
+                            <StackPanel x:Name="LanguageSegments" Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Tag="auto" Content="자동" />
+                                <RadioButton Style="{StaticResource Segment}" Tag="ko" Content="한국어" />
+                                <RadioButton Style="{StaticResource Segment}" Tag="en" Content="English" />
+                            </StackPanel>
+                        </Border>
+                    </ui:SettingCard>
 
-            <ui:SettingCard x:Name="LanguageCard" Icon="&#xE8C1;" Header="언어">
-                <Border Style="{StaticResource SegmentGroup}">
-                    <StackPanel x:Name="LanguageSegments" Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource Segment}" Tag="auto" Content="자동" />
-                        <RadioButton Style="{StaticResource Segment}" Tag="ko" Content="한국어" />
-                        <RadioButton Style="{StaticResource Segment}" Tag="en" Content="English" />
-                    </StackPanel>
-                </Border>
-            </ui:SettingCard>
-
-            <ui:SettingCard x:Name="ModeCard" Icon="&#xE8BD;" Header="받아쓰기 방식">
-                <Border Style="{StaticResource SegmentGroup}">
-                    <StackPanel x:Name="ModeSegments" Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource Segment}" Tag="clean" Content="정리" />
-                        <RadioButton Style="{StaticResource Segment}" Tag="verbatim" Content="그대로" />
-                    </StackPanel>
-                </Border>
-            </ui:SettingCard>
+                    <ui:SettingCard x:Name="ModeCard" Icon="&#xE8BD;" Header="받아쓰기 방식">
+                        <Border Style="{StaticResource SegmentGroup}">
+                            <StackPanel x:Name="ModeSegments" Orientation="Horizontal">
+                                <RadioButton Style="{StaticResource Segment}" Tag="clean" Content="정리" />
+                                <RadioButton Style="{StaticResource Segment}" Tag="verbatim" Content="그대로" />
+                            </StackPanel>
+                        </Border>
+                    </ui:SettingCard>
+                </StackPanel>
+            </Border>
 
             <!-- ───────── 동작 ───────── -->
-            <TextBlock Style="{StaticResource GroupHeader}" Text="동작" />
+            <ContentControl Style="{StaticResource Chapter}" Content="동작" />
+            <Border Style="{StaticResource Sheet}">
+                <StackPanel Margin="0,0,0,-1">
+                    <ui:SettingCard Icon="&#xE77F;" Header="받아쓴 내용 바로 붙여넣기" Description="끄면 클립보드에만 넣습니다">
+                        <CheckBox x:Name="AutoPasteCheck" Style="{StaticResource Switch}" />
+                    </ui:SettingCard>
 
-            <ui:SettingCard Icon="&#xE77F;" Header="받아쓴 내용 바로 붙여넣기" Description="끄면 클립보드에만 넣습니다">
-                <CheckBox x:Name="AutoPasteCheck" Style="{StaticResource Switch}" />
-            </ui:SettingCard>
+                    <ui:SettingCard Icon="&#xE81C;" Header="원래 클립보드 되돌리기" Description="붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다">
+                        <CheckBox x:Name="RestoreCheck" Style="{StaticResource Switch}" />
+                    </ui:SettingCard>
 
-            <ui:SettingCard Icon="&#xE81C;" Header="원래 클립보드 되돌리기" Description="붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다">
-                <CheckBox x:Name="RestoreCheck" Style="{StaticResource Switch}" />
-            </ui:SettingCard>
-
-            <ui:SettingCard x:Name="AutostartCard" Icon="&#xE7E8;" Header="Windows 시작 시 자동 실행">
-                <CheckBox x:Name="AutostartCheck" Style="{StaticResource Switch}" />
-            </ui:SettingCard>
+                    <ui:SettingCard x:Name="AutostartCard" Icon="&#xE7E8;" Header="Windows 시작 시 자동 실행">
+                        <CheckBox x:Name="AutostartCheck" Style="{StaticResource Switch}" />
+                    </ui:SettingCard>
+                </StackPanel>
+            </Border>
 
             <!-- ───────── 세부 조정 ───────── -->
-            <Expander x:Name="Advanced" Style="{StaticResource CardExpander}" Tag="&#xE9E9;" Margin="0,18,0,0">
+            <Expander x:Name="Advanced" Style="{StaticResource SheetExpander}" Tag="&#xE9E9;" Margin="0,22,0,0">
                 <Expander.Header>
                     <StackPanel>
-                        <TextBlock Text="세부 조정" />
-                        <TextBlock Style="{StaticResource Caption}" Text="누름 판정, 녹음 길이, 클립보드 복원 시간" Margin="0,2,0,0" />
+                        <TextBlock Text="세부 조정" FontSize="14" />
+                        <TextBlock Style="{StaticResource Caption}" Text="누름 판정, 녹음 길이, 클립보드 복원 시간" Margin="0,3,0,0" />
                     </StackPanel>
                 </Expander.Header>
-                <StackPanel Margin="0,4,0,6">
+                <StackPanel>
                     <ui:SettingCard Style="{StaticResource InnerRow}" Header="길게 누름 기준"
                                     Description="이보다 짧게 눌렀다 떼면 다시 누를 때까지 받아씁니다">
                         <ui:Stepper x:Name="HoldStepper" Minimum="150" Maximum="800" SmallChange="50" />
@@ -462,13 +528,12 @@
                                     Description="원래 클립보드 내용이 대신 붙여넣어지면 늘리세요">
                         <ui:Stepper x:Name="RestoreStepper" Minimum="200" Maximum="3000" SmallChange="100" />
                     </ui:SettingCard>
-                    <Border Style="{StaticResource Divider}" Margin="0,6" />
                     <ui:SettingCard Style="{StaticResource InnerRow}" Header="나머지 설정"
                                     Description="서버 주소·토큰·시간 제한 등은 설정 파일에서 바꿉니다">
-                        <Button x:Name="OpenFileButton">
+                        <Button x:Name="OpenFileButton" Style="{StaticResource InkButton}">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="settings.json 열기" />
-                                <TextBlock FontFamily="{StaticResource Icons}" FontSize="12" Text="&#xE8A7;" Margin="8,1,0,0"
+                                <TextBlock Text="settings.json" FontFamily="{StaticResource Typewriter}" FontWeight="Bold" />
+                                <TextBlock FontFamily="{StaticResource Icons}" FontSize="11" Text="&#xE8A7;" Margin="8,1,0,0"
                                            VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>

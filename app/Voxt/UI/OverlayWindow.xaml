@@ -14,34 +14,34 @@
         ResizeMode="NoResize"
         SizeToContent="WidthAndHeight"
         UseLayoutRounding="True">
+    <!-- 종이 쪽지: 아이보리 종이에 잉크 글자, 녹음 점과 음량 눈금은 타자기 리본의 빨강 (설정 창과 같은 색, UI/Paper.cs) -->
     <Border x:Name="Panel"
-            CornerRadius="10"
-            Background="#EB1E1F22"
-            BorderBrush="#33FFFFFF"
+            CornerRadius="3"
+            Background="#FFFBF8F1"
+            BorderBrush="#FFDDD2BE"
             BorderThickness="1"
-            Padding="14,9"
-            Margin="8">
+            Padding="14,9,16,9"
+            Margin="10">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.35" />
+            <DropShadowEffect BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.3" />
         </Border.Effect>
         <StackPanel Orientation="Horizontal">
-            <Ellipse x:Name="Dot" Width="10" Height="10" VerticalAlignment="Center" Margin="0,0,10,0" Fill="#FFE5484D" />
+            <Ellipse x:Name="Dot" Width="9" Height="9" VerticalAlignment="Center" Margin="0,1,10,0" Fill="#FFC83A32" />
             <TextBlock x:Name="Message"
-                       Foreground="White"
-                       FontFamily="Segoe UI, Malgun Gothic"
-                       FontSize="14"
+                       Foreground="#FF2A251F"
+                       FontFamily="pack://application:,,,/Fonts/#MaruBuri, Batang"
+                       FontSize="15"
                        VerticalAlignment="Center"
                        MaxWidth="560"
                        TextTrimming="CharacterEllipsis" />
-            <Grid x:Name="LevelBox" Width="84" Height="6" Margin="12,0,0,0" VerticalAlignment="Center">
-                <Border Background="#33FFFFFF" CornerRadius="3" />
-                <Border x:Name="LevelBar" Background="#FFE5484D" CornerRadius="3" HorizontalAlignment="Left" Width="0" />
-            </Grid>
+            <!-- 음량: 자의 눈금. 코드에서 만들고 소리만큼 빨간 잉크로 칠한다 -->
+            <StackPanel x:Name="LevelTicks" Orientation="Horizontal" Height="12" Margin="14,0,0,0" VerticalAlignment="Center" />
             <TextBlock x:Name="Detail"
-                       Foreground="#B3FFFFFF"
-                       FontFamily="Segoe UI, Malgun Gothic"
-                       FontSize="12"
-                       Margin="10,0,0,0"
+                       Foreground="#FF6B6153"
+                       FontFamily="pack://application:,,,/Fonts/#Courier Prime, Malgun Gothic"
+                       FontSize="12.5"
+                       FontWeight="Bold"
+                       Margin="12,1,0,0"
                        VerticalAlignment="Center" />
         </StackPanel>
     </Border>

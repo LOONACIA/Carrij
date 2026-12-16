@@ -13,11 +13,16 @@ internal enum OverlayKind { Recording, Working, Success, Info, Warning, Error }
 /// </summary>
 internal partial class OverlayWindow : Window
 {
-    private static readonly Brush Red = Frozen(0xE5, 0x48, 0x4D);
-    private static readonly Brush Amber = Frozen(0xF5, 0xA5, 0x24);
-    private static readonly Brush Green = Frozen(0x3D, 0xBF, 0x6E);
-    private static readonly Brush Blue = Frozen(0x4C, 0x8D, 0xF6);
-    private static readonly Brush Gray = Frozen(0x9A, 0x9A, 0x9A);
+    // 종이 위 잉크 색 (설정 창의 밝은 종이 색과 같음, UI/Paper.cs)
+    private static readonly Brush Red = Frozen(Paper.RibbonRed.R, Paper.RibbonRed.G, Paper.RibbonRed.B);
+    private static readonly Brush Amber = Frozen(0xB0, 0x74, 0x1C);
+    private static readonly Brush Green = Frozen(0x2E, 0x7A, 0x4C);
+    private static readonly Brush Blue = Frozen(0x2F, 0x5D, 0x8A);
+    private static readonly Brush Gray = Frozen(0x9C, 0x91, 0x80);
+    private static readonly Brush TickOff = Frozen(0xDE, 0xD4, 0xC1);
+
+    private const int TickCount = 18;
+    private int _litTicks;
 
     private readonly DispatcherTimer _hideTimer = new();
     private IntPtr _hwnd;
@@ -26,6 +31,17 @@ internal partial class OverlayWindow : Window
     public OverlayWindow()
     {
         InitializeComponent();
+        for (int i = 0; i < TickCount; i++)
+        {
+            LevelTicks.Children.Add(new System.Windows.Shapes.Rectangle
+            {
+                Width = 2,
+                Height = i % 5 == 0 ? 12 : 7,
+                Margin = new Thickness(0, 0, 3, 0),
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Fill = TickOff,
+            });
+        }
         _hideTimer.Tick += (_, _) =>
         {
             _hideTimer.Stop();
@@ -63,8 +79,8 @@ internal partial class OverlayWindow : Window
         Message.Text = message;
         Detail.Text = detail ?? "";
         Detail.Visibility = string.IsNullOrEmpty(detail) ? Visibility.Collapsed : Visibility.Visible;
-        LevelBox.Visibility = kind == OverlayKind.Recording ? Visibility.Visible : Visibility.Collapsed;
-        if (kind != OverlayKind.Recording) LevelBar.Width = 0;
+        LevelTicks.Visibility = kind == OverlayKind.Recording ? Visibility.Visible : Visibility.Collapsed;
+        if (kind != OverlayKind.Recording) LightTicks(0);
 
         _hideTimer.Stop();
         if (autoHide is { } delay)
@@ -92,8 +108,16 @@ internal partial class OverlayWindow : Window
     /// <param name="level">0~1</param>
     public void SetLevel(float level)
     {
-        if (LevelBox.Visibility != Visibility.Visible) return;
-        LevelBar.Width = Math.Clamp(level, 0, 1) * LevelBox.ActualWidth;
+        if (LevelTicks.Visibility != Visibility.Visible) return;
+        LightTicks((int)Math.Round(Math.Clamp(level, 0, 1) * TickCount));
+    }
+
+    private void LightTicks(int lit)
+    {
+        if (lit == _litTicks) return;
+        for (int i = Math.Min(lit, _litTicks); i < Math.Max(lit, _litTicks); i++)
+            ((System.Windows.Shapes.Rectangle)LevelTicks.Children[i]).Fill = i < lit ? Red : TickOff;
+        _litTicks = lit;
     }
 
     public void HideNow()

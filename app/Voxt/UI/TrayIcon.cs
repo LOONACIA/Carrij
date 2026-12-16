@@ -217,42 +217,66 @@ internal sealed class TrayIcon : IDisposable
         }
     }
 
+    /// <summary>
+    /// 타자기 키 모양: 아이보리 키 면에 잉크 테. 상태는 테 색과 가운데 표시로 구분한다.
+    /// 대기: 잉크 테 + 세리프 "v" · 녹음: 빨간 테 + 빨간 점 · 변환: 황토 테 + 점 세 개 · 로딩: 연한 테 + 연한 "v" · 오류: 빨간 테 + "!"
+    /// </summary>
     private Icon CreateIcon(TrayState state)
     {
-        var color = state switch
+        var ink = Color.FromArgb(0x2E, 0x29, 0x23);
+        var red = Color.FromArgb(Paper.RibbonRed.R, Paper.RibbonRed.G, Paper.RibbonRed.B);
+        var amber = Color.FromArgb(0xB0, 0x74, 0x1C);
+        var faint = Color.FromArgb(0x9C, 0x91, 0x80);
+        var ring = state switch
         {
-            TrayState.Idle => Color.FromArgb(0x8A, 0x8F, 0x98),
-            TrayState.Recording => Color.FromArgb(0xE5, 0x48, 0x4D),
-            TrayState.Working => Color.FromArgb(0xF5, 0xA5, 0x24),
-            TrayState.Loading => Color.FromArgb(0x4C, 0x8D, 0xF6),
-            _ => Color.FromArgb(0xB4, 0x23, 0x18),
+            TrayState.Recording or TrayState.Error => red,
+            TrayState.Working => amber,
+            TrayState.Loading => faint,
+            _ => ink,
         };
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             g.Clear(Color.Transparent);
-            using var fill = new SolidBrush(color);
-            g.FillEllipse(fill, 1, 1, 30, 30);
-            using var white = new SolidBrush(Color.White);
-            if (state == TrayState.Error)
+            using (var ringBrush = new SolidBrush(ring)) g.FillEllipse(ringBrush, 0.5f, 0.5f, 31, 31);
+            using (var face = new SolidBrush(Color.FromArgb(0xFB, 0xF8, 0xF1))) g.FillEllipse(face, 4.5f, 4.5f, 23, 23);
+
+            switch (state)
             {
-                g.FillRectangle(white, 14, 7, 4, 12);
-                g.FillEllipse(white, 14, 21, 4, 4);
-            }
-            else
-            {
-                // 마이크 모양
-                using var body = RoundedRect(new RectangleF(12, 6, 8, 13), 4);
-                g.FillPath(white, body);
-                using var pen = new Pen(Color.White, 2f);
-                g.DrawArc(pen, 9, 10, 14, 12, 0, 180);
-                g.DrawLine(pen, 16, 22, 16, 26);
+                case TrayState.Recording:
+                    using (var dot = new SolidBrush(red)) g.FillEllipse(dot, 10, 10, 12, 12);
+                    break;
+                case TrayState.Working:
+                    using (var dots = new SolidBrush(amber))
+                    {
+                        for (int i = 0; i < 3; i++) g.FillEllipse(dots, 8.5f + i * 5.5f, 14, 4, 4);
+                    }
+                    break;
+                case TrayState.Error:
+                    using (var mark = new SolidBrush(red))
+                    {
+                        g.FillRectangle(mark, 14.5f, 8, 3, 10);
+                        g.FillEllipse(mark, 14, 20, 4, 4);
+                    }
+                    break;
+                default:
+                    DrawLetter(g, "v", state == TrayState.Loading ? faint : ink);
+                    break;
             }
         }
         IntPtr handle = bmp.GetHicon();
         _iconHandles.Add(handle);
         return Icon.FromHandle(handle);
+    }
+
+    private static void DrawLetter(Graphics g, string letter, Color color)
+    {
+        using var font = new Font("Georgia", 17f, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
+        using var brush = new SolidBrush(color);
+        using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString(letter, font, brush, new RectangleF(0, -2, 32, 32), format);
     }
 
     private static GraphicsPath RoundedRect(RectangleF r, float radius)

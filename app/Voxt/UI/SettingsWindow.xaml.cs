@@ -43,6 +43,10 @@ internal partial class SettingsWindow : Window
         _setAutostart = setAutostart;
         InitializeComponent();
         if (icon is not null) Icon = icon;
+        // 종이 색: Windows 앱 테마(밝게·어둡게)를 따르고, 바뀌면 다시 칠한다
+        ApplyPaper(Paper.SystemIsDark());
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        BuildMicTicks();
         // 접힌 상태가 스크롤 없이 다 보이는 높이로 열되, 작은 화면에서는 화면 안에 들어오게
         Height = Math.Max(MinHeight, Math.Min(Height, SystemParameters.WorkArea.Height - 40));
 
@@ -453,7 +457,50 @@ internal partial class SettingsWindow : Window
         if (_micTest is not null) StartMicTest(); // 새 장치로 다시 테스트
     }
 
-    private void SetMicLevel(double level) => MicLevelFill.Width = Math.Clamp(level, 0, 1) * MicMeter.ActualWidth;
+    private const int MicTickCount = 48;
+
+    /// <summary>자의 눈금: 5칸마다 긴 눈금. 소리가 큰 만큼 왼쪽부터 빨간 잉크로 칠한다.</summary>
+    private void BuildMicTicks()
+    {
+        for (int i = 0; i < MicTickCount; i++)
+        {
+            var tick = new Rectangle
+            {
+                Width = 2,
+                Height = i % 5 == 0 ? 14 : 8,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                RadiusX = 1,
+                RadiusY = 1,
+            };
+            tick.SetResourceReference(Shape.FillProperty, "Tick");
+            MicTicks.Children.Add(tick);
+        }
+    }
+
+    private int _litTicks;
+
+    private void SetMicLevel(double level)
+    {
+        int lit = (int)Math.Round(Math.Clamp(level, 0, 1) * MicTickCount);
+        if (lit == _litTicks) return;
+        for (int i = Math.Min(lit, _litTicks); i < Math.Max(lit, _litTicks); i++)
+            ((Rectangle)MicTicks.Children[i]).SetResourceReference(Shape.FillProperty, i < lit ? "Ribbon" : "Tick");
+        _litTicks = lit;
+    }
+
+    /// <summary>종이 색을 입힌다. 미리보기 도구가 테마를 정해 부르기도 한다.</summary>
+    internal void ApplyPaper(bool dark)
+    {
+        Paper.Apply(Resources, dark);
+        ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light; // 스크롤 막대·펼친 목록 같은 기본 컨트롤도 맞춘다
+    }
+
+    private void OnUserPreferenceChanged(object sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is Microsoft.Win32.UserPreferenceCategory.General or Microsoft.Win32.UserPreferenceCategory.Color)
+            Dispatcher.BeginInvoke(() => ApplyPaper(Paper.SystemIsDark()));
+    }
 
     private void StartMicTest()
     {
@@ -535,6 +582,7 @@ internal partial class SettingsWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // 정적 이벤트라 떼지 않으면 창이 남는다
         _service.Changed -= OnSettingsChanged;
         CancelCapture();
         StopMicTest(uncheck: false);
