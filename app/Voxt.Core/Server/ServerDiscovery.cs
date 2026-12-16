@@ -1,0 +1,193 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+
+namespace Voxt.Server;
+
+/// <summary>mDNS로 찾은 voxt 원격 서버.</summary>
+public sealed record DiscoveredServer(string Instance, string Name, string? Id, IPAddress Address, int Port,
+    string? Model, string? Version)
+{
+    public Uri BaseUri => new($"http://{Address}:{Port}/");
+}
+
+/// <summary>
+/// 같은 LAN의 voxt 원격 서버(<c>_voxt._tcp.local</c>)를 찾는다 (설계 §6.7).
+/// </summary>
+public sealed class ServerDiscovery(IServerBrowser browser)
+{
+    public const string ServiceType = "_voxt._tcp.local";
+
+    /// <summary>원격 서버(<c>--remote</c>)의 기본 포트.</summary>
+    public const int DefaultPort = 8765;
+
+    /// <summary>
+    /// 사용자가 적은 서버 주소를 기본 URI로. "192.168.0.10", "mac.lan:9000", "http://192.168.0.10:8765/"를 받는다.
+    /// 포트가 없으면 <see cref="DefaultPort"/>. 형식이 틀리면 null.
+    /// </summary>
+    public static Uri? ParseAddress(string? text)
+    {
+        var s = (text ?? "").Trim();
+        if (s.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) s = s[7..];
+        s = s.TrimEnd('/');
+        if (s.Length == 0 || s.Contains('/') || s.Contains("://", StringComparison.Ordinal)) return null;
+        string host = s;
+        int port = DefaultPort;
+        int colon = s.LastIndexOf(':');
+        if (colon >= 0 && !s.EndsWith(']'))
+        {
+            if (!int.TryParse(s.AsSpan(colon + 1), out port) || port is < 1 or > 65535) return null;
+            host = s[..colon];
+        }
+        if (Uri.CheckHostName(host.Trim('[', ']')) == UriHostNameType.Unknown) return null;
+        return Uri.TryCreate($"http://{host}:{port}/", UriKind.Absolute, out var uri) ? uri : null;
+    }
+
+    /// <summary><paramref name="duration"/> 동안 찾고, 새로 찾거나 주소가 바뀔 때마다 <paramref name="found"/>를 부른다 (스레드 풀에서).</summary>
+    public async Task<IReadOnlyList<DiscoveredServer>> BrowseAsync(TimeSpan duration, Action<DiscoveredServer>? found,
+        CancellationToken ct)
+    {
+        var results = new ConcurrentDictionary<string, DiscoveredServer>(StringComparer.OrdinalIgnoreCase);
+        var resolving = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+        var pending = new List<Task>();
+        var gate = new Lock();
+
+        void Add(DiscoveredServer server)
+        {
+            bool changed = true;
+            results.AddOrUpdate(server.Instance, server, (_, old) =>
+            {
+                changed = old != server;
+                return server;
+            });
+            if (changed) found?.Invoke(server);
+        }
+
+        void OnInstance(string instance, ServiceInstance? info)
+        {
+            if (info is not null && ToServer(instance, info) is { } server)
+            {
+                Add(server);
+                return;
+            }
+            if (results.ContainsKey(instance) || !resolving.TryAdd(instance, 0)) return;
+            var task = ResolveAsync(instance, TimeSpan.FromSeconds(3), ct).ContinueWith(t =>
+            {
+                if (t.IsCompletedSuccessfully && t.Result is { } resolved) Add(resolved);
+                resolving.TryRemove(instance, out _);
+            }, TaskScheduler.Default);
+            lock (gate) pending.Add(task);
+        }
+
+        using (browser.Browse(ServiceType, OnInstance))
+        {
+            try
+            {
+                await Task.Delay(duration, ct);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+        Task[] waits;
+        lock (gate) waits = [.. pending];
+        try
+        {
+            await Task.WhenAll(waits).WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch (Exception)
+        {
+        }
+        return [.. results.Values.OrderBy(s => s.Name, StringComparer.CurrentCulture)];
+    }
+
+    /// <summary>서버 ID로 찾는다. 찾으면 바로 끝낸다.</summary>
+    public async Task<DiscoveredServer?> FindByIdAsync(string id, TimeSpan timeout, CancellationToken ct)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        DiscoveredServer? match = null;
+        await BrowseAsync(timeout, server =>
+        {
+            if (string.Equals(server.Id, id, StringComparison.OrdinalIgnoreCase))
+            {
+                match = server;
+                cts.Cancel();
+            }
+        }, cts.Token);
+        ct.ThrowIfCancellationRequested();
+        return match;
+    }
+
+    public async Task<DiscoveredServer?> ResolveAsync(string instance, TimeSpan timeout, CancellationToken ct)
+    {
+        var info = await browser.ResolveAsync(instance, timeout, ct);
+        return info is null ? null : ToServer(instance, info);
+    }
+
+    internal static DiscoveredServer? ToServer(string instance, ServiceInstance info)
+    {
+        var address = PickAddress(info.Addresses);
+        if (address is null || info.Port == 0) return null;
+        info.Properties.TryGetValue("id", out var id);
+        info.Properties.TryGetValue("model", out var model);
+        info.Properties.TryGetValue("v", out var version);
+        return new DiscoveredServer(instance, InstanceLabel(instance), NullIfEmpty(id), address, info.Port,
+            NullIfEmpty(model), NullIfEmpty(version));
+    }
+
+    /// <summary>
+    /// 주소가 여러 개면 사설 LAN 주소(10/8, 172.16/12, 192.168/16)를 고른다.
+    /// 서버에 VPN(100.64/10 등)이 함께 있으면 그 주소도 알리는데, LAN의 PC에서는 닿지 않는다.
+    /// </summary>
+    internal static IPAddress? PickAddress(IReadOnlyList<IPAddress> addresses) =>
+        addresses.FirstOrDefault(IsPrivateLan) ?? addresses.FirstOrDefault(a => !IPAddress.IsLoopback(a));
+
+    private static bool IsPrivateLan(IPAddress a)
+    {
+        if (a.AddressFamily != AddressFamily.InterNetwork) return false;
+        var b = a.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
+    }
+
+    /// <summary>"맥미니._voxt._tcp.local" → "맥미니". mDNS 이름의 '\'·'\ddd' 이스케이프도 푼다.</summary>
+    internal static string InstanceLabel(string instance)
+    {
+        var name = instance;
+        int suffix = name.IndexOf("._voxt._tcp", StringComparison.OrdinalIgnoreCase);
+        if (suffix > 0) name = name[..suffix];
+        var sb = new System.Text.StringBuilder(name.Length);
+        for (int i = 0; i < name.Length; i++)
+        {
+            if (name[i] == '\\' && i + 3 < name.Length && char.IsAsciiDigit(name[i + 1]) && char.IsAsciiDigit(name[i + 2])
+                && char.IsAsciiDigit(name[i + 3]))
+            {
+                sb.Append((char)int.Parse(name.AsSpan(i + 1, 3)));
+                i += 3;
+            }
+            else if (name[i] == '\\' && i + 1 < name.Length)
+            {
+                sb.Append(name[++i]);
+            }
+            else
+            {
+                sb.Append(name[i]);
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static string? NullIfEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
+
+    /// <summary>TXT 문자열("key=value")을 사전으로.</summary>
+    public static Dictionary<string, string> ParseTxt(IEnumerable<string> strings)
+    {
+        var props = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var s in strings)
+        {
+            int eq = s.IndexOf('=');
+            if (eq > 0) props[s[..eq]] = s[(eq + 1)..];
+            else if (s.Length > 0) props[s] = "";
+        }
+        return props;
+    }
+}

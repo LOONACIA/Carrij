@@ -17,7 +17,7 @@ public class ServerDiscoveryTests
     [Fact]
     public void Resolved_instance_becomes_server()
     {
-        var info = new ServerDiscovery.Native.Instance("voxt-ab.local", [IPAddress.Parse("100.64.0.1"), IPAddress.Parse("192.168.0.7")], 8765,
+        var info = new ServiceInstance("voxt-ab.local", [IPAddress.Parse("100.64.0.1"), IPAddress.Parse("192.168.0.7")], 8765,
             new(StringComparer.OrdinalIgnoreCase) { ["id"] = "ab12", ["model"] = "2.0", ["v"] = "0.1.0" });
         var server = ServerDiscovery.ToServer("맥미니._voxt._tcp.local", info)!;
         Assert.Equal("맥미니", server.Name);
@@ -29,7 +29,7 @@ public class ServerDiscoveryTests
     [Fact]
     public void Instance_without_address_is_skipped()
     {
-        var info = new ServerDiscovery.Native.Instance("h", [], 8765, []);
+        var info = new ServiceInstance("h", [], 8765, []);
         Assert.Null(ServerDiscovery.ToServer("x._voxt._tcp.local", info));
     }
 

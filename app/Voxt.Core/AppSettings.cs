@@ -130,14 +130,7 @@ public static class SettingsStore
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
     };
 
-    public static string DataDirectory { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "voxt");
-
-    public static string FilePath { get; } = Path.Combine(DataDirectory, "settings.json");
-
     /// <summary>설정을 읽는다. 파일이 없으면 기본값으로 만들고, 형식이 틀리면 기본값을 쓰되 파일은 건드리지 않는다.</summary>
-    public static AppSettings Load(out string? error) => Load(FilePath, out error);
-
     public static AppSettings Load(string path, out string? error)
     {
         error = null;
@@ -172,9 +165,6 @@ public static class SettingsStore
     }
 
     /// <summary>값 하나를 설정 파일에 저장한다 (트레이 메뉴). 다른 값과 주석은 그대로 둔다.</summary>
-    public static bool TrySaveValue(IReadOnlyList<string> keyPath, JsonNode? value, out string? error) =>
-        TrySaveValue(FilePath, keyPath, value, out error);
-
     public static bool TrySaveValue(string path, IReadOnlyList<string> keyPath, JsonNode? value, out string? error)
     {
         error = null;

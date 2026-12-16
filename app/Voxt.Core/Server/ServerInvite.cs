@@ -7,11 +7,11 @@ namespace Voxt.Server;
 /// 같은 네트워크에서 찾아 저절로 페어링한다. 6자리 코드를 서버에서 읽어 와 입력하는 왕복을 없앤다.
 /// 서버는 값을 6자리 코드와 같은 자리에 두므로 한 번만 쓰이고, 틀린 횟수도 함께 센다.
 /// </summary>
-internal sealed class ServerInvite
+public sealed class ServerInvite
 {
     /// <summary>서버(<c>pair --accept</c>)가 여는 시간과 같다. 설치까지 기다리므로 코드보다 길다.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
-    private static readonly TimeSpan SearchDuration = TimeSpan.FromSeconds(3);
+    public static readonly TimeSpan SearchDuration = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan RoundGap = TimeSpan.FromSeconds(2);
     /// <summary>다른 코드가 열린 서버(다른 사람이 페어링 중)에는 몇 번만 보낸다: 그쪽 틀린 횟수를 다 쓰지 않게.</summary>
     private const int MaxWrongPerServer = 2;
@@ -26,12 +26,12 @@ internal sealed class ServerInvite
     private readonly Dictionary<string, int> _wrong = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<(Uri BaseUri, string Name)> _targets = [];
 
-    /// <param name="browse">서버 찾기 (기본은 mDNS 3초). 시험에서 바꿔 넣는다: 같은 PC에서 띄운 서버는 mDNS로 보이지 않는다.</param>
+    /// <param name="browse">서버 찾기 (앱에서는 mDNS 3초). 시험에서 바꿔 넣는다: 같은 PC에서 띄운 서버는 mDNS로 보이지 않는다.</param>
     public ServerInvite(Func<Uri, string, CancellationToken, Task<PairResult>> pair,
-        Func<CancellationToken, Task<IReadOnlyList<DiscoveredServer>>>? browse = null)
+        Func<CancellationToken, Task<IReadOnlyList<DiscoveredServer>>> browse)
     {
         _pair = pair;
-        _browse = browse ?? (ct => ServerDiscovery.BrowseAsync(SearchDuration, null, ct));
+        _browse = browse;
         Secret = string.Concat(Enumerable.Range(0, SecretLength).Select(_ => Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)]));
         Expires = DateTime.UtcNow + Lifetime;
     }

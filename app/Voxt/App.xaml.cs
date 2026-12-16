@@ -5,6 +5,7 @@ using Microsoft.Win32;
 using Voxt.Audio;
 using Voxt.Input;
 using Voxt.Output;
+using Voxt.Platform;
 using Voxt.Server;
 using Voxt.UI;
 
@@ -14,6 +15,7 @@ public partial class App : Application
 {
     private const string ShowSettingsEventName = @"Local\voxt-show-settings";
 
+    private readonly IAppPaths _paths = new WindowsAppPaths();
     private Mutex? _singleInstance;
     private EventWaitHandle? _showSettingsSignal;
     private RegisteredWaitHandle? _showSettingsWait;
@@ -54,7 +56,7 @@ public partial class App : Application
             return;
         }
 
-        Log.Init(Path.Combine(SettingsStore.DataDirectory, "logs"));
+        Log.Init(_paths.LogDirectory);
         Log.Info($"voxt 시작 (v{typeof(App).Assembly.GetName().Version})");
         DispatcherUnhandledException += (_, args) =>
         {
@@ -69,8 +71,8 @@ public partial class App : Application
         };
 
         // 처음 실행(설정 파일 없음): 트레이 아이콘은 숨겨진 칸에 들어가기 쉬워 실행된 줄 모르므로 설정 창을 연다 (설계 §7.2)
-        bool firstRun = !File.Exists(SettingsStore.FilePath);
-        var settings = SettingsStore.Load(out var settingsError);
+        bool firstRun = !File.Exists(_paths.SettingsFile);
+        var settings = SettingsStore.Load(_paths.SettingsFile, out var settingsError);
         if (settingsError is not null) Log.Warn(settingsError);
         Hotkey hotkey;
         try
@@ -88,12 +90,14 @@ public partial class App : Application
         _tray = new TrayIcon();
         _paster = new ClipboardPaster();
         _client = new TranscriptionClient();
-        _server = new ServerHost(settings.Server, _client);
-        _settingsService = new SettingsService(settings, SettingsStore.FilePath, TimeSpan.FromMilliseconds(400));
+        var dispatcher = new WpfDispatcher(Dispatcher);
+        var discovery = new ServerDiscovery(new DnsSdBrowser());
+        _server = new ServerHost(settings.Server, _client, new JobObjectLauncher(), discovery);
+        _settingsService = new SettingsService(settings, _paths.SettingsFile, TimeSpan.FromMilliseconds(400), dispatcher);
         _settingsService.SaveFailed += error =>
             _overlay.ShowStatus(OverlayKind.Warning, "설정을 저장하지 못함 (이번 실행에만 적용)", error, TimeSpan.FromSeconds(6));
         var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs, KeyboardHook.IsPhysicallyDown);
-        _controller = new DictationController(_settingsService, machine, hotkey, _server, _client, new AudioRecorder(), _paster,
+        _controller = new DictationController(_settingsService, machine, hotkey, _server, discovery, _client, new AudioRecorder(), _paster,
             _overlay, _tray, Dispatcher);
 
         _tray.ExitRequested += () => Shutdown();
@@ -137,7 +141,7 @@ public partial class App : Application
             _overlay.ShowStatus(OverlayKind.Warning, "설정 파일 확인 필요", settingsError, TimeSpan.FromSeconds(8));
 
         // 새 버전 확인: 시작하고 조금 뒤, 그다음은 6시간마다. 저절로 바꾸지 않고 알리기만 한다
-        _updater = new Updater(Dispatcher);
+        _updater = new Updater(dispatcher, typeof(App).Assembly.GetName().Version);
         _updater.Changed += OnUpdateChanged;
         if (_updater.Phase != UpdatePhase.Unavailable)
         {
@@ -224,7 +228,7 @@ public partial class App : Application
         if (_settingsService is null || _controller is null || _autostart is null || _tray is null) return;
         var autostart = _autostart;
         _settingsWindow = new SettingsWindow(_settingsService, _controller, () => _hook, RetryHook, autostart,
-            enable => ToggleAutostart(autostart, enable), () => OpenWithShell(SettingsStore.FilePath),
+            enable => ToggleAutostart(autostart, enable), () => OpenWithShell(_paths.SettingsFile),
             () => _controller?.RestartServer(), () => OpenWithShell(Log.Directory), _tray.CreateWindowIcon(), _updater, ApplyUpdate,
             () => _ = _updater?.CheckAsync());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
@@ -299,6 +303,7 @@ public partial class App : Application
         _settingsService?.Flush();
         _hook?.Dispose();
         _controller?.Dispose();
+        _settingsService?.Dispose();
         _server?.Dispose();
         _client?.Dispose();
         _paster?.Dispose();

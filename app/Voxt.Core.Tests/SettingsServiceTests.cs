@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Voxt.Tests;
 
@@ -74,6 +75,39 @@ public class SettingsServiceTests : IDisposable
         Assert.NotNull(failure);
         Assert.Equal("en", service.Current.Language);
         Assert.Equal("{ broken", File.ReadAllText(FilePath));
+    }
+
+    private sealed class InlineDispatcher : IUiDispatcher
+    {
+        public bool CheckAccess() => true;
+        public void Post(Action action) => action();
+    }
+
+    [Fact]
+    public void Save_waits_for_last_change_unless_flushed()
+    {
+        var time = new FakeTimeProvider();
+        using var service = new SettingsService(new AppSettings(), FilePath, TimeSpan.FromSeconds(1),
+            new InlineDispatcher(), time);
+
+        service.Set(["language"], "en", s => s.Language = "en");
+        time.Advance(TimeSpan.FromMilliseconds(500));
+        Assert.False(File.Exists(FilePath));
+        service.Set(["paste", "restoreDelayMs"], 900, s => s.Paste.RestoreDelayMs = 900);
+        time.Advance(TimeSpan.FromMilliseconds(999));
+        Assert.False(File.Exists(FilePath));
+
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.True(File.Exists(FilePath));
+        var saved = SettingsStore.Load(FilePath, out var error);
+        Assert.Null(error);
+        Assert.Equal("en", saved.Language);
+        Assert.Equal(900, saved.Paste.RestoreDelayMs);
+
+        service.Set(["language"], "ko", s => s.Language = "ko");
+        service.Flush();
+        Assert.Equal("ko", SettingsStore.Load(FilePath, out error).Language);
+        Assert.Null(error);
     }
 
     public void Dispose()

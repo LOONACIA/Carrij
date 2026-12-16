@@ -19,6 +19,7 @@ internal sealed class DictationController : IDisposable
     private readonly HotkeyStateMachine _machine;
     private Hotkey _hotkey;
     private readonly ServerHost _server;
+    private readonly ServerDiscovery _discovery;
     private readonly TranscriptionClient _client;
     private readonly AudioRecorder _recorder;
     private readonly ClipboardPaster _paster;
@@ -36,7 +37,7 @@ internal sealed class DictationController : IDisposable
     private string _recordingTitle = "";
 
     public DictationController(SettingsService settingsService, HotkeyStateMachine machine, Hotkey hotkey, ServerHost server,
-        TranscriptionClient client, AudioRecorder recorder, ClipboardPaster paster, OverlayWindow overlay, TrayIcon tray,
+        ServerDiscovery discovery, TranscriptionClient client, AudioRecorder recorder, ClipboardPaster paster, OverlayWindow overlay, TrayIcon tray,
         Dispatcher dispatcher)
     {
         _settingsService = settingsService;
@@ -44,6 +45,7 @@ internal sealed class DictationController : IDisposable
         _machine = machine;
         _hotkey = hotkey;
         _server = server;
+        _discovery = discovery;
         _client = client;
         _recorder = recorder;
         _paster = paster;
@@ -55,6 +57,8 @@ internal sealed class DictationController : IDisposable
         _recorder.Level += level => _dispatcher.BeginInvoke(() => { if (_recording) _overlay.SetLevel(level); });
         _recorder.Failed += message => _dispatcher.BeginInvoke(() => OnRecorderFailed(message));
     }
+
+    public ServerDiscovery Discovery => _discovery;
 
     // ---------------- 단축키 ----------------
 
@@ -426,7 +430,7 @@ internal sealed class DictationController : IDisposable
             return current;
         }
         Invite?.Cancel();
-        var invite = Invite = new ServerInvite(PairAsync);
+        var invite = Invite = new ServerInvite(PairAsync, ct => _discovery.BrowseAsync(ServerInvite.SearchDuration, null, ct));
         if (target is not null) invite.AddTarget(target, targetName ?? target.Host);
         LastInviteServer = null;
         Log.Info("명령으로 연결: 기다리기 시작");

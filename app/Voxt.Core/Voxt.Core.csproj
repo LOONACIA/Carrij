@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="NAudio.Core" Version="3.3.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>

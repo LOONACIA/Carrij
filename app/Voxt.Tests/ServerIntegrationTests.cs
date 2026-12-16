@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Voxt.Audio;
+using Voxt.Platform;
 using Voxt.Server;
 using Xunit.Abstractions;
 
@@ -19,7 +20,7 @@ public class ServerIntegrationTests(ITestOutputHelper output)
     {
         var settings = new ServerSettings { Model = Model };
         using var client = new TranscriptionClient();
-        var host = new ServerHost(settings, client);
+        var host = new ServerHost(settings, client, new JobObjectLauncher(), new ServerDiscovery(new DnsSdBrowser()));
         var sw = Stopwatch.StartNew();
         var status = await StartAsync(host, () => host.Start());
         Assert.True(status.State == ServerState.Ready, status.Message);
@@ -50,7 +51,7 @@ public class ServerIntegrationTests(ITestOutputHelper output)
     {
         var settings = new ServerSettings { Model = Model };
         using var client = new TranscriptionClient();
-        using var host = new ServerHost(settings, client);
+        using var host = new ServerHost(settings, client, new JobObjectLauncher(), new ServerDiscovery(new DnsSdBrowser()));
         var first = await StartAsync(host, () => host.Start());
         Assert.True(first.State == ServerState.Ready, first.Message);
         var oldPids = host.ProcessIds;
@@ -74,7 +75,7 @@ public class ServerIntegrationTests(ITestOutputHelper output)
     {
         var settings = new ServerSettings { Model = Model, RunLocal = false };
         using var client = new TranscriptionClient();
-        using var host = new ServerHost(settings, client);
+        using var host = new ServerHost(settings, client, new JobObjectLauncher(), new ServerDiscovery(new DnsSdBrowser()));
         var off = await StartAsync(host, () => host.Start());
         Assert.Equal(ServerState.Off, off.State);
         Assert.Empty(host.ProcessIds);

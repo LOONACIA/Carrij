@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using System.Windows.Threading;
 
 namespace Voxt;
 
@@ -8,23 +7,29 @@ namespace Voxt;
 /// 파일 저장은 잠깐 모아서 한다 (슬라이더를 끄는 동안 파일을 계속 쓰지 않도록).
 /// UI 스레드에서만 쓴다.
 /// </summary>
-internal sealed class SettingsService
+public sealed class SettingsService : IDisposable
 {
     private readonly string _path;
-    private readonly DispatcherTimer? _saveTimer;
+    private readonly TimeSpan _saveDelay;
+    private readonly ITimer? _saveTimer;
     private readonly Dictionary<string, (string[] Path, JsonNode? Value)> _pending = [];
 
     /// <param name="saveDelay">0이면 바로 저장한다 (테스트).</param>
-    public SettingsService(AppSettings settings, string path, TimeSpan saveDelay)
+    public SettingsService(AppSettings settings, string path, TimeSpan saveDelay,
+        IUiDispatcher? dispatcher = null, TimeProvider? time = null)
     {
         Current = settings;
         _path = path;
         if (saveDelay > TimeSpan.Zero)
         {
-            _saveTimer = new DispatcherTimer { Interval = saveDelay };
-            _saveTimer.Tick += (_, _) => Flush();
+            ArgumentNullException.ThrowIfNull(dispatcher);
+            _saveDelay = saveDelay;
+            _saveTimer = (time ?? TimeProvider.System).CreateTimer(_ => dispatcher.Post(Flush),
+                null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
     }
+
+    public void Dispose() => _saveTimer?.Dispose();
 
     public AppSettings Current { get; }
 
@@ -46,8 +51,7 @@ internal sealed class SettingsService
         }
         else
         {
-            _saveTimer.Stop();
-            _saveTimer.Start();
+            _saveTimer.Change(_saveDelay, Timeout.InfiniteTimeSpan);
         }
         Changed?.Invoke();
     }
@@ -55,7 +59,7 @@ internal sealed class SettingsService
     /// <summary>예약된 저장을 지금 한다 (종료할 때도 부른다).</summary>
     public void Flush()
     {
-        _saveTimer?.Stop();
+        _saveTimer?.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         if (_pending.Count == 0) return;
         var items = _pending.Values.ToList();
         _pending.Clear();

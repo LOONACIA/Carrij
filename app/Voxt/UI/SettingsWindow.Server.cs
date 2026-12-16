@@ -303,7 +303,7 @@ internal partial class SettingsWindow
         RenderServerList();
         try
         {
-            await ServerDiscovery.BrowseAsync(SearchDuration, server => Dispatcher.BeginInvoke(() =>
+            await _controller.Discovery.BrowseAsync(SearchDuration, server => Dispatcher.BeginInvoke(() =>
             {
                 if (cts.IsCancellationRequested) return;
                 _found[server.Instance] = server;

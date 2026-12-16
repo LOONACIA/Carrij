@@ -1,10 +1,9 @@
-using System.Windows.Threading;
 using Velopack;
 using Velopack.Sources;
 
 namespace Voxt;
 
-internal enum UpdatePhase
+public enum UpdatePhase
 {
     /// <summary>설치 파일로 설치한 것이 아니다 (개발 빌드). 확인하지 않는다.</summary>
     Unavailable,
@@ -22,17 +21,19 @@ internal enum UpdatePhase
 /// GitHub Release에서 새 버전을 확인하고, 사용자가 누르면 받아서 다시 시작한다 (설계 §7.2). 저절로 바꾸지는 않는다.
 /// 상태가 바뀌면 UI 스레드에서 <see cref="Changed"/>를 알린다.
 /// </summary>
-internal sealed class Updater
+public sealed class Updater
 {
     public const string RepoUrl = "https://github.com/LOONACIA/voxt";
 
     private readonly UpdateManager? _manager;
-    private readonly Dispatcher _dispatcher;
+    private readonly Version? _appVersion;
+    private readonly IUiDispatcher _dispatcher;
     private UpdateInfo? _update;
 
-    public Updater(Dispatcher dispatcher)
+    public Updater(IUiDispatcher dispatcher, Version? appVersion)
     {
         _dispatcher = dispatcher;
+        _appVersion = appVersion;
         try
         {
             var manager = new UpdateManager(new GithubSource(RepoUrl, null, false));
@@ -46,7 +47,7 @@ internal sealed class Updater
     }
 
     public UpdatePhase Phase { get; private set; }
-    public string CurrentVersion => _manager?.CurrentVersion?.ToString() ?? typeof(Updater).Assembly.GetName().Version?.ToString(3) ?? "?";
+    public string CurrentVersion => _manager?.CurrentVersion?.ToString() ?? _appVersion?.ToString(3) ?? "?";
     public string? NewVersion { get; private set; }
     public int Percent { get; private set; }
     public string? Error { get; private set; }
@@ -57,7 +58,7 @@ internal sealed class Updater
     {
         Phase = phase;
         if (_dispatcher.CheckAccess()) Changed?.Invoke();
-        else _dispatcher.BeginInvoke(() => Changed?.Invoke());
+        else _dispatcher.Post(() => Changed?.Invoke());
     }
 
     /// <summary>새 버전이 있는지 확인한다. 받는 중이거나 받아 둔 뒤에는 하지 않는다.</summary>

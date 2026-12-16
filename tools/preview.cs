@@ -51,6 +51,7 @@ using System.Windows.Threading;
 using Voxt.Audio;
 using Voxt.Input;
 using Voxt.Output;
+using Voxt.Platform;
 using Voxt.Server;
 using Voxt.UI;
 
@@ -173,7 +174,8 @@ public static class Program
                         var f = BindingFlags.NonPublic | BindingFlags.Instance;
                         var controller = (DictationController)typeof(SettingsWindow).GetField("_controller", f)!.GetValue(w)!;
                         typeof(DictationController).GetField("<Invite>k__BackingField", f)!
-                            .SetValue(controller, new ServerInvite((_, _, _) => throw new InvalidOperationException()));
+                            .SetValue(controller, new ServerInvite((_, _, _) => throw new InvalidOperationException(),
+                                _ => Task.FromResult<IReadOnlyList<DiscoveredServer>>([])));
                         typeof(SettingsWindow).GetField("_inviteOpen", f)!.SetValue(w, true);
                         typeof(SettingsWindow).GetMethod("RenderInvite", f)!.Invoke(w, null);
                         await Settle();
@@ -300,15 +302,16 @@ public static class Program
         }
         var service = new SettingsService(settings, path, TimeSpan.Zero);
         var client = new TranscriptionClient();
-        var server = new ServerHost(settings.Server, client);
+        var discovery = new ServerDiscovery(new DnsSdBrowser());
+        var server = new ServerHost(settings.Server, client, new JobObjectLauncher(), discovery);
         var hotkey = Hotkey.Parse(settings.Hotkey);
         var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs);
-        var controller = new DictationController(service, machine, hotkey, server, client, new AudioRecorder(), new ClipboardPaster(),
+        var controller = new DictationController(service, machine, hotkey, server, discovery, client, new AudioRecorder(), new ClipboardPaster(),
             new OverlayWindow(), HiddenTray(), Dispatcher.CurrentDispatcher);
         // 단축키 훅은 걸지 않는다 (미리보기에서 키보드를 가로채지 않게): 맨 위 카드는 "등록되지 않음" 안내를 보인다
         var w = new SettingsWindow(service, controller, () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
             new Autostart(@"C:\voxt-preview\voxt.exe", @"Software\voxt-preview"),
-            _ => { }, () => { }, () => { }, () => { }, null, new Updater(Dispatcher.CurrentDispatcher))
+            _ => { }, () => { }, () => { }, () => { }, null, new Updater(new WpfDispatcher(Dispatcher.CurrentDispatcher), typeof(App).Assembly.GetName().Version))
         {
             PromptOnOpen = false,
             ShowActivated = false,

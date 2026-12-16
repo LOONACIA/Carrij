@@ -4,23 +4,23 @@ using System.Text.RegularExpressions;
 namespace Voxt.Server;
 
 /// <summary>Off: 원격 서버도 이 PC도 고르지 않아 서버가 없다 (처음 실행에 모델 받기를 미뤘거나 "그만 받기").</summary>
-internal enum ServerState { Starting, Loading, Ready, Error, Off }
+public enum ServerState { Starting, Loading, Ready, Error, Off }
 
 /// <param name="Downloading">이 PC의 서버가 모델 파일을 받는 중 ("그만 받기"를 보일 때).</param>
 /// <param name="Revoked">원격 서버가 이 PC의 토큰을 받지 않는다 (서버에서 연결을 해제함): 다시 페어링해야 한다.</param>
-internal sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null, bool Downloading = false,
+public sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null, bool Downloading = false,
     bool Revoked = false);
 
 /// <summary>이 PC에 모델을 다 받아 두었는지와 더 받을 바이트 (<c>voxt-server model-status</c>).</summary>
 /// <param name="Installed">이 PC에 받아 둔(받다 만 것 포함) 모델과 크기. 옛 서버 실행 파일은 알려 주지 않아 빈 목록.</param>
-internal sealed record LocalModelStatus(string Model, bool Ready, long DownloadBytes, IReadOnlyList<InstalledModel> Installed);
+public sealed record LocalModelStatus(string Model, bool Ready, long DownloadBytes, IReadOnlyList<InstalledModel> Installed);
 
 /// <summary>
 /// 추론 서버를 자식 프로세스로 실행하고 상태를 추적한다.
 /// stdout 첫 줄 `VOXT_LISTENING port=N`으로 포트를 받고, /health가 ready가 될 때까지 기다린다.
 /// 예기치 않게 종료되면 다시 시작한다 (5분 안에 MaxAutoRestarts회까지).
 /// </summary>
-internal sealed partial class ServerHost : IDisposable
+public sealed partial class ServerHost : IDisposable
 {
     private static readonly TimeSpan PortTimeout = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan RestartWindow = TimeSpan.FromMinutes(5);
@@ -28,16 +28,20 @@ internal sealed partial class ServerHost : IDisposable
 
     private readonly ServerSettings _settings;
     private readonly TranscriptionClient _client;
+    private readonly IServerProcessLauncher _launcher;
+    private readonly ServerDiscovery _discovery;
     private readonly Queue<DateTime> _restarts = new();
     private readonly Lock _gate = new();
     private CancellationTokenSource _cts = new();
-    private ChildProcess? _child;
+    private IServerProcess? _child;
     private string? _lastServerError;
 
-    public ServerHost(ServerSettings settings, TranscriptionClient client)
+    public ServerHost(ServerSettings settings, TranscriptionClient client, IServerProcessLauncher launcher, ServerDiscovery discovery)
     {
         _settings = settings;
         _client = client;
+        _launcher = launcher;
+        _discovery = discovery;
     }
 
     /// <summary>상태가 바뀔 때. 스레드 풀에서 불린다.</summary>
@@ -51,7 +55,7 @@ internal sealed partial class ServerHost : IDisposable
     public ServerEndpoint? Endpoint { get; private set; }
 
     /// <summary>현재 서버 프로세스 트리의 PID (진단·테스트용).</summary>
-    public IReadOnlyList<int> ProcessIds => _child?.GetJobProcessIds() ?? [];
+    public IReadOnlyList<int> ProcessIds => _child?.GetProcessIds() ?? [];
 
     public void Start()
     {
@@ -137,10 +141,10 @@ internal sealed partial class ServerHost : IDisposable
         SetStatus(ct, new ServerStatus(ServerState.Starting, "서버 시작 중"));
         Log.Info($"서버 실행: {exe} {string.Join(' ', args)}");
         _lastServerError = null;
-        ChildProcess child;
+        IServerProcess child;
         try
         {
-            child = ChildProcess.Start(exe, args, dir, env,
+            child = _launcher.Start(exe, args, dir, env,
                 onStdout: line =>
                 {
                     var m = ListeningLine().Match(line);
@@ -297,7 +301,7 @@ internal sealed partial class ServerHost : IDisposable
                 if (failures >= 2 && !string.IsNullOrEmpty(_settings.Id) && DateTime.UtcNow - lastDiscovery > RediscoverInterval)
                 {
                     lastDiscovery = DateTime.UtcNow;
-                    var found = await ServerDiscovery.FindByIdAsync(_settings.Id, TimeSpan.FromSeconds(5), ct);
+                    var found = await _discovery.FindByIdAsync(_settings.Id, TimeSpan.FromSeconds(5), ct);
                     if (found is not null && found.BaseUri != endpoint.BaseUri)
                     {
                         Log.Info($"서버 주소가 바뀜: {endpoint.BaseUri} → {found.BaseUri}");

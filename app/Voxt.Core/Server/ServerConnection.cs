@@ -6,7 +6,7 @@ namespace Voxt.Server;
 /// 연결할 서버를 설정에 쓴다 (설계 §6.7). 원격 서버에서 "이 PC"로 바꿀 때 원격 서버의 주소·토큰을 지우지 않고
 /// <see cref="ServerSettings.Remembered"/>에 옮겨 둔다: 지우면 다시 원격으로 돌아갈 때 서버에서 코드를 새로 받아야 했다.
 /// </summary>
-internal static class ServerConnection
+public static class ServerConnection
 {
     /// <summary><paramref name="url"/>이 null이면 이 PC에서 실행. 바로 저장한다 (토큰을 잃지 않게).</summary>
     public static void Connect(SettingsService service, string? url, string? token, string? id, string? name, string? deviceId = null)

@@ -11,7 +11,7 @@ namespace Voxt.Server;
 /// 자식이 하위 프로세스를 만들기 전에 Job에 들어간다.
 /// Job 핸들은 이 객체만 가지므로 UI가 강제 종료돼도 OS가 핸들을 닫으며 프로세스 트리 전체가 종료된다.
 /// </summary>
-internal sealed class ChildProcess : IDisposable
+internal sealed class ChildProcess : IServerProcess
 {
     private readonly IntPtr _job;
     private readonly SafeWaitHandle _process;
@@ -156,7 +156,7 @@ internal sealed class ChildProcess : IDisposable
     }
 
     /// <summary>Job 안의 모든 프로세스 ID (테스트·진단용).</summary>
-    public IReadOnlyList<int> GetJobProcessIds()
+    public IReadOnlyList<int> GetProcessIds()
     {
         const int max = 64;
         int size = 8 + IntPtr.Size * max;
