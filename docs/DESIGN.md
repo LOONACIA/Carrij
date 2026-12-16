@@ -1,6 +1,7 @@
 # voxt 설계안
 
-> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md` · 상태: 1단계 검증 완료, 2·3단계 구현 완료, 4단계(LLM 정리) 보류, 마이크 선택·설정 창 추가 · 수동 검증 중(`docs/VERIFY.md`) · 2026-12-16 원격 서버 구조로 전환 시작(§6.6) · 2026-12-16 추론 서버를 C#(ONNX Runtime)으로 바꿈(§4.1, 남은 일 §7.1)
+> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md` · 확인 항목: `docs/VERIFY.md`
+> 상태: 핵심 흐름·편의 기능·설정 창·원격 서버(Mac, 페어링) 구현 완료, 추론 서버는 C#(ONNX Runtime, §4.1), LLM 정리 보류(§4.3). 다음은 배포 파일(§7.2)
 
 ## 1. 목적
 
@@ -37,8 +38,8 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - 스트리밍 미지원: 녹음 종료 후 한 번에 변환
 - 커스텀 어휘·프롬프트 미지원 (language, transcript_mode만 제어 가능)
 - 4초 미만 클립은 자동 감지 대신 언어 지정 권장 (모델 카드)
-- 35초 넘는 오디오는 transformers가 조용한 지점에서 자동 분할
-- 2.0은 2026-12-07 공개. transformers 정식 릴리스 전이라 main 브랜치 설치 필요, Python 3.11+
+- 긴 오디오는 조용한 지점에서 나눠 받아쓴다 (공식 구현은 transformers. voxt 서버는 같은 방식을 직접 구현, §4.1)
+- 2.0은 2026-12-07 공개. voxt는 onnx-community의 ONNX 변환본을 쓴다 (§4.1)
 - 라이선스: Apache 2.0
 - 출처: https://docs.cohere.com/docs/transcribe , https://huggingface.co/CohereLabs/cohere-transcribe-2.0 , https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 
@@ -76,7 +77,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - 30초를 넘으면 35초마다 끝 5초 안의 0.1초 창 중 가장 조용한 곳에서 나눠 차례로 받아쓰고 공백으로 잇는다
   - 프롬프트 `▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|clean·verbatim|> <|언어 또는 unklang|>`, 탐욕 디코딩(512 토큰까지, `present.*` 캐시를 다음 호출의 `past_key_values.*`로), BPE 토큰 복원(`▁` → 공백, `<0xNN>` 바이트, 특수 토큰 빼기)
   - 추론은 한 번에 한 건. `InferenceSession.Run`에 넘기는 `RunOptions`는 필드로 붙잡아 둔다 (호출마다 새로 만들면 네이티브 호출 중에 GC가 정리해 프로세스가 죽었다)
-- **명령줄**: 예전 Python 서버의 옵션을 그대로 받는다 (`--dtype`은 받기만). `voxt-server pair`로 페어링 코드(§6.7)
+- **명령줄**: `server/README.md`. 예전 Python 서버의 옵션도 받는다 (`--dtype`은 받기만, 옛 스크립트 호환). `voxt-server pair`로 페어링 코드(§6.7)
 
 ### 4.1.1 원격 모드 서버 (Mac)
 
@@ -246,15 +247,11 @@ voxt/
 - 녹음 → 원격 변환 → 붙여넣기 전체 흐름, 긴 녹음(5분, 약 9.6MB) 전송
 - 받아쓰는 중 네트워크가 끊길 때: 시간 초과 후 대기 상태로 돌아가고 다시 말하면 받아써지는지
 
-#### 6.6.2 맥 준비 (맥 없이 미리) — 2026-12-16 완료
-- 서버 `--device mps` 추가 (지원 안 되는 연산은 `PYTORCH_ENABLE_MPS_FALLBACK=1`로 CPU 처리)
-- `pyproject.toml`: macOS에서는 CUDA 빌드 대신 PyPI torch를 받도록 플랫폼 조건
-- launchd 설정 파일, Mac 설치 안내
-- 구현 메모: `auto`는 CUDA → MPS → CPU 순. LaunchDaemon(로그인 없이 부팅 때 시작, `UserName`으로 일반 사용자 권한)이 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄). 안내는 `server/deploy/macos/README.md`
-- 확인할 위험: LaunchDaemon(로그인 세션 밖)에서 MPS를 쓸 수 있는지, FileVault가 켜져 있으면 재부팅 뒤 잠금 해제 전까지 서버가 시작되지 않음
-
-#### 6.6.3 Mac에서 측정 — 2026-12-16 완료
-- Python 서버로는 기본값(`auto`)대로 MPS·bfloat16을 썼다. 이후 C# 서버(ONNX, 인코더 WebGPU)로 바꿨다 (§4.1). 측정 결과와 이유는 `docs/DECISIONS.md` 2026-12-16
+#### 6.6.2 Mac 서비스 — 2026-12-16 완료
+- Mac에서 `build.sh`로 서버를 빌드해 `~/voxt-server`에 두고, 그 폴더의 `install.sh`가 launchd 서비스로 설치한다 (Windows에서 빌드해 옮겨도 됨). 안내는 `server/deploy/macos/README.md`
+- LaunchDaemon(로그인 없이 부팅 때 시작, `UserName`으로 일반 사용자 권한)이 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄)
+- LaunchDaemon에서도 인코더가 WebGPU(Metal)를 쓴다. FileVault가 켜져 있으면 재부팅 뒤 로그인해 디스크가 열려야 서버가 시작된다 (2026-12-16 확인)
+- 처음에는 Python 서버(MPS)로 측정했고, 이후 C# 서버로 바꿨다. 측정 결과와 이유는 `docs/DECISIONS.md` 2026-12-16
 
 ### 6.7 연결 편의 (공개 배포 준비)
 
