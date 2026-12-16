@@ -52,7 +52,9 @@ def main(argv: list[str] | None = None) -> None:
     print(f"VOXT_LISTENING port={port}", flush=True)
 
     engine.start_loading()
-    config = uvicorn.Config(app, log_level="warning", access_log=False, lifespan="off")
+    # timeout_keep_alive: uvicorn 기본값 5초는 voxt 앱의 상태 확인 주기(5초)와 겹쳐서, 앱이 서버가 막 닫은
+    # 연결을 다시 쓰다 실패하는 일이 생긴다 (앱은 2초 넘게 쉰 연결을 쓰지 않게 따로 막아 둠)
+    config = uvicorn.Config(app, log_level="warning", access_log=False, lifespan="off", timeout_keep_alive=30)
     uvicorn.Server(config).run(sockets=[sock])
 
 
