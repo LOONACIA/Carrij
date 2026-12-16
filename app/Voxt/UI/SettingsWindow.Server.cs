@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Voxt.Presentation;
 using Voxt.Server;
 
 namespace Voxt.UI;

@@ -14,6 +14,7 @@ public partial class App : Application
     private const string ShowSettingsEventName = @"Local\voxt-show-settings";
 
     private readonly IAppPaths _paths = new WindowsAppPaths();
+    private readonly WasapiMicrophones _microphones = new();
     private Mutex? _singleInstance;
     private EventWaitHandle? _showSettingsSignal;
     private RegisteredWaitHandle? _showSettingsWait;
@@ -64,7 +65,7 @@ public partial class App : Application
         _tray = new TrayIcon();
         _paster = new ClipboardPaster();
         var platform = new VoxtPlatform(_paths, new WpfDispatcher(Dispatcher), _overlay, _tray,
-            new AudioRecorder(), new WasapiMicrophones(), _paster, new JobObjectLauncher(), new DnsSdBrowser(),
+            new AudioRecorder(), _microphones, _paster, new JobObjectLauncher(), new DnsSdBrowser(),
             (m, a) => new KeyboardHook(m, a), KeyboardHook.IsPhysicallyDown, typeof(App).Assembly.GetName().Version);
         _vox = new VoxtApp(platform);
         _vox.ServerStatusChanged += () => _settingsWindow?.RefreshModelLock();
@@ -125,7 +126,8 @@ public partial class App : Application
         }
         if (_vox is null || _autostart is null || _tray is null || _overlay is null) return;
         var viewModel = new SettingsViewModel(_vox.Settings, _vox.Dictation, _vox.Updater, _autostart,
-            new WindowsShell(), _paths, _overlay, new WpfDispatcher(Dispatcher), ApplyUpdate,
+            new WindowsShell(), _paths, _overlay, new WpfDispatcher(Dispatcher),
+            _microphones, new WasapiRecorderFactory(), ApplyUpdate,
             () => _ = _vox.Updater.CheckAsync(), typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?");
         _settingsWindow = new SettingsWindow(_vox.Settings, _vox.Dictation, () => _vox.Hook, _vox.RetryHook,
             viewModel, _tray.CreateWindowIcon());

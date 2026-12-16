@@ -6,7 +6,6 @@ using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using Voxt.Audio;
 using Voxt.Input;
 using Voxt.Presentation;
 using Voxt.Server;
@@ -33,9 +32,6 @@ internal partial class SettingsWindow : Window
     public bool PromptOnOpen { get; init; } = true;
     private readonly DispatcherTimer _captureTimeout = new() { Interval = TimeSpan.FromSeconds(10) };
     private readonly DispatcherTimer _hintReset = new() { Interval = TimeSpan.FromSeconds(6) };
-    private readonly DispatcherTimer _micTestTimeout = new() { Interval = TimeSpan.FromSeconds(30) };
-    private AudioRecorder? _micTest;
-    private IReadOnlyList<AudioDevice> _activeMics = [];
     private bool _loading;
     private bool _capturing;
 
@@ -60,7 +56,6 @@ internal partial class SettingsWindow : Window
         // 제목 표시줄을 직접 그리면 최대화했을 때 창이 화면 밖으로 테두리 두께만큼 넘친다: 그만큼 안으로
         StateChanged += (_, _) => Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(8) : new Thickness(0);
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
-        BuildMicTicks();
         // 처음 실행에 모델이 없으면 창이 그려진 뒤 "어디서 받아쓸까요?"를 띄운다
         ContentRendered += (_, _) =>
         {
@@ -90,19 +85,7 @@ internal partial class SettingsWindow : Window
         OnSegment(ModeSegments, mode => _controller.SetTranscriptMode(mode, announce: false));
 
         // 마이크
-        MicCombo.DropDownOpened += (_, _) => RefreshMicrophones();
-        MicCombo.SelectionChanged += (_, _) => OnMicrophoneChanged();
-        MicTestButton.Checked += (_, _) =>
-        {
-            MicTestButton.Content = "중지";
-            StartMicTest();
-        };
-        MicTestButton.Unchecked += (_, _) =>
-        {
-            MicTestButton.Content = "테스트";
-            StopMicTest();
-        };
-        _micTestTimeout.Tick += (_, _) => StopMicTest();
+        MicCombo.DropDownOpened += (_, _) => viewModel.Microphone.RefreshMicrophones();
 
         InitServerPicker();
         InitModelsCard();
@@ -116,20 +99,25 @@ internal partial class SettingsWindow : Window
         Deactivated += (_, _) => CancelCapture();
         viewModel.Refreshing += RefreshValues;
         viewModel.ValuesRefreshed += RefreshDescriptions;
-        viewModel.SettingsChanged += OnSettingsChanged;
+        viewModel.Microphone.PropertyChanged += OnMicrophonePropertyChanged;
 
-        RefreshMicrophones();
+        viewModel.Microphone.RefreshMicrophones();
         viewModel.Refresh();
         DataContext = viewModel;
     }
 
     // ---------------- 값 표시 ----------------
 
-    private void OnSettingsChanged()
+    private (string Text, HintTone Tone)? _drawnMicHint;
+
+    private void OnMicrophonePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (!MicContains(Settings.Microphone.Id) && AudioDeviceResolver.Resolve(Settings.Microphone, _activeMics) is null) RefreshMicrophones();
-        else SelectMicrophone();
-        if (_micTest is null) ShowMicStatus();
+        if (e.PropertyName is not (nameof(MicrophoneViewModel.HintText) or nameof(MicrophoneViewModel.HintTone))) return;
+        var mic = _viewModel.Microphone;
+        // 글과 색이 함께 바뀌어도 스크린리더에는 한 번만 알린다.
+        if (_drawnMicHint == (mic.HintText, mic.HintTone)) return;
+        _drawnMicHint = (mic.HintText, mic.HintTone);
+        SetHint(MicHint, mic.HintText, mic.HintTone);
     }
 
     /// <summary>설정 값을 컨트롤에 보여 준다. 그 사이의 변경 이벤트는 무시한다.</summary>
@@ -441,95 +429,6 @@ internal partial class SettingsWindow : Window
         if (transient) _hintReset.Start();
     }
 
-    // ---------------- 마이크 ----------------
-
-    private bool MicContains(string? id) =>
-        MicCombo.Items.OfType<ComboBoxItem>().Any(i => (i.Tag as AudioDevice)?.Id == id || (i.Tag is null && id is null));
-
-    /// <summary>장치 목록을 다시 읽는다 (창을 열 때, 목록을 펼칠 때).</summary>
-    private void RefreshMicrophones()
-    {
-        _loading = true;
-        try
-        {
-            var devices = _activeMics = _controller.SafeListMicrophones();
-            string? defaultName = null;
-            try
-            {
-                defaultName = AudioDevices.GetDefaultCapture()?.Name;
-            }
-            catch (Exception)
-            {
-                // 기본 장치 이름은 표시용
-            }
-            MicCombo.Items.Clear();
-            MicCombo.Items.Add(new ComboBoxItem
-            {
-                Content = defaultName is null ? "Windows 기본 마이크" : $"Windows 기본 마이크 (지금: {defaultName})",
-                Tag = null,
-            });
-            foreach (var device in devices) MicCombo.Items.Add(new ComboBoxItem { Content = device.Name, Tag = device });
-            var chosen = Settings.Microphone;
-            if (chosen.Id is not null && AudioDeviceResolver.Resolve(chosen, devices) is null)
-            {
-                // 연결이 끊긴 장치는 그대로 선택해 두되 표시만 한다 (녹음은 기본 장치로, 아래 안내에 적는다)
-                MicCombo.Items.Add(new ComboBoxItem
-                {
-                    Content = $"{chosen.Name ?? chosen.Id} (연결 안 됨)",
-                    Tag = new AudioDevice(chosen.Id, chosen.Name ?? chosen.Id),
-                });
-            }
-            SelectMicrophone();
-            if (_micTest is null) ShowMicStatus();
-        }
-        finally
-        {
-            _loading = false;
-        }
-    }
-
-    private void SelectMicrophone()
-    {
-        bool wasLoading = _loading;
-        _loading = true;
-        try
-        {
-            // 녹음기와 같은 규칙으로 고른다: USB 포트를 바꿔 ID만 달라진 장치는 같은 이름의 장치로 보인다
-            var id = AudioDeviceResolver.Resolve(Settings.Microphone, _activeMics)?.Id ?? Settings.Microphone.Id;
-            MicCombo.SelectedItem = MicCombo.Items.OfType<ComboBoxItem>()
-                .FirstOrDefault(i => id is null ? i.Tag is null : (i.Tag as AudioDevice)?.Id == id);
-        }
-        finally
-        {
-            _loading = wasLoading;
-        }
-    }
-
-    private void OnMicrophoneChanged()
-    {
-        if (_loading || MicCombo.SelectedItem is not ComboBoxItem item) return;
-        var device = item.Tag as AudioDevice;
-        if (device?.Id == Settings.Microphone.Id) return;
-        _controller.SetMicrophone(device, announce: false);
-        if (_micTest is not null) StartMicTest(); // 새 장치로 다시 테스트
-    }
-
-    /// <summary>
-    /// 테스트 중이 아닐 때의 마이크 안내. 고른 마이크가 없어 기본 마이크로 녹음하게 되면 그렇게 알린다
-    /// (녹음기의 <see cref="AudioDevices.Open"/>과 같은 규칙으로 판단한다).
-    /// </summary>
-    private void ShowMicStatus()
-    {
-        var chosen = Settings.Microphone;
-        bool fallback = chosen.Id is not null && AudioDeviceResolver.Resolve(chosen, _activeMics) is null;
-        ShowMicHint(fallback ? $"고른 마이크({chosen.Name ?? "알 수 없는 장치"})가 연결돼 있지 않아 기본 마이크로 녹음합니다" : "",
-            warning: fallback);
-    }
-
-    private void ShowMicHint(string text, bool warning = false) => SetHint(MicHint, text, warning ? HintTone.Warning : HintTone.Normal);
-
-    private enum HintTone { Normal, Warning, Error }
-
     /// <summary>
     /// 안내 줄에 글을 쓴다. 경고·오류는 색만이 아니라 앞에 아이콘을 붙여 구분한다
     /// (빨강은 고른 것·녹음에도 쓰이므로 색만으로는 오류인지 알기 어렵다).
@@ -569,38 +468,6 @@ internal partial class SettingsWindow : Window
         });
         if (raise && text.Length > 0)
             UIElementAutomationPeer.CreatePeerForElement(hint)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-    }
-
-    private const int MicTickCount = 48;
-
-    /// <summary>자의 눈금: 5칸마다 긴 눈금. 소리가 큰 만큼 왼쪽부터 빨간 잉크로 칠한다.</summary>
-    private void BuildMicTicks()
-    {
-        for (int i = 0; i < MicTickCount; i++)
-        {
-            var tick = new Rectangle
-            {
-                Width = 2,
-                Height = i % 5 == 0 ? 14 : 8,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                RadiusX = 1,
-                RadiusY = 1,
-            };
-            tick.SetResourceReference(Shape.FillProperty, "Tick");
-            MicTicks.Children.Add(tick);
-        }
-    }
-
-    private int _litTicks;
-
-    private void SetMicLevel(double level)
-    {
-        int lit = (int)Math.Round(Math.Clamp(level, 0, 1) * MicTickCount);
-        if (lit == _litTicks) return;
-        for (int i = Math.Min(lit, _litTicks); i < Math.Max(lit, _litTicks); i++)
-            ((Rectangle)MicTicks.Children[i]).SetResourceReference(Shape.FillProperty, i < lit ? "Ribbon" : "Tick");
-        _litTicks = lit;
     }
 
     /// <summary>켬/끔 칸을 누르면 체크를 긋거나 지우고 칸을 살짝 튀게 한다. 끝나면 템플릿 트리거 값으로 돌아간다.</summary>
@@ -644,71 +511,6 @@ internal partial class SettingsWindow : Window
             Dispatcher.BeginInvoke(() => ApplyPaper(Paper.SystemIsDark()));
     }
 
-    private void StartMicTest()
-    {
-        StopMicTest(uncheck: false);
-        var recorder = new AudioRecorder(keepSamples: false);
-        recorder.Level += level => Dispatcher.BeginInvoke(() =>
-        {
-            if (_micTest == recorder) SetMicLevel(level);
-        });
-        recorder.Failed += message => Dispatcher.BeginInvoke(() =>
-        {
-            if (_micTest != recorder) return;
-            StopMicTest();
-            ShowMicHint(message, warning: true);
-        });
-        try
-        {
-            recorder.Start(Settings.Microphone);
-        }
-        catch (RecorderException ex)
-        {
-            recorder.Dispose();
-            ShowMicHint(ex.Message, warning: true);
-            SetMicTestChecked(false);
-            return;
-        }
-        _micTest = recorder;
-        ShowMicHint(recorder.FellBackToDefault
-            ? $"고른 마이크가 없어 기본 마이크({recorder.DeviceName})로 테스트 중 · 30초 뒤 자동으로 꺼집니다"
-            : $"{recorder.DeviceName}에 대고 말해 보세요 · 30초 뒤 자동으로 꺼집니다", warning: recorder.FellBackToDefault);
-        _micTestTimeout.Stop();
-        _micTestTimeout.Start();
-    }
-
-    private void StopMicTest() => StopMicTest(uncheck: true);
-
-    private void StopMicTest(bool uncheck)
-    {
-        _micTestTimeout.Stop();
-        var recorder = _micTest;
-        _micTest = null;
-        if (recorder is not null)
-        {
-            recorder.Cancel();
-            recorder.Dispose();
-            ShowMicStatus();
-        }
-        SetMicLevel(0);
-        if (uncheck) SetMicTestChecked(false);
-    }
-
-    private void SetMicTestChecked(bool value)
-    {
-        if (MicTestButton.IsChecked == value) return;
-        bool wasLoading = _loading;
-        _loading = true;
-        try
-        {
-            MicTestButton.IsChecked = value; // Unchecked 이벤트가 다시 StopMicTest를 부르지만 이미 멈춘 상태라 아무 일 없음
-        }
-        finally
-        {
-            _loading = wasLoading;
-        }
-    }
-
     // ---------------- 창 ----------------
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -727,10 +529,9 @@ internal partial class SettingsWindow : Window
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // 정적 이벤트라 떼지 않으면 창이 남는다
         _viewModel.Refreshing -= RefreshValues;
         _viewModel.ValuesRefreshed -= RefreshDescriptions;
-        _viewModel.SettingsChanged -= OnSettingsChanged;
+        _viewModel.Microphone.PropertyChanged -= OnMicrophonePropertyChanged;
         _viewModel.Dispose();
         CancelCapture();
-        StopMicTest(uncheck: false);
         StopServerPicker();
         _hintReset.Stop();
         _service.Flush();

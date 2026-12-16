@@ -310,11 +310,13 @@ public static class Program
         var overlay = new OverlayWindow();
         var dispatcher = new WpfDispatcher(Dispatcher.CurrentDispatcher);
         var updater = new Updater(dispatcher, typeof(App).Assembly.GetName().Version);
-        var controller = new DictationService(service, machine, hotkey, server, discovery, client, new AudioRecorder(), new WasapiMicrophones(), new ClipboardPaster(),
+        var microphones = new WasapiMicrophones();
+        var controller = new DictationService(service, machine, hotkey, server, discovery, client, new AudioRecorder(), microphones, new ClipboardPaster(),
             overlay, HiddenTray(), dispatcher);
         var viewModel = new SettingsViewModel(service, controller, updater,
             new Autostart(@"C:\voxt-preview\voxt.exe", @"Software\voxt-preview"),
-            new WindowsShell(), new WindowsAppPaths(), overlay, dispatcher, () => { }, () => { },
+            new WindowsShell(), new WindowsAppPaths(), overlay, dispatcher,
+            microphones, new WasapiRecorderFactory(), () => { }, () => { },
             typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?");
         // 단축키 훅은 걸지 않는다 (미리보기에서 키보드를 가로채지 않게): 맨 위 카드는 "등록되지 않음" 안내를 보인다
         var w = new SettingsWindow(service, controller, () => null, () => "미리보기에서는 단축키를 등록하지 않습니다", viewModel, null)
