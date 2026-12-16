@@ -26,6 +26,8 @@ if [ ! -f "$CONFIG" ]; then
 # voxt 원격 서버 설정. 바꾼 뒤: sudo launchctl kickstart -k system/$LABEL
 VOXT_TOKEN=$(openssl rand -hex 24)
 VOXT_MODEL=2.0
+# 같은 네트워크에 보일 이름. 비우면 컴퓨터 이름
+VOXT_NAME=
 # auto(MPS 있으면 MPS) | mps | cpu. 측정 결과(spike/README.md "Mac 측정")에 따라 정한다
 VOXT_DEVICE=auto
 VOXT_DTYPE=auto
@@ -79,5 +81,6 @@ sudo pmset -a sleep 0 disksleep 0 autorestart 1
 echo
 echo "완료. 상태 확인: curl -H \"Authorization: Bearer \$VOXT_TOKEN\" http://127.0.0.1:${VOXT_PORT}/health"
 echo "로그: $LOG"
-echo "voxt(Windows) settings.json:"
-echo "  \"server\": { \"url\": \"http://<이 Mac의 LAN IP>:${VOXT_PORT}\", \"token\": \"<$CONFIG의 VOXT_TOKEN>\" }"
+echo
+echo "Windows PC 연결: 이 Mac에서 'sh $HERE/pair.sh'를 실행해 코드를 받고,"
+echo "voxt 설정 창의 '음성 인식 서버' → '바꾸기'에서 이 Mac을 골라 코드를 입력한다."
