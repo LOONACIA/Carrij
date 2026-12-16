@@ -31,6 +31,8 @@ curl.exe -F file=@<녹음.wav> -F model=voxt http://127.0.0.1:54321/v1/audio/tra
 | `--no-auth` | | 토큰 확인을 끈다. 없으면 `VOXT_TOKEN` 환경 변수가 필요 (`--remote`는 없어도 됨) |
 | `--version`, `--help` | | 버전, 옵션 목록 |
 
+`voxt-server model-status [--model] [--device] [--models-dir]`는 서버를 띄우지 않고 모델을 다 받아 두었는지와 더 받을 바이트를 JSON 한 줄로 알린다 (`{"model":"2.0","ready":false,"download_bytes":2290000000}`). 앱이 처음 실행에 받을지 물을 때 쓴다.
+
 `--dtype`은 예전 Python 서버와의 호환으로 받기만 한다. 로그는 stderr로 나오고, 받아쓴 내용은 남기지 않는다. `HF_ENDPOINT`로 Hugging Face 미러를 쓸 수 있다.
 
 ## 원격 서버로 실행

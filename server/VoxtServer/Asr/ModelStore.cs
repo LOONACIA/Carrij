@@ -69,11 +69,32 @@ internal sealed class ModelStore(string root)
 
     public string DirectoryFor(ModelSpec spec) => Path.Combine(Root, spec.Repo.Replace('/', '_'), spec.Revision);
 
+    /// <summary>인코더 <paramref name="variant"/>로 돌리는 데 필요한 파일 (디코더는 늘 q4).</summary>
+    private static List<ModelFile> NeededFiles(ModelSpec spec, string variant) =>
+        spec.FilesFor(variant).Concat(spec.FilesFor("q4").Where(f => f.Path.Contains("decoder", StringComparison.Ordinal))).Distinct().ToList();
+
+    /// <summary>
+    /// 돌리기 전에 더 받아야 할 바이트. 0이면 다 있다. 받다 만 <c>.part</c>는 이어 받으므로 뺀다
+    /// (앱이 첫 실행에서 받을지 묻고 크기를 보여 줄 때, <c>voxt-server model-status</c>).
+    /// </summary>
+    public long RemainingBytes(ModelSpec spec, string variant)
+    {
+        var dir = DirectoryFor(spec);
+        long remaining = 0;
+        foreach (var f in NeededFiles(spec, variant))
+        {
+            if (IsComplete(dir, f)) continue;
+            var part = new FileInfo(Path.Combine(dir, f.Path) + ".part");
+            remaining += f.Size - (part.Exists && part.Length <= f.Size ? part.Length : 0);
+        }
+        return remaining;
+    }
+
     /// <summary>필요한 파일이 모두 있으면 곧바로, 아니면 받은 뒤 모델 폴더를 돌려준다.</summary>
     public async Task<string> EnsureAsync(ModelSpec spec, string variant, CancellationToken ct)
     {
         var dir = DirectoryFor(spec);
-        var files = spec.FilesFor(variant).Concat(spec.FilesFor("q4").Where(f => f.Path.Contains("decoder", StringComparison.Ordinal))).Distinct().ToList();
+        var files = NeededFiles(spec, variant);
         var missing = files.Where(f => !IsComplete(dir, f)).ToList();
         if (missing.Count == 0) return dir;
 

@@ -46,6 +46,17 @@ internal sealed class OnnxAsrEngine : IAsrEngine
 
     public string Status => _status;
 
+    /// <summary>
+    /// 인코더를 WebGPU로 돌리려는지. auto: Mac은 WebGPU(Metal). Windows는 WebGPU 플러그인이 D3D12 Agility SDK 없이 죽는 문제가 있어 CPU (설계 §7.1).
+    /// WebGPU면 인코더 q4f16, 아니면 q4를 받는다.
+    /// </summary>
+    public static bool WantsWebGpu(string device) => device switch
+    {
+        "webgpu" => true,
+        "cpu" => false,
+        _ => OperatingSystem.IsMacOS(),
+    };
+
     public void StartLoading() => new Thread(Load) { Name = "model-loader", IsBackground = true }.Start();
 
     private void Load()
@@ -53,13 +64,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         var sw = Stopwatch.StartNew();
         try
         {
-            bool webGpu = _requestedDevice switch
-            {
-                "webgpu" => true,
-                "cpu" => false,
-                // auto: Mac은 WebGPU(Metal). Windows는 WebGPU 플러그인이 D3D12 Agility SDK 없이 죽는 문제가 있어 CPU (설계 §7.1)
-                _ => OperatingSystem.IsMacOS(),
-            };
+            bool webGpu = WantsWebGpu(_requestedDevice);
             OrtEpDevice? gpu = webGpu ? FindWebGpu() : null;
             if (webGpu && gpu is null)
             {

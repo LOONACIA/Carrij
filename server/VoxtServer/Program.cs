@@ -10,6 +10,7 @@ using VoxtServer.Pairing;
 
 Console.OutputEncoding = new UTF8Encoding(false);
 if (args is ["pair", ..]) return PairCommand.Run(args[1..]);
+if (args is ["model-status", ..]) return ModelStatusCommand.Run(args[1..]);
 
 ServerOptions opt;
 try
@@ -101,6 +102,8 @@ internal sealed record ServerOptions
     public const string Usage = """
         voxt-server [옵션]          음성 인식 서버를 띄운다 (stdout 첫 줄: VOXT_LISTENING port=N)
         voxt-server pair [...]      원격 서버에 기기를 페어링하는 코드 받기 (pair --help)
+        voxt-server model-status [--model] [--device] [--models-dir]
+                                    모델을 이 컴퓨터에 다 받아 두었는지와 더 받을 바이트 (JSON 한 줄)
 
           --model 2.0|nano|fake|폴더  기본값 2.0. 처음 쓰면 Hugging Face에서 받는다. fake: 모델 없는 가짜 엔진 (확인용)
           --device auto|webgpu|cpu    인코더를 돌릴 곳. auto: Mac은 WebGPU, 그 밖은 CPU. 디코더는 늘 CPU
