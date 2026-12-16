@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="Voxt.Core/Voxt.Core.csproj" />
+  <Project Path="Voxt.Presentation/Voxt.Presentation.csproj" />
   <Project Path="Voxt.Core.Tests/Voxt.Core.Tests.csproj" />
   <Project Path="Voxt.Tests/Voxt.Tests.csproj" />
   <Project Path="Voxt/Voxt.csproj" />

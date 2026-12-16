@@ -41,6 +41,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Voxt.Core\Voxt.Core.csproj" />
+    <ProjectReference Include="..\Voxt.Presentation\Voxt.Presentation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

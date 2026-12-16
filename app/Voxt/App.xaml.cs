@@ -1,10 +1,10 @@
-using System.Diagnostics;
 using System.Windows;
 using Microsoft.Win32;
 using Voxt.Audio;
 using Voxt.Input;
 using Voxt.Output;
 using Voxt.Platform;
+using Voxt.Presentation;
 using Voxt.UI;
 
 namespace Voxt;
@@ -123,12 +123,12 @@ public partial class App : Application
             open.PromptServerChoice();
             return;
         }
-        if (_vox is null || _autostart is null || _tray is null) return;
-        var autostart = _autostart;
-        _settingsWindow = new SettingsWindow(_vox.Settings, _vox.Dictation, () => _vox.Hook, _vox.RetryHook, autostart,
-            enable => ToggleAutostart(autostart, enable), () => OpenWithShell(_paths.SettingsFile),
-            () => _vox.Dictation.RestartServer(), () => OpenWithShell(Log.Directory), _tray.CreateWindowIcon(), _vox.Updater, ApplyUpdate,
-            () => _ = _vox.Updater.CheckAsync());
+        if (_vox is null || _autostart is null || _tray is null || _overlay is null) return;
+        var viewModel = new SettingsViewModel(_vox.Settings, _vox.Dictation, _vox.Updater, _autostart,
+            new WindowsShell(), _paths, _overlay, new WpfDispatcher(Dispatcher), ApplyUpdate,
+            () => _ = _vox.Updater.CheckAsync(), typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?");
+        _settingsWindow = new SettingsWindow(_vox.Settings, _vox.Dictation, () => _vox.Hook, _vox.RetryHook,
+            viewModel, _tray.CreateWindowIcon());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
@@ -138,35 +138,6 @@ public partial class App : Application
     {
         if (_vox is not null && await _vox.PrepareUpdateAsync())
             Shutdown(); // 정상 종료(설정 저장, 서버 정리) 뒤 Velopack이 바꾸고 다시 띄운다
-    }
-
-    private void ToggleAutostart(Autostart autostart, bool enable)
-    {
-        try
-        {
-            if (enable) autostart.Enable();
-            else autostart.Disable();
-            Log.Info(enable ? $"자동 실행 켬: {autostart.Command}" : "자동 실행 끔");
-            _overlay?.ShowStatus(OverlayKind.Info, enable ? "Windows 시작 시 자동 실행 켬" : "자동 실행 끔",
-                autoHide: TimeSpan.FromSeconds(1.5));
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"자동 실행 설정 실패: {ex.Message}");
-            _overlay?.ShowStatus(OverlayKind.Error, "자동 실행을 바꾸지 못함", ex.Message, TimeSpan.FromSeconds(4));
-        }
-    }
-
-    private static void OpenWithShell(string path)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"열기 실패 {path}: {ex.Message}");
-        }
     }
 
     protected override void OnExit(ExitEventArgs e)

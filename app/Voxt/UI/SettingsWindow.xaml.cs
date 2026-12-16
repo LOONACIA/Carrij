@@ -8,6 +8,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Voxt.Audio;
 using Voxt.Input;
+using Voxt.Presentation;
 using Voxt.Server;
 
 namespace Voxt.UI;
@@ -26,9 +27,7 @@ internal partial class SettingsWindow : Window
     private readonly DictationService _controller;
     private readonly Func<IHotkeySource?> _hook;
     private readonly Func<string?> _retryHook;
-    private readonly Autostart _autostart;
-    private readonly Action<bool> _setAutostart;
-    private readonly Updater? _updater;
+    private readonly SettingsViewModel _viewModel;
 
     /// <summary>열 때 고르지 않은 상태면 "어디서 받아쓸까요?"를 띄울지 (화면 미리보기는 끈다: 대화 상자는 화면에 뜬다).</summary>
     public bool PromptOnOpen { get; init; } = true;
@@ -45,16 +44,13 @@ internal partial class SettingsWindow : Window
     /// <param name="hook">지금의 키보드 훅. 등록에 실패했으면 null.</param>
     /// <param name="retryHook">훅을 다시 건다. 성공하면 null, 실패하면 이유.</param>
     public SettingsWindow(SettingsService service, DictationService controller, Func<IHotkeySource?> hook, Func<string?> retryHook,
-        Autostart autostart, Action<bool> setAutostart, Action openSettingsFile, Action restartServer, Action openLogs, BitmapSource? icon,
-        Updater? updater = null, Action? applyUpdate = null, Action? checkUpdate = null)
+        SettingsViewModel viewModel, BitmapSource? icon)
     {
         _service = service;
-        _updater = updater;
+        _viewModel = viewModel;
         _controller = controller;
         _hook = hook;
         _retryHook = retryHook;
-        _autostart = autostart;
-        _setAutostart = setAutostart;
         InitializeComponent();
         if (icon is not null) Icon = icon;
         // 종이 색: Windows 앱 테마(밝게·어둡게)를 따르고, 바뀌면 다시 칠한다
@@ -72,15 +68,6 @@ internal partial class SettingsWindow : Window
         };
         // 접힌 상태가 스크롤 없이 다 보이는 높이로 열되, 작은 화면에서는 화면 안에 들어오게
         Height = Math.Max(MinHeight, Math.Min(Height, SystemParameters.WorkArea.Height - 40));
-
-        // 업데이트: 맨 위 카드의 알림 줄과 고급의 "버전" 줄이 같은 일을 한다
-        UpdateButton.Click += (_, _) => applyUpdate?.Invoke();
-        VersionButton.Click += (_, _) =>
-        {
-            if (_updater?.Phase is UpdatePhase.Available or UpdatePhase.Ready) applyUpdate?.Invoke();
-            else checkUpdate?.Invoke();
-        };
-        RefreshUpdate();
 
         // 단축키
         RefreshHotkeyAvailability();
@@ -102,23 +89,6 @@ internal partial class SettingsWindow : Window
         OnSegment(LanguageSegments, language => _controller.SetLanguage(language, announce: false));
         OnSegment(ModeSegments, mode => _controller.SetTranscriptMode(mode, announce: false));
 
-        // 동작
-        AutoPasteCheck.Click += (_, _) =>
-        {
-            bool on = AutoPasteCheck.IsChecked == true;
-            _service.Set(["paste", "autoPaste"], on, s => s.Paste.AutoPaste = on);
-        };
-        RestoreCheck.Click += (_, _) =>
-        {
-            bool on = RestoreCheck.IsChecked == true;
-            _service.Set(["paste", "restoreClipboard"], on, s => s.Paste.RestoreClipboard = on);
-        };
-        AutostartCheck.Click += (_, _) =>
-        {
-            _setAutostart(AutostartCheck.IsChecked == true);
-            RefreshAutostart();
-        };
-
         // 마이크
         MicCombo.DropDownOpened += (_, _) => RefreshMicrophones();
         MicCombo.SelectionChanged += (_, _) => OnMicrophoneChanged();
@@ -134,32 +104,6 @@ internal partial class SettingsWindow : Window
         };
         _micTestTimeout.Tick += (_, _) => StopMicTest();
 
-        // 세부 조정
-        OnStepper(HoldStepper, v => $"{v:0}ms", v => _controller.SetHoldThreshold((int)v));
-        OnStepper(MaxStepper, v => $"{v:0}분", v =>
-        {
-            int seconds = (int)v * 60;
-            _service.Set(["maxRecordingSeconds"], seconds, s => s.MaxRecordingSeconds = seconds);
-        });
-        OnStepper(MinStepper, v => $"{v:0.0}초", v =>
-            _service.Set(["minRecordingSeconds"], v, s => s.MinRecordingSeconds = v));
-        OnStepper(ShortStepper, v => v == 0 ? "끔" : $"{v:0.#}초", v =>
-            _service.Set(["shortClipSeconds"], v, s => s.ShortClipSeconds = v));
-        OnSegment(ShortLanguageSegments, language =>
-            _service.Set(["shortClipLanguage"], language, s => s.ShortClipLanguage = language));
-        OnStepper(RestoreStepper, v => $"{v:0}ms", v =>
-        {
-            int ms = (int)v;
-            _service.Set(["paste", "restoreDelayMs"], ms, s => s.Paste.RestoreDelayMs = ms);
-        });
-        OpenFileButton.Click += (_, _) => openSettingsFile();
-        RestartServerButton.Click += (_, _) =>
-        {
-            // 녹음 중에 다시 시작하면 그 녹음을 받아쓸 서버가 없다. 받아쓰는 중(멈췄을 때)은 이 단추가 쓰일 곳이라 막지 않는다
-            if (_controller.IsRecording) _controller.ShowInfo("서버를 다시 시작하지 않음", "녹음을 마친 뒤 눌러 주세요");
-            else restartServer();
-        };
-        OpenLogsButton.Click += (_, _) => openLogs();
         InitServerPicker();
         InitModelsCard();
 
@@ -167,24 +111,26 @@ internal partial class SettingsWindow : Window
         {
             if (!_capturing) RefreshHotkeyAvailability();
             RefreshModelLock();
-            RefreshAutostart();
+            viewModel.Behavior.RefreshAutostart();
         };
         Deactivated += (_, _) => CancelCapture();
-        _service.Changed += OnSettingsChanged;
+        viewModel.Refreshing += RefreshValues;
+        viewModel.ValuesRefreshed += RefreshDescriptions;
+        viewModel.SettingsChanged += OnSettingsChanged;
 
         RefreshMicrophones();
-        RefreshValues();
+        viewModel.Refresh();
+        DataContext = viewModel;
     }
 
     // ---------------- 값 표시 ----------------
 
-    private void OnSettingsChanged() => Dispatcher.BeginInvoke(() =>
+    private void OnSettingsChanged()
     {
-        RefreshValues();
         if (!MicContains(Settings.Microphone.Id) && AudioDeviceResolver.Resolve(Settings.Microphone, _activeMics) is null) RefreshMicrophones();
         else SelectMicrophone();
         if (_micTest is null) ShowMicStatus();
-    });
+    }
 
     /// <summary>설정 값을 컨트롤에 보여 준다. 그 사이의 변경 이벤트는 무시한다.</summary>
     private void RefreshValues()
@@ -197,22 +143,15 @@ internal partial class SettingsWindow : Window
             Select(ModelSegments, Settings.Server.Model);
             Select(LanguageSegments, Settings.Language);
             Select(ModeSegments, Settings.TranscriptMode);
-
-            AutoPasteCheck.IsChecked = Settings.Paste.AutoPaste;
-            RestoreCheck.IsChecked = Settings.Paste.RestoreClipboard;
-
-            SetStepper(HoldStepper, Settings.HoldThresholdMs);
-            SetStepper(MaxStepper, Math.Round(Settings.MaxRecordingSeconds / 60));
-            SetStepper(MinStepper, Settings.MinRecordingSeconds);
-            SetStepper(ShortStepper, Settings.ShortClipSeconds);
-            Select(ShortLanguageSegments, Settings.ShortClipLanguage);
-            SetStepper(RestoreStepper, Settings.Paste.RestoreDelayMs);
-            RefreshDependentRows();
         }
         finally
         {
             _loading = false;
         }
+    }
+
+    private void RefreshDescriptions()
+    {
         LanguageCard.Description = LanguageDescription();
         ModeCard.Description = Settings.TranscriptMode.ToLowerInvariant() switch
         {
@@ -221,42 +160,6 @@ internal partial class SettingsWindow : Window
             _ => $"설정 파일의 값을 씁니다: {Settings.TranscriptMode}",
         };
         RefreshModelLock();
-        RefreshAutostart();
-    }
-
-    /// <summary>
-    /// 다른 설정 때문에 쓰이지 않는 줄은 흐리게 하고 설명에 그 이유를 쓴다. 값은 그대로 두어 다시 쓰이게 되면 원래대로.
-    /// </summary>
-    private void RefreshDependentRows()
-    {
-        // 바로 붙여넣기를 끄면 받아쓴 내용을 클립보드에 남겨 두므로 되돌리기는 쓰이지 않는다
-        bool autoPaste = Settings.Paste.AutoPaste;
-        bool restore = Settings.Paste.RestoreClipboard;
-        SetRow(RestoreCard, autoPaste ? null
-                : restore ? "바로 붙여넣기를 켜야 쓰입니다 · 켜면 다시 되돌립니다" : "바로 붙여넣기를 켜야 쓸 수 있습니다",
-            "붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다");
-        SetRow(RestoreDelayCard, !autoPaste ? "바로 붙여넣기를 켜야 쓰입니다" : !restore ? "원래 클립보드 되돌리기를 켜야 쓰입니다" : null,
-            "원래 클립보드 내용이 대신 붙여넣어지면 늘리세요");
-
-        // 짧은 녹음 설정은 언어가 '자동'일 때만, 언어는 기준이 '끔'이 아니고 최소 녹음 길이보다 길 때만 쓰인다
-        bool auto = string.Equals(Settings.Language, "auto", StringComparison.OrdinalIgnoreCase);
-        double shortClip = Settings.ShortClipSeconds;
-        SetRow(ShortCard, auto ? null : "언어가 '자동'일 때만 쓰입니다",
-            "언어가 '자동'일 때 이보다 짧으면 아래 언어로 받아씁니다");
-        SetRow(ShortLanguageCard,
-            !auto ? "언어가 '자동'일 때만 쓰입니다"
-            : shortClip <= 0 ? "짧은 녹음 기준이 '끔'이라 쓰이지 않습니다"
-            : shortClip <= Settings.MinRecordingSeconds ? "짧은 녹음 기준이 최소 녹음 길이보다 짧아 쓰이지 않습니다"
-            : null,
-            "");
-    }
-
-    /// <param name="disabledReason">쓰이지 않는 이유. null이면 쓰인다.</param>
-    private static void SetRow(SettingCard row, string? disabledReason, string description)
-    {
-        row.IsEnabled = disabledReason is null;
-        row.Opacity = disabledReason is null ? 1 : 0.5;
-        row.Description = disabledReason ?? description;
     }
 
     private string LanguageDescription() => Settings.Language.ToLowerInvariant() switch
@@ -269,26 +172,12 @@ internal partial class SettingsWindow : Window
         _ => $"설정 파일의 값을 씁니다: {Settings.Language}",
     };
 
-    /// <summary>값이 바뀌면 표시 글자를 갱신하고, 사용자가 바꾼 것이면 적용한다.</summary>
-    private void OnStepper(Stepper stepper, Func<double, string> format, Action<double> apply)
-    {
-        stepper.Text = format(stepper.Value);
-        stepper.ValueChanged += (_, e) =>
-        {
-            stepper.Text = format(e.NewValue);
-            if (!_loading) apply(e.NewValue);
-        };
-    }
-
-    private static void SetStepper(Stepper stepper, double value) =>
-        stepper.Value = Math.Clamp(value, stepper.Minimum, stepper.Maximum);
-
     /// <summary>선택지 묶음에서 사용자가 고르면 적용한다 (키보드 조작은 <see cref="Segments"/>).</summary>
     private void OnSegment(Panel segments, Action<string> apply) => Segments.Wire(segments, apply, () => _loading);
 
     private static void Select(Panel segments, string current) => Segments.Select(segments, current);
 
-    // ---------------- 모델·서버 상태·자동 실행 ----------------
+    // ---------------- 모델·서버 상태 ----------------
 
     /// <summary>원격 서버에 바꾸라고 보낸 모델 (서버가 준비될 때까지 모델 칸에 이것을 고른 채로 둔다).</summary>
     private string? _remoteModelRequested;
@@ -304,7 +193,7 @@ internal partial class SettingsWindow : Window
         if (string.Equals(model, Settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
         if (_controller.ModelLockReason() is not null)
         {
-            RefreshValues(); // 원래 값으로 되돌리고 이유를 보여 준다
+            _viewModel.Refresh(); // 원래 값으로 되돌리고 이유를 보여 준다
             return;
         }
         _controller.SwitchModel(model);
@@ -417,66 +306,7 @@ internal partial class SettingsWindow : Window
     }
 
     /// <summary>새 버전 상태를 보인다 (App이 <see cref="Updater.Changed"/> 때 부른다).</summary>
-    public void RefreshUpdate()
-    {
-        var u = _updater;
-        var phase = u?.Phase ?? UpdatePhase.Unavailable;
-        string current = u?.CurrentVersion ?? typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "?";
-
-        // 맨 위 카드: 새 버전이 있을 때만
-        bool notice = phase is UpdatePhase.Available or UpdatePhase.Downloading or UpdatePhase.Ready || phase == UpdatePhase.Failed && u?.NewVersion is not null;
-        UpdateNotice.Visibility = notice ? Visibility.Visible : Visibility.Collapsed;
-        UpdateNoticeText.Text = phase switch
-        {
-            UpdatePhase.Downloading => $"새 버전 {u!.NewVersion}을 받는 중 ({u.Percent}%)",
-            UpdatePhase.Ready => $"새 버전 {u!.NewVersion}을 받았습니다 · 누르면 다시 시작합니다",
-            UpdatePhase.Failed => $"{u!.Error} · 다시 눌러 보세요",
-            _ => $"새 버전 {u?.NewVersion}이 나왔습니다 (지금 {current})",
-        };
-        UpdateButton.Content = phase == UpdatePhase.Ready ? "다시 시작" : "업데이트";
-        UpdateButton.IsEnabled = phase != UpdatePhase.Downloading;
-
-        // 고급의 버전 줄
-        VersionCard.Description = phase switch
-        {
-            UpdatePhase.Unavailable => $"voxt {current} · 설치 파일로 설치하지 않아 업데이트를 확인하지 않습니다",
-            UpdatePhase.Checking => $"voxt {current} · 확인하는 중",
-            UpdatePhase.UpToDate => $"voxt {current} · 최신 버전입니다",
-            UpdatePhase.Available => $"voxt {current} · 새 버전 {u!.NewVersion}",
-            UpdatePhase.Downloading => $"voxt {current} · {u!.NewVersion} 받는 중 ({u.Percent}%)",
-            UpdatePhase.Ready => $"voxt {current} · {u!.NewVersion}을 받아 둠",
-            UpdatePhase.Failed => $"voxt {current} · {u!.Error}",
-            _ => $"voxt {current}",
-        };
-        VersionButton.Content = phase switch
-        {
-            UpdatePhase.Available or UpdatePhase.Downloading => "업데이트",
-            UpdatePhase.Ready => "다시 시작",
-            _ => "업데이트 확인",
-        };
-        VersionButton.IsEnabled = phase is not (UpdatePhase.Unavailable or UpdatePhase.Checking or UpdatePhase.Downloading);
-    }
-
-    private void RefreshAutostart()
-    {
-        AutostartState state;
-        try
-        {
-            state = _autostart.GetState();
-        }
-        catch (Exception ex)
-        {
-            AutostartCard.Description = $"자동 실행 상태를 읽지 못함: {ex.Message}";
-            return;
-        }
-        AutostartCheck.IsChecked = state == AutostartState.On;
-        AutostartCard.Description = state switch
-        {
-            AutostartState.OtherPath => "다른 위치의 voxt가 등록돼 있습니다. 켜면 지금 실행 중인 voxt로 바꿉니다",
-            AutostartState.DisabledInTaskManager => "작업 관리자의 시작 앱에서 꺼져 있습니다. 켜면 다시 켭니다",
-            _ => "로그인하면 트레이에서 바로 대기합니다",
-        };
-    }
+    public void RefreshUpdate() => _viewModel.Update.Refresh();
 
     // ---------------- 단축키 입력 ----------------
 
@@ -895,7 +725,10 @@ internal partial class SettingsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // 정적 이벤트라 떼지 않으면 창이 남는다
-        _service.Changed -= OnSettingsChanged;
+        _viewModel.Refreshing -= RefreshValues;
+        _viewModel.ValuesRefreshed -= RefreshDescriptions;
+        _viewModel.SettingsChanged -= OnSettingsChanged;
+        _viewModel.Dispose();
         CancelCapture();
         StopMicTest(uncheck: false);
         StopServerPicker();

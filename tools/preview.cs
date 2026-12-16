@@ -52,6 +52,7 @@ using Voxt.Audio;
 using Voxt.Input;
 using Voxt.Output;
 using Voxt.Platform;
+using Voxt.Presentation;
 using Voxt.Server;
 using Voxt.UI;
 
@@ -120,7 +121,7 @@ public static class Program
         foreach (var theme in Themes)
         {
             if (scene == "a11y" && theme == "Dark") break; // 테마와 관계없다
-            var w = await OpenSettings(remote: scene == "remote", dark: theme == "Dark", off: scene == "choose");
+            var (w, updater) = await OpenSettings(remote: scene == "remote", dark: theme == "Dark", off: scene == "choose");
             var page = (ScrollViewer)w.FindName("Scroller");
             string File(string step = "") => Path.Combine(outDir, $"{scene}{(step == "" ? "" : "-" + step)}-{theme}.png");
             try
@@ -259,10 +260,10 @@ public static class Program
                         break;
                     }
                     case "update":
-                        SetUpdate(w, UpdatePhase.Available, "0.2.0", 0);
+                        SetUpdate(w, updater, UpdatePhase.Available, "0.2.0", 0);
                         await Settle();
                         Snap(page, File("available"));
-                        SetUpdate(w, UpdatePhase.Downloading, "0.2.0", 42);
+                        SetUpdate(w, updater, UpdatePhase.Downloading, "0.2.0", 42);
                         ((SettingExpander)w.FindName("Maintenance")).IsExpanded = true;
                         await Settle();
                         page.ScrollToEnd();
@@ -288,7 +289,7 @@ public static class Program
     }
 
     /// <summary>설정 창을 화면 밖에 활성화 없이 띄운다. 설정 파일은 임시 폴더에 새로 만든다.</summary>
-    private static async Task<SettingsWindow> OpenSettings(bool remote, bool dark, bool off = false)
+    private static async Task<(SettingsWindow, Updater)> OpenSettings(bool remote, bool dark, bool off = false)
     {
         var path = Path.Combine(Path.GetTempPath(), "voxt-preview", "settings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -306,12 +307,17 @@ public static class Program
         var server = new ServerHost(settings.Server, client, new JobObjectLauncher(), discovery);
         var hotkey = Hotkey.Parse(settings.Hotkey);
         var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs);
+        var overlay = new OverlayWindow();
+        var dispatcher = new WpfDispatcher(Dispatcher.CurrentDispatcher);
+        var updater = new Updater(dispatcher, typeof(App).Assembly.GetName().Version);
         var controller = new DictationService(service, machine, hotkey, server, discovery, client, new AudioRecorder(), new WasapiMicrophones(), new ClipboardPaster(),
-            new OverlayWindow(), HiddenTray(), new WpfDispatcher(Dispatcher.CurrentDispatcher));
-        // 단축키 훅은 걸지 않는다 (미리보기에서 키보드를 가로채지 않게): 맨 위 카드는 "등록되지 않음" 안내를 보인다
-        var w = new SettingsWindow(service, controller, () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
+            overlay, HiddenTray(), dispatcher);
+        var viewModel = new SettingsViewModel(service, controller, updater,
             new Autostart(@"C:\voxt-preview\voxt.exe", @"Software\voxt-preview"),
-            _ => { }, () => { }, () => { }, () => { }, null, new Updater(new WpfDispatcher(Dispatcher.CurrentDispatcher), typeof(App).Assembly.GetName().Version))
+            new WindowsShell(), new WindowsAppPaths(), overlay, dispatcher, () => { }, () => { },
+            typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?");
+        // 단축키 훅은 걸지 않는다 (미리보기에서 키보드를 가로채지 않게): 맨 위 카드는 "등록되지 않음" 안내를 보인다
+        var w = new SettingsWindow(service, controller, () => null, () => "미리보기에서는 단축키를 등록하지 않습니다", viewModel, null)
         {
             PromptOnOpen = false,
             ShowActivated = false,
@@ -324,7 +330,7 @@ public static class Program
         w.ApplyPaper(dark);
         w.Show();
         await Settle(500);
-        return w;
+        return (w, updater);
     }
 
     /// <summary>여러 크기의 PNG를 담은 .ico (Windows Vista부터 읽는다).</summary>
@@ -355,9 +361,8 @@ public static class Program
     }
 
     /// <summary>업데이트 상태를 흉내 낸다 (개발 빌드라 실제로는 Unavailable).</summary>
-    private static void SetUpdate(SettingsWindow w, UpdatePhase phase, string version, int percent)
+    private static void SetUpdate(SettingsWindow w, Updater u, UpdatePhase phase, string version, int percent)
     {
-        var u = (Updater)typeof(SettingsWindow).GetField("_updater", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(w)!;
         typeof(Updater).GetProperty(nameof(Updater.Phase))!.SetValue(u, phase);
         typeof(Updater).GetProperty(nameof(Updater.NewVersion))!.SetValue(u, version);
         typeof(Updater).GetProperty(nameof(Updater.Percent))!.SetValue(u, percent);

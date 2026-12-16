@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 
@@ -9,6 +10,32 @@ namespace Voxt.UI;
 /// </summary>
 internal static class Segments
 {
+    private static readonly DependencyProperty IsWiredProperty = DependencyProperty.RegisterAttached(
+        "IsWired", typeof(bool), typeof(Segments), new PropertyMetadata(false));
+
+    // 첫 바인딩 값이 null이나 빈 문자열이어도 OnValueChanged가 호출되도록 한다.
+    public static readonly DependencyProperty ValueProperty = DependencyProperty.RegisterAttached(
+        "Value", typeof(string), typeof(Segments),
+        new FrameworkPropertyMetadata("\0", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnValueChanged));
+
+    public static string? GetValue(Panel panel) => (string?)panel.GetValue(ValueProperty);
+    public static void SetValue(Panel panel, string? value) => panel.SetValue(ValueProperty, value);
+
+    private static void OnValueChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e)
+    {
+        var panel = (Panel)sender;
+        if (!(bool)panel.GetValue(IsWiredProperty))
+        {
+            panel.SetValue(IsWiredProperty, true);
+            Wire(panel, value =>
+            {
+                if (!string.Equals(GetValue(panel), value, StringComparison.OrdinalIgnoreCase))
+                    panel.SetCurrentValue(ValueProperty, value);
+            }, () => false);
+        }
+        Select(panel, (string?)e.NewValue ?? "");
+    }
+
     /// <summary>사용자가 고르면 적용한다. <paramref name="quiet"/>가 true인 동안(값을 채우는 중) 고른 것은 적용하지 않는다.</summary>
     public static void Wire(Panel segments, Action<string> apply, Func<bool> quiet)
     {
