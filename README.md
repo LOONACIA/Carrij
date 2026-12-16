@@ -1,7 +1,8 @@
 # voxt
 
 AI 에이전트(Claude Code 등)에 프롬프트를 말로 입력하는 Windows 받아쓰기 앱.
-Ctrl+Win을 누른 채 말하면 [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)가 받아써서 지금 포커스된 입력창에 붙여넣는다. 모든 처리는 PC 안에서 한다.
+Ctrl+Win을 누른 채 말하면 [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)가 받아써서 지금 포커스된 입력창에 붙여넣는다.
+음성 인식은 PC 안(로컬 모드)이나 집 안의 다른 컴퓨터(원격 모드, 예: 모니터 없는 Mac)에서 한다. 인터넷 서비스로는 보내지 않는다.
 
 설계: [docs/DESIGN.md](docs/DESIGN.md) · 모델 검증 결과: [spike/FINDINGS.md](spike/FINDINGS.md)
 
@@ -19,6 +20,16 @@ dotnet build -c Release
 ```
 
 처음 실행하면 모델을 내려받느라 몇 분 걸릴 수 있다. 트레이 아이콘이 회색이 되면 준비된 것.
+
+### 원격 모드
+
+음성 인식 서버를 다른 컴퓨터에서 상시 실행하고, 여러 PC의 voxt가 녹음을 그 서버로 보낸다. GPU 없는 노트북도 큰 모델(2.0)을 쓸 수 있다.
+
+1. 서버 실행: Mac은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md) (launchd 서비스로 설치), Windows는 [`server/README.md`](server/README.md)의 "원격 서버로 실행"
+2. 각 PC의 `settings.json`에 서버 주소와 토큰을 적는다 (`server.url`, `server.token`). 그러면 voxt가 로컬 서버를 띄우지 않는다
+3. 트레이에 "대기 중 (2.0, GPU, 외부 서버)"가 나오면 준비된 것
+
+서버는 평문 HTTP라 [Tailscale](https://tailscale.com/) 같은 사설 네트워크나 집 LAN 안에서만 쓴다. 원격 모드에서는 트레이의 모델 전환·서버 다시 시작이 막힌다 (모델은 서버 쪽에서 정함).
 
 ## 사용법
 
@@ -53,8 +64,8 @@ dotnet build -c Release
   "transcriptMode": "clean",        // clean 또는 verbatim
   "server": {
     "model": "2.0",                 // 2.0, nano 또는 Hugging Face 모델 ID
-    "device": "auto",               // auto, cuda, cpu
-    "url": null, "token": null      // 외부 서버에 연결할 때
+    "device": "auto",               // auto, cuda, cpu (로컬 모드)
+    "url": null, "token": null      // 원격 모드: 예) "http://<서버 이름>:8765", 서버의 VOXT_TOKEN
   },
   "paste": { "autoPaste": true, "restoreClipboard": true, "restoreDelayMs": 500 }
 }
@@ -72,7 +83,7 @@ $env:VOXT_E2E='1'; dotnet test --filter ServerIntegration   # 실제 모델로 �
 
 | 폴더 | |
 |---|---|
-| `server/` | Python 추론 서버 (FastAPI, OpenAI 호환 `/v1/audio/transcriptions`) |
+| `server/` | Python 추론 서버 (FastAPI, OpenAI 호환 `/v1/audio/transcriptions`). `deploy/macos/`: Mac 상시 서버 설치 |
 | `app/` | C# WPF 트레이 앱 (단축키, 녹음, 오버레이, 붙여넣기, 서버 프로세스 관리) |
 | `spike/` | 모델 검증 스크립트와 결과 |
-| `docs/` | 설계 문서 |
+| `docs/` | 설계 문서(`DESIGN.md`), 검증 체크리스트(`VERIFY.md`) |
