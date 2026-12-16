@@ -3,9 +3,14 @@ using System.Text.RegularExpressions;
 
 namespace Voxt.Server;
 
-internal enum ServerState { Starting, Loading, Ready, Error }
+/// <summary>Off: 원격 서버도 이 PC도 고르지 않아 서버가 없다 (처음 실행에 모델 받기를 미뤘거나 "그만 받기").</summary>
+internal enum ServerState { Starting, Loading, Ready, Error, Off }
 
-internal sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null);
+/// <param name="Downloading">이 PC의 서버가 모델 파일을 받는 중 ("그만 받기"를 보일 때).</param>
+internal sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null, bool Downloading = false);
+
+/// <summary>이 PC에 모델을 다 받아 두었는지와 더 받을 바이트 (<c>voxt-server model-status</c>).</summary>
+internal sealed record LocalModelStatus(string Model, bool Ready, long DownloadBytes);
 
 /// <summary>
 /// 추론 서버를 자식 프로세스로 실행하고 상태를 추적한다.
@@ -70,6 +75,12 @@ internal sealed partial class ServerHost : IDisposable
 
     private async Task RunAsync(CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(_settings.Url) && !_settings.RunLocal)
+        {
+            Endpoint = null;
+            SetStatus(ct, new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
+            return;
+        }
         try
         {
             while (!ct.IsCancellationRequested)
@@ -201,7 +212,7 @@ internal sealed partial class ServerHost : IDisposable
                 {
                     // 첫 실행: 모델 파일을 받는 중 (설계 §6.7 /health의 download)
                     var downloading = new ServerStatus(ServerState.Loading,
-                        $"모델 받는 중 ({d.Done / 1e9:0.0}/{d.Total / 1e9:0.0}GB, {100.0 * d.Done / d.Total:0}%)");
+                        $"모델 받는 중 ({d.Done / 1e9:0.0}/{d.Total / 1e9:0.0}GB, {100.0 * d.Done / d.Total:0}%)", Downloading: true);
                     if (downloading != Status) SetStatus(ct, downloading);
                 }
                 else if (Status.Message != "모델 로딩 중")
@@ -313,6 +324,41 @@ internal sealed partial class ServerHost : IDisposable
     /// 설정의 server.directory(서버 실행 파일이 있는 폴더)에 있으면 그것, 아니면 voxt.exe 옆 server 폴더.
     /// 예전 설정은 Python 서버 폴더를 가리킬 수 있어, 거기에 실행 파일이 없으면 기본 위치를 쓴다.
     /// </summary>
+    /// <summary>
+    /// 이 PC에 지금 설정의 모델이 다 있는지 서버 실행 파일에 묻는다 (0.3초쯤). 실행 파일이 없거나 답이 이상하면 null.
+    /// </summary>
+    public static async Task<LocalModelStatus?> QueryLocalModelAsync(ServerSettings settings, CancellationToken ct = default)
+    {
+        var exe = FindServerExecutable(settings.Directory);
+        if (exe is null) return null;
+        try
+        {
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
+            {
+                ArgumentList = { "model-status", "--model", settings.Model, "--device", settings.Device },
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+            })!;
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            var output = await p.StandardOutput.ReadToEndAsync(timeout.Token);
+            await p.WaitForExitAsync(timeout.Token);
+            if (p.ExitCode != 0) return null;
+            using var doc = System.Text.Json.JsonDocument.Parse(output);
+            var root = doc.RootElement;
+            return new LocalModelStatus(settings.Model, root.GetProperty("ready").GetBoolean(), root.GetProperty("download_bytes").GetInt64());
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            // 옛 서버(model-status 없음)·시간 초과 등: 모른다고 답한다
+            Log.Warn($"모델 상태를 확인하지 못함: {ex.Message}");
+            return null;
+        }
+    }
+
     internal static string? FindServerExecutable(string? configured)
     {
         if (!string.IsNullOrWhiteSpace(configured))

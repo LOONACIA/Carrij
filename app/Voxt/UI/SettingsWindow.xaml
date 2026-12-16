@@ -393,9 +393,27 @@
                                            Foreground="{DynamicResource InkSoft}" Margin="1,3,0,0" />
                             </StackPanel>
                         </DockPanel>
+                        <!-- 이 PC로 모델을 받는 중: 원격 서버를 쓸 거면 멈출 수 있다 (받은 만큼은 남겨 다음에 이어 받는다) -->
+                        <DockPanel x:Name="DownloadNotice" Visibility="Collapsed" Margin="0,14,0,0">
+                            <Button x:Name="StopDownloadButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="그만 받기"
+                                    MinWidth="80" VerticalAlignment="Center" AutomationProperties.HelpText="모델 받기를 멈춥니다. 받은 만큼은 남겨 두고 다음에 이어 받습니다" />
+                            <TextBlock Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"
+                                       Text="원격 서버를 쓸 거면 받지 않아도 됩니다." />
+                        </DockPanel>
                         <!-- 서버 오류: 오른쪽 위 상태 줄은 짧게 잘리므로 원인을 여기에 줄을 바꿔 다 보인다 -->
-                        <TextBlock x:Name="ServerErrorHint" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite"
-                                   TextWrapping="Wrap" FontSize="13" Margin="0,14,0,0" />
+                        <DockPanel x:Name="ServerErrorRow" Visibility="Collapsed" Margin="0,14,0,0">
+                            <Button x:Name="RetryServerButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="다시 시도"
+                                    MinWidth="80" VerticalAlignment="Top" Margin="12,0,0,0" AutomationProperties.HelpText="서버를 다시 띄웁니다 (받다 만 모델은 이어 받습니다)" />
+                            <TextBlock x:Name="ServerErrorHint" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite"
+                                       TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <!-- 새 버전: 있을 때만. 누르면 받아서 다시 시작 (저절로 바꾸지 않는다) -->
+                        <DockPanel x:Name="UpdateNotice" Visibility="Collapsed" Margin="0,14,0,0">
+                            <Button x:Name="UpdateButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="업데이트"
+                                    MinWidth="80" VerticalAlignment="Center" AutomationProperties.HelpText="새 버전을 받아 voxt를 다시 시작합니다" />
+                            <TextBlock x:Name="UpdateNoticeText" Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
 
                         <TextBlock Style="{StaticResource Label}" Text="받아쓰기 단축키" Margin="0,26,0,12" />
                         <DockPanel>
@@ -436,6 +454,18 @@
                             <ComboBoxItem Tag="remote" Content="원격 서버" />
                         </ComboBox>
                         <ui:SettingExpander.Rows>
+                    <StackPanel>
+                    <!-- "이 PC"를 골랐는데 모델이 없으면: 크기를 보이고 받을지 묻는다 -->
+                    <Border x:Name="LocalConfirm" Visibility="Collapsed" Padding="52,14,18,16">
+                        <DockPanel>
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <Button x:Name="LocalConfirmButton" Style="{StaticResource InkButton}" Content="받기" MinWidth="70" />
+                                <Button x:Name="LocalCancelButton" Style="{StaticResource InkButton}" Content="취소" MinWidth="70" Margin="8,0,0,0" />
+                            </StackPanel>
+                            <TextBlock x:Name="LocalConfirmText" Style="{StaticResource Caption}" TextWrapping="Wrap" FontSize="13"
+                                       VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
+                    </Border>
                     <StackPanel x:Name="ServerPicker">
                         <!-- 같은 네트워크의 서버: "찾기"를 누를 때만 찾는다 (5초) -->
                         <DockPanel Margin="52,12,18,4">
@@ -480,6 +510,7 @@
                                         Margin="8,0,0,0" />
                             </StackPanel>
                         </ui:SettingCard>
+                    </StackPanel>
                     </StackPanel>
                         </ui:SettingExpander.Rows>
                     </ui:SettingExpander>
@@ -579,6 +610,9 @@
                                     <Button x:Name="OpenLogsButton" Style="{StaticResource InkButton}" Content="로그 폴더" Margin="8,0,0,0" />
                                 </StackPanel>
                             </ui:SettingCard>
+                            <ui:SettingCard x:Name="VersionCard" Style="{StaticResource InnerRow}" Header="버전">
+                                <Button x:Name="VersionButton" Style="{StaticResource InkButton}" Content="업데이트 확인" />
+                            </ui:SettingCard>
                             <ui:SettingCard Style="{StaticResource InnerRow}" Header="나머지 설정"
                                             Description="서버 폴더·장치·시간 제한 등은 설정 파일에서 바꿉니다">
                                 <Button x:Name="OpenFileButton" Style="{StaticResource InkButton}">
@@ -597,5 +631,8 @@
 
         </StackPanel>
     </ScrollViewer>
+
+        <!-- 대화 상자("어디서 받아쓸까요?")가 떠 있는 동안 설정 창 전체를 어둡게 덮는다 -->
+        <Border x:Name="Dim" Grid.RowSpan="2" Background="#73000000" Visibility="Collapsed" />
     </Grid>
 </Window>

@@ -30,7 +30,7 @@ internal sealed class TrayIcon : IDisposable
         _icon.MouseUp += (_, e) =>
         {
             if (e.Button is not (Forms.MouseButtons.Left or Forms.MouseButtons.Right)) return;
-            if (_flyout.IsVisible) _flyout.Dismiss();
+            if (_flyout.IsOpen) _flyout.Dismiss();
             else if (Environment.TickCount64 - _flyout.HiddenAt > 300) _flyout.Open(Forms.Cursor.Position);
         };
         // 두 번 누르면 예전처럼 설정 창 (첫 클릭이 연 메뉴는 닫는다)
@@ -39,6 +39,8 @@ internal sealed class TrayIcon : IDisposable
             _flyout.Dismiss();
             SettingsRequested?.Invoke();
         };
+        // 알림(새 버전 등)을 누르면 설정 창
+        _icon.BalloonTipClicked += (_, _) => SettingsRequested?.Invoke();
         _icon.Icon = _icons[TrayState.Loading];
         _icon.Text = "voxt";
         _icon.Visible = true;
@@ -50,6 +52,9 @@ internal sealed class TrayIcon : IDisposable
         var text = $"voxt · {status}";
         _icon.Text = text.Length > 127 ? text[..127] : text; // 지금 상태는 아이콘 색과 마우스를 올렸을 때의 글자로
     }
+
+    /// <summary>Windows 알림으로 잠깐 알린다 (포커스를 가져가지 않는다). 누르면 설정 창.</summary>
+    public void ShowNotice(string title, string text) => _icon.ShowBalloonTip(8000, title, text, Forms.ToolTipIcon.None);
 
     // 메뉴에서 고른 것을 알린다
     internal void RaiseExit() => ExitRequested?.Invoke();
@@ -81,6 +86,18 @@ internal sealed class TrayIcon : IDisposable
     /// </summary>
     private Icon CreateIcon(TrayState state)
     {
+        using var bmp = DrawKey(state, 32);
+        IntPtr handle = bmp.GetHicon();
+        _iconHandles.Add(handle);
+        return Icon.FromHandle(handle);
+    }
+
+    /// <summary>
+    /// 타자기 키 아이콘을 <paramref name="size"/> 픽셀로 그린다 (32px 기준 좌표를 늘림).
+    /// 트레이와, exe·설치 파일 아이콘(<c>voxt.ico</c>, <c>tools/preview.cs icon</c>로 만듦)이 같은 그림을 쓴다.
+    /// </summary>
+    internal static Bitmap DrawKey(TrayState state, int size)
+    {
         var ink = Color.FromArgb(0x2E, 0x29, 0x23);
         var red = Color.FromArgb(Paper.RibbonRed.R, Paper.RibbonRed.G, Paper.RibbonRed.B);
         var amber = Color.FromArgb(0xB0, 0x74, 0x1C);
@@ -92,9 +109,10 @@ internal sealed class TrayIcon : IDisposable
             TrayState.Loading => faint,
             _ => ink,
         };
-        using var bmp = new Bitmap(32, 32);
+        var bmp = new Bitmap(size, size);
         using (var g = Graphics.FromImage(bmp))
         {
+            g.ScaleTransform(size / 32f, size / 32f);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
             g.Clear(Color.Transparent);
@@ -124,9 +142,7 @@ internal sealed class TrayIcon : IDisposable
                     break;
             }
         }
-        IntPtr handle = bmp.GetHicon();
-        _iconHandles.Add(handle);
-        return Icon.FromHandle(handle);
+        return bmp;
     }
 
     private static void DrawLetter(Graphics g, string letter, Color color)

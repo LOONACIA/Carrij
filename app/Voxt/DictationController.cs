@@ -88,6 +88,13 @@ internal sealed class DictationController : IDisposable
     private void BeginRecording()
     {
         var status = _server.Status;
+        if (status.State == ServerState.Off)
+        {
+            _machine.CancelRecording();
+            _overlay.ShowStatus(OverlayKind.Info, "받아쓸 곳을 아직 고르지 않았습니다", "설정 창에서 이 PC 또는 원격 서버를 고르세요",
+                TimeSpan.FromSeconds(4));
+            return;
+        }
         if (status.State != ServerState.Ready)
         {
             _machine.CancelRecording();
@@ -314,6 +321,7 @@ internal sealed class DictationController : IDisposable
         if (string.Equals(model, _settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
         Log.Info($"모델 전환: {_settings.Server.Model} → {model}");
         _settingsService.Set(["server", "model"], model, s => s.Server.Model = model);
+        if (!_settings.Server.RunLocal) return; // 서버를 고르기 전: 받을 모델만 바꾼다 (설정 창이 크기를 다시 보인다)
         _readyAnnounced = false; // 준비되면 다시 알린다
         _overlay.ShowStatus(OverlayKind.Working, "모델 바꾸는 중", model, TimeSpan.FromMinutes(2));
         _server.Restart();
@@ -334,6 +342,8 @@ internal sealed class DictationController : IDisposable
     public void UseServer(string? url, string? token, string? id, string? name, string? deviceId = null)
     {
         Log.Info(url is null ? "서버 연결: 이 PC에서 실행" : $"서버 연결: {name ?? url} ({url})");
+        // 이 PC를 고른 것은 모델을 받는 데 동의한 것 (설정 창이 크기를 보이고 물은 뒤에 부른다)
+        if (url is null && !_settings.Server.RunLocal) _settingsService.Set(["server", "runLocal"], true, s => s.Server.RunLocal = true);
         _settingsService.Set(["server", "url"], url, s => s.Server.Url = url);
         _settingsService.Set(["server", "token"], token, s => s.Server.Token = token);
         _settingsService.Set(["server", "id"], id, s => s.Server.Id = id);
@@ -447,6 +457,19 @@ internal sealed class DictationController : IDisposable
         _readyAnnounced = false;
         _server.Restart();
     }
+
+    /// <summary>"그만 받기": 이 PC의 서버를 멈추고 고르기 전 상태로. 받다 만 모델 파일은 남아 다음에 이어 받는다.</summary>
+    public void StopLocal()
+    {
+        if (IsRemote) return;
+        Log.Info("이 PC 서버 멈춤 (모델 받기 그만)");
+        _settingsService.Set(["server", "runLocal"], false, s => s.Server.RunLocal = false);
+        _settingsService.Flush();
+        _server.Restart();
+    }
+
+    /// <summary>이 PC의 서버가 모델 파일을 받는 중인지.</summary>
+    public bool IsDownloadingModel => _server.Status.Downloading;
 
     /// <summary>녹음 중인지 (받아쓰는 중은 아님).</summary>
     public bool IsRecording => _recording;

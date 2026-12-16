@@ -29,16 +29,33 @@ internal partial class SettingsWindow
     private bool _wantRemote;
     /// <summary>이 PC로 돌아가지 못한 이유처럼 카드 설명에 잠시 띄울 말. 다음에 고르면 지운다.</summary>
     private string? _serverNotice;
+    /// <summary>"이 PC"를 골랐지만 모델이 없어 받을지 묻는 중 (설정은 그대로).</summary>
+    private bool _wantLocal;
+    /// <summary>이 PC에 모델이 있는지 (<see cref="ServerHost.QueryLocalModelAsync"/>). 모델·장치가 바뀌면 다시 묻는다.</summary>
+    private LocalModelStatus? _localModel;
+    private string? _localModelKey;
+    private bool _queryingModel;
+
+    /// <summary>원격 서버도 이 PC도 고르지 않음 (처음 실행에 받기를 미뤘거나 "그만 받기").</summary>
+    private bool ServerOff => !_controller.IsRemote && !Settings.Server.RunLocal;
 
     private void InitServerPicker()
     {
         ServerKindCombo.SelectionChanged += (_, _) => OnServerKindChanged();
-        // 접으면 하던 찾기와 페어링을 멈춘다
+        // 접으면 하던 찾기와 페어링을 멈춘다 (받을지 묻던 것도 취소)
         ServerCard.ExpandedChanged += expanded =>
         {
             if (expanded) OpenServerPicker();
-            else CloseServerPicker();
+            else
+            {
+                CloseServerPicker();
+                if (_wantLocal) CancelLocal();
+            }
         };
+        LocalConfirmButton.Click += (_, _) => StartLocal();
+        LocalCancelButton.Click += (_, _) => CancelLocal();
+        StopDownloadButton.Click += (_, _) => StopLocal();
+        RetryServerButton.Click += (_, _) => _controller.RestartServer();
         ServerStatusLine.Click += (_, _) =>
         {
             if (ServerCard.IsExpandable) ServerCard.IsExpanded = true;
@@ -69,17 +86,30 @@ internal partial class SettingsWindow
     {
         var s = Settings.Server;
         bool remote = _controller.IsRemote;
+        bool off = ServerOff;
         if (remote) _wantRemote = false; // 페어링이 끝나 실제로 원격이 됨
+        if (!off) _wantLocal = false;    // 받기로 해서 이 PC에서 돌거나, 원격이 됨
         bool showRemote = remote || _wantRemote;
-        SelectServerKind(showRemote);
+        if (_wantLocal) SelectServerKind(remote: false);
+        else if (off && !_wantRemote) SelectNoServerKind();
+        else SelectServerKind(showRemote);
         ServerCard.Description = _serverNotice
             ?? (remote ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
-                : _wantRemote ? "페어링하면 바뀝니다 · 지금은 이 PC에서 실행"
+                : _wantRemote ? (off ? "서버를 골라 페어링하면 연결됩니다" : "페어링하면 바뀝니다 · 지금은 이 PC에서 실행")
+                : _wantLocal ? "모델을 받으면 이 PC에서 실행합니다"
+                : off ? "아직 고르지 않았습니다 · 이 PC 또는 원격 서버"
                 : "이 PC에서 모델을 실행합니다");
-        // 이 PC면 펼칠 것이 없다 (▾를 숨기고 접는다 → 찾기도 멈춘다)
-        ServerCard.IsExpandable = showRemote;
-        // 원격 서버를 쓰는 동안에는 다시 띄울 이 PC의 서버가 없다
-        RestartServerButton.IsEnabled = !_controller.IsRemote;
+        // 이 PC면 펼칠 것이 없다 (▾를 숨기고 접는다 → 찾기도 멈춘다). 받을지 묻는 동안만 그 줄을 펼친다
+        ServerCard.IsExpandable = showRemote || _wantLocal;
+        ServerPicker.Visibility = showRemote ? Visibility.Visible : Visibility.Collapsed;
+        LocalConfirm.Visibility = _wantLocal ? Visibility.Visible : Visibility.Collapsed;
+        // 원격 서버를 쓰거나 고르지 않은 동안에는 다시 띄울 이 PC의 서버가 없다
+        RestartServerButton.IsEnabled = !remote && !off;
+
+        // 맨 위 카드: 받는 중이면 "그만 받기"
+        DownloadNotice.Visibility = !remote && _controller.IsDownloadingModel ? Visibility.Visible : Visibility.Collapsed;
+        if (_choiceDialog is not null || _wantLocal) RenderLocalModel();
+
         // 서버 상태는 모델을 받는 동안 0.5초마다 바뀐다. 목록을 매번 새로 만들면 누르려던 "연결" 단추와 키보드 포커스가 사라지므로
         // 목록에 보이는 것(고른 서버와 그 연결 상태)이 바뀔 때만 다시 그린다
         var listKey = $"{s.Url}|{s.Id}|{(remote ? ConnectionText() : "")}";
@@ -87,6 +117,20 @@ internal partial class SettingsWindow
     }
 
     private string? _renderedListKey;
+
+    /// <summary>원격 서버도 이 PC도 고르지 않았을 때: 유형 칸을 비운다.</summary>
+    private void SelectNoServerKind()
+    {
+        _settingKind = true;
+        try
+        {
+            ServerKindCombo.SelectedIndex = -1;
+        }
+        finally
+        {
+            _settingKind = false;
+        }
+    }
 
     private void SelectServerKind(bool remote)
     {
@@ -111,13 +155,15 @@ internal partial class SettingsWindow
         if ((ServerKindCombo.SelectedItem as ComboBoxItem)?.Tag is "remote")
         {
             _wantRemote = true;
+            _wantLocal = false;
             ServerCard.IsExpandable = true;
-            ServerCard.IsExpanded = true; // 고르자마자 서버 찾기를 펼친다
+            ServerCard.IsExpanded = true; // 고르자마자 서버 찾기를 펼치고 한 번 찾는다
+            if (!_searching && !_controller.IsRemote) SearchServers();
         }
         else
         {
             _wantRemote = false;
-            if (_controller.IsRemote) UseLocal();
+            if (_controller.IsRemote || ServerOff) BeginLocal();
         }
         RefreshModelLock(); // 모델 카드(페어링 전에는 고르지 못함)와 서버 카드를 함께
     }
@@ -261,15 +307,129 @@ internal partial class SettingsWindow
 
     // ---------------- 연결 ----------------
 
-    /// <summary>이 PC로 돌아간다 (토큰·ID도 지움). 받아쓰는 중이면 막고, 유형 칸은 원격으로 되돌아간다.</summary>
-    private void UseLocal()
+    // ---------------- 이 PC에서 (모델 받기) ----------------
+
+    /// <summary>
+    /// 유형 칸에서 "이 PC"를 골랐을 때. 모델이 다 있으면 바로 바꾸고, 없으면 크기를 보이고 받을지 묻는다
+    /// (원격 서버를 쓰던 사람이 모르는 사이에 수 GB를 받지 않게).
+    /// </summary>
+    private async void BeginLocal()
+    {
+        _wantLocal = true;
+        ServerCard.IsExpandable = true;
+        ServerCard.IsExpanded = true;
+        RefreshModelLock();
+        var model = await QueryLocalModelAsync();
+        if (!_wantLocal) return; // 그사이 취소했다
+        if (model is { Ready: true }) StartLocal();
+    }
+
+    /// <summary>이 PC에서 서버를 띄운다 (모델이 없으면 받기 시작). 원격 서버 연결(토큰·ID)은 지운다.</summary>
+    private void StartLocal()
     {
         if (_controller.ServerLockReason() is { } reason)
         {
             _serverNotice = reason;
+            RefreshModelLock();
             return;
         }
+        _wantLocal = false;
+        _localModelKey = null; // 받기 시작하면 남은 양이 바뀐다
         _controller.UseServer(null, null, null, null);
+    }
+
+    private void CancelLocal()
+    {
+        _wantLocal = false;
+        RefreshModelLock();
+    }
+
+    /// <summary>"그만 받기": 이 PC의 서버를 멈추고 고르기로 돌아간다. 받은 만큼은 남아 다음에 이어 받는다.</summary>
+    private void StopLocal()
+    {
+        if (_controller.ServerLockReason() is { } reason)
+        {
+            _controller.ShowInfo("지금은 멈출 수 없음", reason);
+            return;
+        }
+        _localModelKey = null;
+        _controller.StopLocal();
+    }
+
+    private string LocalModelKey => $"{Settings.Server.Model}|{Settings.Server.Device}";
+
+    private async Task<LocalModelStatus?> QueryLocalModelAsync()
+    {
+        if (_localModelKey == LocalModelKey) return _localModel;
+        if (_queryingModel) return null;
+        _queryingModel = true;
+        try
+        {
+            var key = LocalModelKey;
+            _localModel = await ServerHost.QueryLocalModelAsync(Settings.Server);
+            _localModelKey = key;
+        }
+        finally
+        {
+            _queryingModel = false;
+        }
+        RefreshModelLock();
+        return _localModel;
+    }
+
+    private ServerChoiceDialog? _choiceDialog;
+
+    /// <summary>
+    /// 원격 서버도 이 PC도 고르지 않았으면 "어디서 받아쓸까요?"를 띄운다 (처음 실행, 또는 고르지 않은 채 설정 창을 열 때).
+    /// "그만 받기"처럼 이 창에서 고르기 전으로 돌아간 경우에는 띄우지 않는다 (서버 카드에서 고른다).
+    /// </summary>
+    public void PromptServerChoice()
+    {
+        if (!ServerOff || _wantRemote || _wantLocal || _choiceDialog is not null || !IsVisible) return;
+        var dialog = _choiceDialog = new ServerChoiceDialog(Paper.SystemIsDark()) { Owner = this };
+        RenderLocalModel();
+        Dim.Visibility = Visibility.Visible; // 뒤의 설정 창은 어둡게: 먼저 고를 것은 대화 상자
+        try
+        {
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            Dim.Visibility = Visibility.Collapsed;
+            _choiceDialog = null;
+        }
+        switch (dialog.Choice)
+        {
+            case ServerChoice.Local:
+                StartLocal();
+                break;
+            case ServerChoice.Remote:
+                SelectServerKind(remote: true);
+                OnServerKindChanged(); // 서버 찾기를 펼치고 한 번 찾는다
+                ServerCard.BringIntoView();
+                SearchButton.Focus();
+                break;
+        }
+    }
+
+    /// <summary>고르기 대화 상자와 받기 확인 줄에 이 PC에 받을 크기를 보인다 (모르면 확인한다).</summary>
+    private void RenderLocalModel()
+    {
+        if (_localModelKey != LocalModelKey) _ = QueryLocalModelAsync();
+        var known = _localModelKey == LocalModelKey;
+        var m = _localModel;
+        string model = Settings.Server.Model;
+        string size = !known ? "크기 확인 중"
+            : m is null ? "크기를 확인하지 못함"
+            : $"{m.DownloadBytes / 1e9:0.0}GB";
+        bool ready = known && m is { Ready: true };
+        _choiceDialog?.SetLocal(ready
+            ? $"모델 {model}이 이미 이 PC에 있습니다. 바로 시작합니다."
+            : $"모델 {model}을 이 PC로 받습니다 ({size}, 처음 한 번).");
+        LocalConfirmText.Text = ready
+            ? $"모델 {model}이 이미 이 PC에 있습니다."
+            : $"이 PC에서 받아쓰려면 모델 {model}을 받아야 합니다 ({size}). 받는 동안은 받아쓸 수 없습니다.";
+        LocalConfirmButton.Content = ready ? "시작" : "받기";
     }
 
     private void ConnectManual()
@@ -419,6 +579,11 @@ internal partial class SettingsWindow
         if (PairPanel.Visibility == Visibility.Visible)
         {
             ClosePairing();
+            return true;
+        }
+        if (_wantLocal)
+        {
+            CancelLocal();
             return true;
         }
         // 원격을 골라 놓고 페어링 전이면 고르기를 취소하고 이 PC로 (실제 설정은 그대로였다)

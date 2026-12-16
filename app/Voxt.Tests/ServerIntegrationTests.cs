@@ -65,12 +65,40 @@ public class ServerIntegrationTests(ITestOutputHelper output)
         Assert.NotEmpty(result.Text);
     }
 
+    /// <summary>
+    /// 이 PC도 원격도 고르지 않았으면(처음 실행에 모델이 없을 때) 서버를 띄우지 않는다: 띄우면 묻지 않고 모델 수 GB를 받는다 (설계 §7.2).
+    /// "그만 받기"도 같은 길: 돌던 서버 프로세스 트리를 끝낸다.
+    /// </summary>
+    [Fact]
+    public async Task Not_choosing_local_starts_no_server_and_stopping_ends_it()
+    {
+        var settings = new ServerSettings { Model = Model, RunLocal = false };
+        using var client = new TranscriptionClient();
+        using var host = new ServerHost(settings, client);
+        var off = await StartAsync(host, () => host.Start());
+        Assert.Equal(ServerState.Off, off.State);
+        Assert.Empty(host.ProcessIds);
+        Assert.Null(host.Endpoint);
+
+        settings.RunLocal = true; // "이 PC에 받기"
+        var ready = await StartAsync(host, () => host.Restart());
+        Assert.True(ready.State == ServerState.Ready, ready.Message);
+        var pids = host.ProcessIds;
+        Assert.NotEmpty(pids);
+
+        settings.RunLocal = false; // "그만 받기"
+        var stopped = await StartAsync(host, () => host.Restart());
+        Assert.Equal(ServerState.Off, stopped.State);
+        Assert.Empty(host.ProcessIds);
+        await AssertAllExitedAsync(pids);
+    }
+
     private static async Task<ServerStatus> StartAsync(ServerHost host, Action start)
     {
         var ready = new TaskCompletionSource<ServerStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
         void OnStatus(ServerStatus s)
         {
-            if (s.State is ServerState.Ready or ServerState.Error) ready.TrySetResult(s);
+            if (s.State is ServerState.Ready or ServerState.Error or ServerState.Off) ready.TrySetResult(s);
         }
         host.StatusChanged += OnStatus;
         try

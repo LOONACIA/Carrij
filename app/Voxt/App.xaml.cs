@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Voxt.Audio;
 using Voxt.Input;
@@ -27,6 +28,9 @@ public partial class App : Application
     private SettingsService? _settingsService;
     private SettingsWindow? _settingsWindow;
     private Autostart? _autostart;
+    private Updater? _updater;
+    private DispatcherTimer? _updateTimer;
+    private string? _notifiedVersion;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -104,6 +108,17 @@ public partial class App : Application
             _settingsWindow?.RefreshModelLock();
         });
         _server.ExternalAddressChanged += url => Dispatcher.BeginInvoke(() => _controller.OnExternalAddressChanged(url));
+        // 처음 실행에 이 PC에 모델이 없으면 받기 전에 묻는다: 원격 서버를 쓸 사람이 모르는 사이 수 GB를 받지 않게 (설계 §7.2).
+        // 서버를 띄우지 않고 설정 창에서 "이 PC에 받기 / 다른 컴퓨터의 서버"를 고르게 한다
+        if (firstRun && string.IsNullOrWhiteSpace(settings.Server.Url))
+        {
+            var model = Task.Run(() => ServerHost.QueryLocalModelAsync(settings.Server)).GetAwaiter().GetResult();
+            if (model is { Ready: false })
+            {
+                Log.Info($"처음 실행: 이 PC에 모델 {model.Model}이 없어 받을지 묻습니다 ({model.DownloadBytes / 1e9:0.00}GB)");
+                _settingsService.Set(["server", "runLocal"], false, s => s.Server.RunLocal = false);
+            }
+        }
         _server.Start();
 
         _machine = machine;
@@ -120,6 +135,20 @@ public partial class App : Application
 
         if (settingsError is not null)
             _overlay.ShowStatus(OverlayKind.Warning, "설정 파일 확인 필요", settingsError, TimeSpan.FromSeconds(8));
+
+        // 새 버전 확인: 시작하고 조금 뒤, 그다음은 6시간마다. 저절로 바꾸지 않고 알리기만 한다
+        _updater = new Updater(Dispatcher);
+        _updater.Changed += OnUpdateChanged;
+        if (_updater.Phase != UpdatePhase.Unavailable)
+        {
+            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+            _updateTimer.Tick += async (_, _) =>
+            {
+                _updateTimer.Interval = TimeSpan.FromHours(6);
+                await _updater.CheckAsync();
+            };
+            _updateTimer.Start();
+        }
         // 방금 exe를 실행한 사람이 보는 창이라 포커스를 가져가도 된다. 모델 받는 진행이 맨 위 카드에 보인다
         if (firstRun) ShowSettings();
     }
@@ -189,16 +218,45 @@ public partial class App : Application
         {
             if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
             open.Activate();
+            open.PromptServerChoice();
             return;
         }
         if (_settingsService is null || _controller is null || _autostart is null || _tray is null) return;
         var autostart = _autostart;
         _settingsWindow = new SettingsWindow(_settingsService, _controller, () => _hook, RetryHook, autostart,
             enable => ToggleAutostart(autostart, enable), () => OpenWithShell(SettingsStore.FilePath),
-            () => _controller?.RestartServer(), () => OpenWithShell(Log.Directory), _tray.CreateWindowIcon());
+            () => _controller?.RestartServer(), () => OpenWithShell(Log.Directory), _tray.CreateWindowIcon(), _updater, ApplyUpdate,
+            () => _ = _updater?.CheckAsync());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
+    }
+
+    private void OnUpdateChanged()
+    {
+        _settingsWindow?.RefreshUpdate();
+        // 새 버전마다 한 번만 알린다
+        if (_updater is { Phase: UpdatePhase.Available, NewVersion: { } version } && version != _notifiedVersion)
+        {
+            _notifiedVersion = version;
+            _tray?.ShowNotice($"voxt {version}이 나왔습니다", "눌러서 설정 창을 열고 '업데이트'를 누르면 받아서 다시 시작합니다.");
+        }
+    }
+
+    /// <summary>설정 창의 "업데이트": 받아서, 끝나면 적용하고 다시 시작한다. 녹음·받아쓰는 중에는 하지 않는다.</summary>
+    private async void ApplyUpdate()
+    {
+        if (_updater is null || _controller is null) return;
+        if (_controller.ServerLockReason() is { } reason)
+        {
+            _controller.ShowInfo("지금은 업데이트하지 않음", reason);
+            return;
+        }
+        if (_updater.Phase is UpdatePhase.Available or UpdatePhase.Failed) await _updater.DownloadAsync();
+        if (_updater.Phase != UpdatePhase.Ready) return;
+        if (_controller.ServerLockReason() is not null) return; // 받는 동안 녹음을 시작했다: 다시 누를 때 적용
+        _updater.ApplyAfterExit();
+        Shutdown(); // 정상 종료(설정 저장, 서버 정리) 뒤 Velopack이 바꾸고 다시 띄운다
     }
 
     private void ToggleAutostart(Autostart autostart, bool enable)
@@ -232,6 +290,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _updateTimer?.Stop();
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
         _showSettingsWait?.Unregister(null);

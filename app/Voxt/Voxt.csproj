@@ -9,14 +9,23 @@
     <!-- 트레이 아이콘(NotifyIcon)에만 사용 -->
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- exe·시작 메뉴·설치 파일 아이콘. 트레이의 대기 아이콘과 같은 그림 (tools/preview.cs icon으로 만듦) -->
+    <ApplicationIcon>voxt.ico</ApplicationIcon>
     <RootNamespace>Voxt</RootNamespace>
     <AssemblyName>voxt</AssemblyName>
+    <StartupObject>Voxt.Program</StartupObject>
     <Version>0.1.0</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- WFO0003: WinForms용 권고. WPF 앱이라 DPI 인식은 app.manifest로 지정한다 -->
     <!-- WPF0001: 설정 창의 Windows 11 스타일(ThemeMode="System", Fluent)이 .NET 10에서도 아직 실험 기능으로 표시됨 -->
     <NoWarn>$(NoWarn);WFO0003;WPF0001</NoWarn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 진입점은 Program.Main (설치 파일 Velopack이 먼저 처리할 일이 있다). App.xaml은 앱 정의 대신 일반 XAML로 -->
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- WPF와 WinForms 형식 이름이 겹치지 않도록 WinForms 전역 using은 뺀다 -->
@@ -32,6 +41,7 @@
 
   <ItemGroup>
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>

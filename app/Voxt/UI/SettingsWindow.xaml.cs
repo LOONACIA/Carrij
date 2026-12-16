@@ -28,6 +28,10 @@ internal partial class SettingsWindow : Window
     private readonly Func<string?> _retryHook;
     private readonly Autostart _autostart;
     private readonly Action<bool> _setAutostart;
+    private readonly Updater? _updater;
+
+    /// <summary>열 때 고르지 않은 상태면 "어디서 받아쓸까요?"를 띄울지 (화면 미리보기는 끈다: 대화 상자는 화면에 뜬다).</summary>
+    public bool PromptOnOpen { get; init; } = true;
     private readonly DispatcherTimer _captureTimeout = new() { Interval = TimeSpan.FromSeconds(10) };
     private readonly DispatcherTimer _hintReset = new() { Interval = TimeSpan.FromSeconds(6) };
     private readonly DispatcherTimer _micTestTimeout = new() { Interval = TimeSpan.FromSeconds(30) };
@@ -41,9 +45,11 @@ internal partial class SettingsWindow : Window
     /// <param name="hook">지금의 키보드 훅. 등록에 실패했으면 null.</param>
     /// <param name="retryHook">훅을 다시 건다. 성공하면 null, 실패하면 이유.</param>
     public SettingsWindow(SettingsService service, DictationController controller, Func<KeyboardHook?> hook, Func<string?> retryHook,
-        Autostart autostart, Action<bool> setAutostart, Action openSettingsFile, Action restartServer, Action openLogs, BitmapSource? icon)
+        Autostart autostart, Action<bool> setAutostart, Action openSettingsFile, Action restartServer, Action openLogs, BitmapSource? icon,
+        Updater? updater = null, Action? applyUpdate = null, Action? checkUpdate = null)
     {
         _service = service;
+        _updater = updater;
         _controller = controller;
         _hook = hook;
         _retryHook = retryHook;
@@ -59,8 +65,22 @@ internal partial class SettingsWindow : Window
         StateChanged += (_, _) => Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(8) : new Thickness(0);
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         BuildMicTicks();
+        // 처음 실행에 모델이 없으면 창이 그려진 뒤 "어디서 받아쓸까요?"를 띄운다
+        ContentRendered += (_, _) =>
+        {
+            if (PromptOnOpen) Dispatcher.BeginInvoke(PromptServerChoice, System.Windows.Threading.DispatcherPriority.Background);
+        };
         // 접힌 상태가 스크롤 없이 다 보이는 높이로 열되, 작은 화면에서는 화면 안에 들어오게
         Height = Math.Max(MinHeight, Math.Min(Height, SystemParameters.WorkArea.Height - 40));
+
+        // 업데이트: 맨 위 카드의 알림 줄과 세부 조정의 "버전" 줄이 같은 일을 한다
+        UpdateButton.Click += (_, _) => applyUpdate?.Invoke();
+        VersionButton.Click += (_, _) =>
+        {
+            if (_updater?.Phase is UpdatePhase.Available or UpdatePhase.Ready) applyUpdate?.Invoke();
+            else checkUpdate?.Invoke();
+        };
+        RefreshUpdate();
 
         // 단축키
         RefreshHotkeyAvailability();
@@ -316,12 +336,14 @@ internal partial class SettingsWindow : Window
         {
             if (ServerErrorHint.Tag as string != text) SetHint(ServerErrorHint, text, HintTone.Error);
             ServerErrorHint.Tag = text;
+            ServerErrorRow.Visibility = Visibility.Visible;
             text = "서버 오류";
         }
         else if (ServerErrorHint.Tag is not null)
         {
             SetHint(ServerErrorHint, "", HintTone.Normal, announce: false);
             ServerErrorHint.Tag = null;
+            ServerErrorRow.Visibility = Visibility.Collapsed;
         }
         ServerStatus.Text = text;
         AutomationProperties.SetName(ServerStatusLine, $"서버 상태: {text}");
@@ -334,6 +356,47 @@ internal partial class SettingsWindow : Window
         if (state == ServerState.Error) ServerStatus.SetResourceReference(ForegroundProperty, "Danger");
         else ServerStatus.ClearValue(ForegroundProperty);
         RefreshServerCard();
+    }
+
+    /// <summary>새 버전 상태를 보인다 (App이 <see cref="Updater.Changed"/> 때 부른다).</summary>
+    public void RefreshUpdate()
+    {
+        var u = _updater;
+        var phase = u?.Phase ?? UpdatePhase.Unavailable;
+        string current = u?.CurrentVersion ?? typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "?";
+
+        // 맨 위 카드: 새 버전이 있을 때만
+        bool notice = phase is UpdatePhase.Available or UpdatePhase.Downloading or UpdatePhase.Ready || phase == UpdatePhase.Failed && u?.NewVersion is not null;
+        UpdateNotice.Visibility = notice ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNoticeText.Text = phase switch
+        {
+            UpdatePhase.Downloading => $"새 버전 {u!.NewVersion}을 받는 중 ({u.Percent}%)",
+            UpdatePhase.Ready => $"새 버전 {u!.NewVersion}을 받았습니다 · 누르면 다시 시작합니다",
+            UpdatePhase.Failed => $"{u!.Error} · 다시 눌러 보세요",
+            _ => $"새 버전 {u?.NewVersion}이 나왔습니다 (지금 {current})",
+        };
+        UpdateButton.Content = phase == UpdatePhase.Ready ? "다시 시작" : "업데이트";
+        UpdateButton.IsEnabled = phase != UpdatePhase.Downloading;
+
+        // 세부 조정의 버전 줄
+        VersionCard.Description = phase switch
+        {
+            UpdatePhase.Unavailable => $"voxt {current} · 설치 파일로 설치하지 않아 업데이트를 확인하지 않습니다",
+            UpdatePhase.Checking => $"voxt {current} · 확인하는 중",
+            UpdatePhase.UpToDate => $"voxt {current} · 최신 버전입니다",
+            UpdatePhase.Available => $"voxt {current} · 새 버전 {u!.NewVersion}",
+            UpdatePhase.Downloading => $"voxt {current} · {u!.NewVersion} 받는 중 ({u.Percent}%)",
+            UpdatePhase.Ready => $"voxt {current} · {u!.NewVersion}을 받아 둠",
+            UpdatePhase.Failed => $"voxt {current} · {u!.Error}",
+            _ => $"voxt {current}",
+        };
+        VersionButton.Content = phase switch
+        {
+            UpdatePhase.Available or UpdatePhase.Downloading => "업데이트",
+            UpdatePhase.Ready => "다시 시작",
+            _ => "업데이트 확인",
+        };
+        VersionButton.IsEnabled = phase is not (UpdatePhase.Unavailable or UpdatePhase.Checking or UpdatePhase.Downloading);
     }
 
     private void RefreshAutostart()

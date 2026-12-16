@@ -66,6 +66,12 @@ internal sealed class ServerSettings
     /// </summary>
     public string? DeviceId { get; set; }
 
+    /// <summary>
+    /// 원격 서버(<see cref="Url"/>)를 쓰지 않을 때 이 PC에서 서버를 띄울지. false면 아무 서버도 띄우지 않고 고르기를 기다린다.
+    /// 처음 실행에 이 PC에 모델이 없으면 false로 두고 받을지 묻는다 (설계 §7.2). 이 값이 없는 예전 설정은 지금처럼 띄운다.
+    /// </summary>
+    public bool RunLocal { get; set; } = true;
+
     /// <summary>서버 실행 파일(voxt-server.exe)이 있는 폴더. 비우면 voxt.exe 옆 server 폴더.</summary>
     public string? Directory { get; set; }
 
