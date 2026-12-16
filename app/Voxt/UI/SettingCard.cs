@@ -47,7 +47,9 @@ internal class SettingCard : ContentControl
             var current = AutomationProperties.GetName(control);
             bool ours = string.IsNullOrEmpty(current) || current == _givenName;
             // 글자가 나중에 들어온 버튼(XAML은 버튼을 카드에 먼저 붙인다)은 앞서 붙인 이름을 거둔다
-            if (ours) AutomationProperties.SetName(control, _givenName = hasText ? "" : Header);
+            // 템플릿의 이름 바인딩은 아직 값이 없어도 그대로 둔다.
+            if (ours && !System.Windows.Data.BindingOperations.IsDataBound(control, AutomationProperties.NameProperty))
+                AutomationProperties.SetName(control, _givenName = hasText ? "" : Header);
             AutomationProperties.SetHelpText(control, hasText ? Join(Header, Description) : Description);
         }
         else if (Content is DependencyObject panel)

@@ -7,6 +7,8 @@ public sealed class SettingsViewModel : IDisposable
 
     public HotkeyViewModel Hotkey { get; }
     public MicrophoneViewModel Microphone { get; }
+    public TranscriptionViewModel Transcription { get; }
+    public InstalledModelsViewModel InstalledModels { get; }
     public UpdateViewModel Update { get; }
     public BehaviorViewModel Behavior { get; }
     public AdvancedViewModel Advanced { get; }
@@ -21,16 +23,14 @@ public sealed class SettingsViewModel : IDisposable
         _dispatcher = dispatcher;
         Hotkey = new(dictation, hook, retryHook, dispatcher);
         Microphone = new(settings, dictation, microphones, recorderFactory, dispatcher, TimeProvider.System);
+        Transcription = new(settings, dictation, dispatcher);
+        InstalledModels = new(settings, dictation);
         Update = new(updater, applyUpdate, checkUpdate, fallbackVersion);
         Behavior = new(settings, dictation, autostart, overlay, dispatcher);
         Advanced = new(dictation, shell, paths);
         Update.Refresh();
         settings.Changed += OnSettingsChanged;
     }
-
-    // 아직 창에서 채우는 받아쓰기를 같은 Post 안에서 갱신한다.
-    public event Action? Refreshing;
-    public event Action? ValuesRefreshed;
 
     private void OnSettingsChanged() => _dispatcher.Post(() =>
     {
@@ -41,9 +41,9 @@ public sealed class SettingsViewModel : IDisposable
     public void Refresh()
     {
         Hotkey.Refresh();
-        Refreshing?.Invoke();
+        Transcription.RefreshLanguageAndMode();
         Behavior.RefreshValues();
-        ValuesRefreshed?.Invoke();
+        Transcription.Refresh();
         Behavior.RefreshAutostart();
     }
 

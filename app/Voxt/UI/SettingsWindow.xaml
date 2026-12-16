@@ -671,23 +671,32 @@
                         </ui:SettingExpander.Rows>
                     </ui:SettingExpander>
 
-                    <ui:SettingCard x:Name="ModelCard" Icon="&#xE950;" Header="모델">
+                    <ui:SettingCard x:Name="ModelCard" Icon="&#xE950;" Header="모델"
+                        Description="{Binding Transcription.Description}">
                         <Grid>
                             <Border Style="{StaticResource SegmentGroup}">
-                                <StackPanel x:Name="ModelSegments" Orientation="Horizontal">
+                                <StackPanel x:Name="ModelSegments" Orientation="Horizontal"
+                                    ui:Segments.Value="{Binding Transcription.SelectedModel}"
+                                    Visibility="{Binding Transcription.SegmentsVisible, Converter={StaticResource BoolVisibility}}"
+                                    IsEnabled="{Binding Transcription.SegmentsEnabled}">
                                     <RadioButton Style="{StaticResource Segment}" Tag="2.0" Content="2.0" />
                                     <RadioButton Style="{StaticResource Segment}" Tag="nano" Content="nano" />
                                 </StackPanel>
                             </Border>
                             <!-- 원격 서버일 때: 고를 수 없으니 서버가 쓰는 모델을 글자로만 -->
-                            <TextBlock x:Name="ModelRemote" Visibility="Collapsed" FontSize="14" FontWeight="SemiBold"
-                                       Margin="11,4,11,7" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ModelRemote" FontSize="14" FontWeight="SemiBold"
+                                       Margin="11,4,11,7" VerticalAlignment="Center"
+                                       Text="{Binding Transcription.RemoteText}"
+                                       Visibility="{Binding Transcription.RemoteVisible, Converter={StaticResource BoolVisibility}}"
+                                       AutomationProperties.Name="{Binding Transcription.RemoteText, StringFormat='모델: {0}'}" />
                         </Grid>
                     </ui:SettingCard>
 
-                    <ui:SettingCard x:Name="LanguageCard" Icon="&#xE8C1;" Header="언어">
+                    <ui:SettingCard x:Name="LanguageCard" Icon="&#xE8C1;" Header="언어"
+                        Description="{Binding Transcription.LanguageDescription}">
                         <Border Style="{StaticResource SegmentGroup}">
-                            <StackPanel x:Name="LanguageSegments" Orientation="Horizontal">
+                            <StackPanel x:Name="LanguageSegments" Orientation="Horizontal"
+                                ui:Segments.Value="{Binding Transcription.Language}">
                                 <RadioButton Style="{StaticResource Segment}" Tag="auto" Content="자동" />
                                 <RadioButton Style="{StaticResource Segment}" Tag="ko" Content="한국어" />
                                 <RadioButton Style="{StaticResource Segment}" Tag="en" Content="English" />
@@ -695,9 +704,11 @@
                         </Border>
                     </ui:SettingCard>
 
-                    <ui:SettingCard x:Name="ModeCard" Icon="&#xE8BD;" Header="받아쓰기 방식">
+                    <ui:SettingCard x:Name="ModeCard" Icon="&#xE8BD;" Header="받아쓰기 방식"
+                        Description="{Binding Transcription.ModeDescription}">
                         <Border Style="{StaticResource SegmentGroup}">
-                            <StackPanel x:Name="ModeSegments" Orientation="Horizontal">
+                            <StackPanel x:Name="ModeSegments" Orientation="Horizontal"
+                                ui:Segments.Value="{Binding Transcription.Mode}">
                                 <RadioButton Style="{StaticResource Segment}" Tag="clean" Content="정리" />
                                 <RadioButton Style="{StaticResource Segment}" Tag="verbatim" Content="그대로" />
                             </StackPanel>
@@ -810,10 +821,35 @@
                                 </StackPanel>
                             </ui:SettingCard>
                             <!-- 받은 모델: 이 PC(원격이면 그 서버)에 받아 둔 모델과 크기, 쓰지 않는 것은 지우기 -->
-                            <ui:SettingCard x:Name="ModelsCard" Style="{StaticResource InnerRow}" Header="받은 모델">
-                                <Button x:Name="ModelsRefreshButton" Style="{StaticResource InkButton}" Content="다시 보기" />
+                            <ui:SettingCard x:Name="ModelsCard" Style="{StaticResource InnerRow}"
+                                Header="{Binding InstalledModels.Header}" Description="{Binding InstalledModels.Description}">
+                                <Button x:Name="ModelsRefreshButton" Style="{StaticResource InkButton}" Content="다시 보기"
+                                        IsEnabled="{Binding InstalledModels.CanRefresh}" Command="{Binding InstalledModels.RefreshCommand}" />
                             </ui:SettingCard>
-                            <StackPanel x:Name="ModelsList" />
+                            <ui:PlainItems x:Name="ModelsList" ItemsSource="{Binding InstalledModels.Items}">
+                                <ui:PlainItems.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+                                </ui:PlainItems.ItemsPanel>
+                                <ui:PlainItems.ItemTemplate>
+                                    <DataTemplate>
+                                        <ui:SettingCard Style="{StaticResource InnerRow}" Margin="24,0,0,0"
+                                                        Header="{Binding Name}" Description="{Binding Description}">
+                                            <Button MinWidth="84" Content="{Binding ButtonText}" IsEnabled="{Binding CanDelete}"
+                                                    AutomationProperties.Name="{Binding AutomationName}" Command="{Binding DeleteCommand}">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource InkButton}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Confirming}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                            </Button>
+                                        </ui:SettingCard>
+                                    </DataTemplate>
+                                </ui:PlainItems.ItemTemplate>
+                            </ui:PlainItems>
                             <ui:SettingCard x:Name="VersionCard" Style="{StaticResource InnerRow}" Header="버전"
                                 Description="{Binding Update.VersionDescription}">
                                 <Button x:Name="VersionButton" Style="{StaticResource InkButton}" Content="{Binding Update.VersionButtonText}"

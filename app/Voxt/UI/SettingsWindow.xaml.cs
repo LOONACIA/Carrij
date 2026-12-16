@@ -23,7 +23,6 @@ internal partial class SettingsWindow : Window
 
     /// <summary>열 때 고르지 않은 상태면 "어디서 받아쓸까요?"를 띄울지 (화면 미리보기는 끈다: 대화 상자는 화면에 뜬다).</summary>
     public bool PromptOnOpen { get; init; } = true;
-    private bool _loading;
 
     private AppSettings Settings => _service.Current;
 
@@ -54,16 +53,20 @@ internal partial class SettingsWindow : Window
         DrawHotkeyHint();
 
         // 받아쓰기
-        OnSegment(ModelSegments, OnModelChanged);
-        ModelSegments.MouseEnter += (_, _) => RefreshModelLock();
-        OnSegment(LanguageSegments, language => _controller.SetLanguage(language, announce: false));
-        OnSegment(ModeSegments, mode => _controller.SetTranscriptMode(mode, announce: false));
+        viewModel.Transcription.PendingRemote = () => _wantRemote;
+        viewModel.Transcription.ModelRefreshed += RefreshServerStatus;
+        viewModel.Transcription.PropertyChanged += OnTranscriptionPropertyChanged;
+        ModelSegments.MouseEnter += (_, _) => viewModel.Transcription.Refresh();
 
         // 마이크
         MicCombo.DropDownOpened += (_, _) => viewModel.Microphone.RefreshMicrophones();
 
         InitServerPicker();
-        InitModelsCard();
+        viewModel.InstalledModels.Deleted += OnModelDeleted;
+        Maintenance.ExpandedChanged += expanded =>
+        {
+            if (expanded) viewModel.InstalledModels.RefreshCommand.Execute(null);
+        };
 
         Activated += (_, _) =>
         {
@@ -72,8 +75,6 @@ internal partial class SettingsWindow : Window
             viewModel.Behavior.RefreshAutostart();
         };
         Deactivated += (_, _) => viewModel.Hotkey.OnWindowDeactivated();
-        viewModel.Refreshing += RefreshValues;
-        viewModel.ValuesRefreshed += RefreshDescriptions;
         viewModel.Microphone.PropertyChanged += OnMicrophonePropertyChanged;
 
         viewModel.Microphone.RefreshMicrophones();
@@ -82,6 +83,15 @@ internal partial class SettingsWindow : Window
     }
 
     // ---------------- 값 표시 ----------------
+
+    /// <summary>원격 서버의 모델 이름: 아직 모르면 흐린 잉크로 (테마가 바뀌어도 따라가게 리소스로 칠한다).</summary>
+    private void OnTranscriptionPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(TranscriptionViewModel.RemoteText) or nameof(TranscriptionViewModel.RemoteTextFaint))
+            ModelRemote.SetResourceReference(ForegroundProperty, _viewModel.Transcription.RemoteTextFaint ? "InkFaint" : "Ink");
+    }
+
+    private void OnModelDeleted() => _localModelKey = null; // 받을 크기가 바뀌었다
 
     private void OnHotkeyPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -101,149 +111,11 @@ internal partial class SettingsWindow : Window
 
     private void DrawHint(TextBlock target, Hint hint) => SetHint(target, hint.Text, hint.Tone, hint.Announce);
 
-    /// <summary>설정 값을 컨트롤에 보여 준다. 그 사이의 변경 이벤트는 무시한다.</summary>
-    private void RefreshValues()
+    /// <summary>서버 상태가 바뀔 때 모델 카드와 서버 표시를 함께 갱신한다.</summary>
+    public void RefreshModelLock() => _viewModel.Transcription.Refresh();
+
+    private void RefreshServerStatus()
     {
-        _loading = true;
-        try
-        {
-            Select(ModelSegments, Settings.Server.Model);
-            Select(LanguageSegments, Settings.Language);
-            Select(ModeSegments, Settings.TranscriptMode);
-        }
-        finally
-        {
-            _loading = false;
-        }
-    }
-
-    private void RefreshDescriptions()
-    {
-        LanguageCard.Description = LanguageDescription();
-        ModeCard.Description = Settings.TranscriptMode.ToLowerInvariant() switch
-        {
-            "clean" => "군더더기를 정리해 읽기 좋게 받아씁니다",
-            "verbatim" => "말한 그대로 받아씁니다",
-            _ => $"설정 파일의 값을 씁니다: {Settings.TranscriptMode}",
-        };
-        RefreshModelLock();
-    }
-
-    private string LanguageDescription() => Settings.Language.ToLowerInvariant() switch
-    {
-        "auto" when Settings.ShortClipSeconds > 0 =>
-            $"알아서 감지합니다 · {Settings.ShortClipSeconds:0.#}초 미만은 {DisplayNames.LanguageName(Settings.ShortClipLanguage)}로",
-        "auto" => "말한 언어를 알아서 감지합니다",
-        "ko" => "항상 한국어로 받아씁니다",
-        "en" => "항상 영어로 받아씁니다",
-        _ => $"설정 파일의 값을 씁니다: {Settings.Language}",
-    };
-
-    /// <summary>선택지 묶음에서 사용자가 고르면 적용한다 (키보드 조작은 <see cref="Segments"/>).</summary>
-    private void OnSegment(Panel segments, Action<string> apply) => Segments.Wire(segments, apply, () => _loading);
-
-    private static void Select(Panel segments, string current) => Segments.Select(segments, current);
-
-    // ---------------- 모델·서버 상태 ----------------
-
-    /// <summary>원격 서버에 바꾸라고 보낸 모델 (서버가 준비될 때까지 모델 칸에 이것을 고른 채로 둔다).</summary>
-    private string? _remoteModelRequested;
-    private string? _modelNotice;
-
-    private void OnModelChanged(string model)
-    {
-        if (_controller.IsRemote)
-        {
-            SetRemoteModel(model);
-            return;
-        }
-        if (string.Equals(model, Settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
-        if (_controller.ModelLockReason() is not null)
-        {
-            _viewModel.Refresh(); // 원래 값으로 되돌리고 이유를 보여 준다
-            return;
-        }
-        _controller.SwitchModel(model);
-    }
-
-    /// <summary>원격 서버의 모델을 바꾼다: 그 서버를 쓰는 모든 PC에 적용되고, 서버가 받고 불러오는 동안은 받아쓸 수 없다.</summary>
-    private async void SetRemoteModel(string model)
-    {
-        var current = _remoteModelRequested ?? _controller.ServerModelAlias;
-        if (string.Equals(model, current, StringComparison.OrdinalIgnoreCase)) return;
-        if (_controller.ModelLockReason() is { } reason)
-        {
-            _modelNotice = reason;
-            RefreshModelLock();
-            return;
-        }
-        _remoteModelRequested = model;
-        _modelNotice = $"서버에 {model}로 바꾸라고 보내는 중…";
-        RefreshModelLock();
-        try
-        {
-            await _controller.SetRemoteModelAsync(model, CancellationToken.None);
-            _modelNotice = null;
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"원격 서버의 모델을 바꾸지 못함: {ex.Message}");
-            _remoteModelRequested = null;
-            _modelNotice = ex is ServerRejectedException rejected ? WithoutStatus(rejected.Message) : $"바꾸지 못했습니다: {TranscriptionClient.DescribeError(ex)}";
-        }
-        RefreshModelLock();
-    }
-
-    /// <summary>모델을 바꿀 수 있는지와 서버 상태(로딩 중 등)를 보여 준다. 서버 상태가 바뀔 때도 불린다.</summary>
-    public void RefreshModelLock()
-    {
-        // 원격 서버면 모델은 서버 쪽 설정을 따르므로, 이 PC의 선택지 대신 서버가 실제로 쓰는 모델을 보여 준다
-        // "원격 서버"를 골라 페어링을 기다리는 동안도 같다: 실제로는 아직 이 PC의 모델이 돌지만, 여기서 바꾸면
-        // 원격 서버의 모델을 바꾸는 것처럼 보이고 곧 쓰지 않을 로컬 서버만 다시 시작하므로 고르지 못하게 한다
-        bool remote = _controller.IsRemote;
-        bool pending = !remote && _wantRemote;
-        // 원격 서버의 모델: 서버가 쓰는 모델을 고른 채로 보이고, 바꾸면 서버에 보낸다 (그 서버를 쓰는 모든 PC에 적용)
-        var alias = remote ? _controller.ServerModelAlias : null;
-        if (alias is not null && (_remoteModelRequested is null || string.Equals(alias, _remoteModelRequested, StringComparison.OrdinalIgnoreCase)))
-            _remoteModelRequested = null; // 서버가 바꾼 모델로 준비됐다
-        var shown = _remoteModelRequested ?? alias;
-        bool segments = !pending && (!remote || shown is not null);
-        ModelSegments.Visibility = segments ? Visibility.Visible : Visibility.Collapsed;
-        ModelRemote.Visibility = segments ? Visibility.Collapsed : Visibility.Visible;
-        if (remote || pending)
-        {
-            if (segments)
-            {
-                bool wasLoading = _loading;
-                _loading = true; // 고른 표시만 바꾼다 (다시 보내지 않게)
-                Select(ModelSegments, shown!);
-                _loading = wasLoading;
-                ModelSegments.IsEnabled = _controller.ModelLockReason() is null;
-            }
-            else
-            {
-                var name = remote ? _controller.ServerModelName : null;
-                ModelRemote.Text = name ?? (pending ? "연결 전" : "확인 중");
-                AutomationProperties.SetName(ModelRemote, $"모델: {ModelRemote.Text}");
-                ModelRemote.SetResourceReference(ForegroundProperty, name is null ? "InkFaint" : "Ink");
-            }
-            ModelCard.Description = _modelNotice
-                ?? (pending ? "원격 서버에 연결되면 그 서버의 모델을 씁니다"
-                    : _remoteModelRequested is not null ? $"서버가 {_remoteModelRequested}을 준비하는 중입니다 (처음이면 받는 동안 받아쓸 수 없음)"
-                    : "이 서버를 쓰는 모든 PC에 적용됩니다. 바꾸면 서버가 모델을 받아 다시 불러옵니다");
-        }
-        else
-        {
-            var reason = _controller.ModelLockReason();
-            ModelSegments.IsEnabled = reason is null;
-            ModelCard.Description = reason ?? Settings.Server.Model.ToLowerInvariant() switch
-            {
-                "2.0" => "정확합니다. 이 PC의 CPU가 넉넉하면 이쪽",
-                "nano" => "가볍고 빠릅니다. 노트북이면 이쪽",
-                _ => $"설정 파일의 값을 씁니다: {Settings.Server.Model}",
-            };
-        }
-
         var (state, text) = _controller.ServerSummary();
         // 오류 문장은 길어 상태 줄에서 잘리므로, 상태 줄은 짧게 두고 원인은 아래 줄에 다 보인다
         if (state == ServerState.Error)
@@ -375,8 +247,9 @@ internal partial class SettingsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // 정적 이벤트라 떼지 않으면 창이 남는다
-        _viewModel.Refreshing -= RefreshValues;
-        _viewModel.ValuesRefreshed -= RefreshDescriptions;
+        _viewModel.Transcription.ModelRefreshed -= RefreshServerStatus;
+        _viewModel.Transcription.PropertyChanged -= OnTranscriptionPropertyChanged;
+        _viewModel.InstalledModels.Deleted -= OnModelDeleted;
         _viewModel.Microphone.PropertyChanged -= OnMicrophonePropertyChanged;
         _viewModel.Hotkey.PropertyChanged -= OnHotkeyPropertyChanged;
         _viewModel.Dispose();

@@ -134,17 +134,15 @@ public static class Program
                         ((SettingExpander)w.FindName("Advanced")).IsExpanded = true;
                         ((SettingExpander)w.FindName("Maintenance")).IsExpanded = true;
                         await Settle(1500); // 받은 모델 확인 (미리보기에는 서버 실행 파일이 없어 실패) 뒤에 목록을 넣는다
-                        var f = BindingFlags.NonPublic | BindingFlags.Instance;
-                        var render = typeof(SettingsWindow).GetMethod("RenderInstalledModels", f)!;
+                        var installed = ((SettingsViewModel)w.DataContext).InstalledModels;
                         var models = new InstalledModels("2.0", [new("2.0", 2_290_000_000), new("nano", 610_000_000)]);
-                        render.Invoke(w, [models, null]);
+                        installed.Show(models, null);
                         await Settle();
                         page.ScrollToEnd();
                         await Settle();
                         Snap(page, File("advanced"));
                         // "지우기"를 한 번 누른 뒤: 한 번 더 눌러 확인
-                        typeof(SettingsWindow).GetField("_confirmDelete", f)!.SetValue(w, "nano");
-                        render.Invoke(w, [models, null]);
+                        installed.Items.Single(item => item.Name == "nano").DeleteCommand.Execute(null);
                         await Settle();
                         page.ScrollToEnd();
                         await Settle();
@@ -241,7 +239,7 @@ public static class Program
                         var card = (SettingExpander)w.FindName("ServerCard");
                         card.IsExpandable = true;
                         card.IsExpanded = true;
-                        w.RefreshModelLock();
+                        ((SettingsViewModel)w.DataContext).Transcription.Refresh();
                         await Settle();
                         page.ScrollToVerticalOffset(card.TranslatePoint(new Point(), (UIElement)page.Content).Y - 120);
                         await Settle();
@@ -378,7 +376,7 @@ public static class Program
         var controller = typeof(SettingsWindow).GetField("_controller", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(w)!;
         var server = (ServerHost)typeof(DictationService).GetField("_server", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(controller)!;
         typeof(ServerHost).GetProperty(nameof(ServerHost.Status))!.SetValue(server, status);
-        w.RefreshModelLock();
+        ((SettingsViewModel)w.DataContext).Transcription.Refresh();
     }
 
     /// <summary>트레이 아이콘을 알림 영역에 띄우지 않는다 (메뉴 창만 필요).</summary>

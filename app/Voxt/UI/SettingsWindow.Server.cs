@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -751,7 +750,7 @@ internal partial class SettingsWindow
         {
             if (cts.IsCancellationRequested) return;
             Log.Warn($"페어링 실패: {ex.Message}");
-            ShowPairHint(ex is ServerRejectedException ? WithoutStatus(ex.Message) : TranscriptionClient.DescribeError(ex), error: true);
+            ShowPairHint(ex is ServerRejectedException ? Messages.WithoutStatus(ex.Message) : TranscriptionClient.DescribeError(ex), error: true);
             _normalizingCode = true;
             CodeInput.Text = "";
             _normalizingCode = false;
@@ -764,12 +763,6 @@ internal partial class SettingsWindow
             if (PairPanel.Visibility == Visibility.Visible) CodeInput.Focus();
         }
     }
-
-    /// <summary>"코드가 틀렸습니다 (4번 남음). (403)" → 끝의 상태 코드를 뺀다.</summary>
-    private static string WithoutStatus(string message) => TrailingStatus().Replace(message, "");
-
-    [GeneratedRegex(@"\s*\(\d{3}\)$")]
-    private static partial Regex TrailingStatus();
 
     private void ShowPairHint(string text, bool error = false)
     {
