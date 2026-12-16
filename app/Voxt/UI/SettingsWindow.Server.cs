@@ -341,7 +341,7 @@ internal partial class SettingsWindow
             if (cts.IsCancellationRequested) return;
             Log.Info($"페어링 완료: {result.ServerName ?? target.Name} ({target.BaseUri})");
             _controller.UseServer(target.BaseUri.GetLeftPart(UriPartial.Authority), result.Token, result.ServerId,
-                result.ServerName ?? target.Name);
+                result.ServerName ?? target.Name, result.DeviceId);
             ServerCard.IsExpanded = false; // 연결했으니 접는다 (찾기도 멈춘다)
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)

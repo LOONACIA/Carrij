@@ -11,7 +11,7 @@ internal sealed record ServerHealth(string Status, string? Model, string? Device
     string? ServerId = null, string? ServerName = null);
 
 /// <summary>페어링 결과: 이 기기 전용 토큰과 서버 신원.</summary>
-internal sealed record PairResult(string Token, string? ServerId, string? ServerName);
+internal sealed record PairResult(string Token, string? ServerId, string? ServerName, string? DeviceId = null);
 
 /// <summary>서버가 요청을 거절했을 때 (401 토큰, 403 페어링 코드 등). 메시지는 서버가 보낸 한국어 문구.</summary>
 internal sealed class ServerRejectedException(string message, HttpStatusCode status, string? type)
@@ -60,25 +60,29 @@ internal sealed class TranscriptionClient : IDisposable
     }
 
     /// <summary>원격 서버에 페어링 코드를 보내 이 기기 전용 토큰을 받는다 (설계 §6.7).</summary>
-    public async Task<PairResult> PairAsync(Uri baseUri, string code, string deviceName, CancellationToken ct)
+    /// <param name="previousDeviceId">이 기기가 전에 받은 ID. 서버는 그 항목을 새 토큰으로 바꾼다 (옛 서버는 무시).</param>
+    public async Task<PairResult> PairAsync(Uri baseUri, string code, string deviceName, string? previousDeviceId,
+        CancellationToken ct)
     {
+        var body = new Dictionary<string, string> { ["code"] = code, ["device_name"] = deviceName };
+        if (!string.IsNullOrEmpty(previousDeviceId)) body["previous_device_id"] = previousDeviceId;
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(10));
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, "v1/pair"))
         {
-            Content = JsonContent(new Dictionary<string, string> { ["code"] = code, ["device_name"] = deviceName }),
+            Content = JsonContent(body),
         };
         using var response = await _http.SendAsync(request, cts.Token);
-        var body = await response.Content.ReadAsStringAsync(cts.Token);
+        var text = await response.Content.ReadAsStringAsync(cts.Token);
         if (response.StatusCode == HttpStatusCode.NotFound)
             throw new ServerRejectedException("이 서버는 페어링을 지원하지 않습니다. 서버를 --remote로 실행했는지 확인하세요.",
                 response.StatusCode, "not_found");
-        if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, body);
-        using var doc = JsonDocument.Parse(body);
+        if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
+        using var doc = JsonDocument.Parse(text);
         var root = doc.RootElement;
         var token = Str(root, "token");
         if (string.IsNullOrEmpty(token)) throw new JsonException("token 없음");
-        return new PairResult(token, Str(root, "server_id"), Str(root, "server_name"));
+        return new PairResult(token, Str(root, "server_id"), Str(root, "server_name"), Str(root, "device_id"));
     }
 
     private static StringContent JsonContent(object value) =>

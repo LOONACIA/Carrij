@@ -312,18 +312,20 @@ internal sealed class DictationController : IDisposable
 
     /// <summary>원격 서버에 페어링 코드를 보내 이 기기 토큰을 받는다 (설계 §6.7).</summary>
     public Task<PairResult> PairAsync(Uri baseUri, string code, CancellationToken ct) =>
-        _client.PairAsync(baseUri, code, Environment.MachineName, ct);
+        _client.PairAsync(baseUri, code, Environment.MachineName, _settings.Server.DeviceId, ct);
 
     /// <summary>
     /// 연결할 서버를 바꾸고 서버 관리를 다시 시작한다. <paramref name="url"/>이 null이면 이 PC에서 실행(로컬 모드).
     /// </summary>
-    public void UseServer(string? url, string? token, string? id, string? name)
+    /// <param name="deviceId">페어링에서 받은 이 기기 ID. null이면 저장된 값을 그대로 둔다.</param>
+    public void UseServer(string? url, string? token, string? id, string? name, string? deviceId = null)
     {
         Log.Info(url is null ? "서버 연결: 이 PC에서 실행" : $"서버 연결: {name ?? url} ({url})");
         _settingsService.Set(["server", "url"], url, s => s.Server.Url = url);
         _settingsService.Set(["server", "token"], token, s => s.Server.Token = token);
         _settingsService.Set(["server", "id"], id, s => s.Server.Id = id);
         _settingsService.Set(["server", "name"], name, s => s.Server.Name = name);
+        if (deviceId is not null) _settingsService.Set(["server", "deviceId"], deviceId, s => s.Server.DeviceId = deviceId);
         _settingsService.Flush(); // 토큰을 잃지 않게 바로 저장
         _readyAnnounced = false; // 준비되면 알린다
         _server.Restart();

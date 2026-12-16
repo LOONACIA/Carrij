@@ -60,6 +60,12 @@ internal sealed class ServerSettings
     /// <summary>페어링한 원격 서버의 이름 (표시용).</summary>
     public string? Name { get; set; }
 
+    /// <summary>
+    /// 마지막 페어링에서 서버가 준 이 기기의 ID. 다시 페어링할 때 보내 서버 기기 목록에 이전 항목이 쌓이지 않게 한다 (설계 §6.7).
+    /// "이 PC"로 바꿔도 지우지 않는다 (나중에 같은 서버에 다시 붙을 때 쓰도록).
+    /// </summary>
+    public string? DeviceId { get; set; }
+
     /// <summary>server 폴더 경로. 비우면 실행 파일 위쪽 폴더에서 찾는다.</summary>
     public string? Directory { get; set; }
 

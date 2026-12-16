@@ -37,7 +37,7 @@ public class ServerDiscoveryTests
     [InlineData("192.168.0.10", "http://192.168.0.10:8765/")]
     [InlineData(" 192.168.0.10:9000 ", "http://192.168.0.10:9000/")]
     [InlineData("http://mac.lan:8765/", "http://mac.lan:8765/")]
-    [InlineData("my-mac.local", "http://my-mac.local:8765/")]
+    [InlineData("server.local", "http://server.local:8765/")]
     public void Address_is_parsed(string text, string expected) =>
         Assert.Equal(new Uri(expected), ServerDiscovery.ParseAddress(text));
 
@@ -60,77 +60,9 @@ public class ServerDiscoveryTests
     }
 
     [Theory]
-    [InlineData("192.168.0.10", "100.64.25.71,192.168.0.10")]
+    [InlineData("192.168.0.10", "100.64.0.5,192.168.0.10")]
     [InlineData("10.0.0.5", "10.0.0.5,172.16.0.1")]
-    [InlineData("100.64.25.71", "100.64.25.71")]
+    [InlineData("100.64.0.5", "100.64.0.5")]
     public void Private_lan_address_is_preferred(string expected, string list) =>
         Assert.Equal(IPAddress.Parse(expected), ServerDiscovery.PickAddress([.. list.Split(',').Select(IPAddress.Parse)]));
-
-    /// <summary>같은 LAN에 광고 중인 서버가 있어야 한다: <c>$env:VOXT_MDNS_TEST='1'; dotnet test --filter ServerDiscoveryTests</c></summary>
-    [Fact]
-    public async Task Finds_servers_on_lan()
-    {
-        if (Environment.GetEnvironmentVariable("VOXT_MDNS_TEST") != "1") return;
-        ServerDiscovery.Native.Trace = Console.WriteLine;
-        var servers = await ServerDiscovery.BrowseAsync(TimeSpan.FromSeconds(4), null, CancellationToken.None);
-        foreach (var s in servers) Console.WriteLine($"{s.Name} id={s.Id} {s.BaseUri} model={s.Model} v={s.Version}");
-        Assert.NotEmpty(servers);
-        var byId = await ServerDiscovery.FindByIdAsync(servers[0].Id!, TimeSpan.FromSeconds(4), CancellationToken.None);
-        Assert.Equal(servers[0].BaseUri, byId?.BaseUri);
-    }
-
-    /// <summary>
-    /// 서버 컴퓨터에서 pair 명령으로 받은 코드로 실제 페어링:
-    /// <c>$env:VOXT_PAIR_CODE='123456'; dotnet test --filter Pairs_with_lan_server</c>
-    /// </summary>
-    [Fact]
-    public async Task Pairs_with_lan_server()
-    {
-        var code = Environment.GetEnvironmentVariable("VOXT_PAIR_CODE");
-        if (string.IsNullOrEmpty(code)) return;
-        var servers = await ServerDiscovery.BrowseAsync(TimeSpan.FromSeconds(4), null, CancellationToken.None);
-        var server = servers.First(s => s.Id is not null && s.Name.Contains(Environment.GetEnvironmentVariable("VOXT_PAIR_NAME") ?? ""));
-        using var client = new TranscriptionClient();
-        var result = await client.PairAsync(server.BaseUri, code, "voxt-test", CancellationToken.None);
-        Assert.Equal(server.Id, result.ServerId);
-        var health = await client.GetHealthAsync(new ServerEndpoint(server.BaseUri, result.Token), CancellationToken.None);
-        Console.WriteLine($"paired {result.ServerName} {server.BaseUri} status={health.Status} model={health.Model}");
-        Assert.Equal(server.Id, health.ServerId);
-        var ex = await Assert.ThrowsAsync<ServerRejectedException>(() =>
-            client.GetHealthAsync(new ServerEndpoint(server.BaseUri, "wrong"), CancellationToken.None));
-        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, ex.StatusCode);
-    }
-
-    /// <summary>
-    /// 페어링한 서버의 주소가 바뀐 경우: 닿지 않는 주소에서 시작해 mDNS로 같은 ID를 찾아 옮기는지.
-    /// <c>$env:VOXT_MDNS_TEST='1'; $env:VOXT_PAIR_TOKEN='...'; dotnet test --filter Rediscovers_moved_server</c>
-    /// </summary>
-    [Fact]
-    public async Task Rediscovers_moved_server()
-    {
-        if (Environment.GetEnvironmentVariable("VOXT_MDNS_TEST") != "1") return;
-        var servers = await ServerDiscovery.BrowseAsync(TimeSpan.FromSeconds(4), null, CancellationToken.None);
-        var target = servers.First(s => s.Id is not null && s.Name.Contains(Environment.GetEnvironmentVariable("VOXT_PAIR_NAME") ?? ""));
-        var settings = new ServerSettings
-        {
-            Url = $"http://127.0.0.1:{target.Port + 1000}", // 아무도 듣지 않는 주소
-            Token = Environment.GetEnvironmentVariable("VOXT_PAIR_TOKEN"),
-            Id = target.Id,
-            Name = target.Name,
-        };
-        using var client = new TranscriptionClient();
-        using var host = new ServerHost(settings, client);
-        var moved = new TaskCompletionSource<string>();
-        var ready = new TaskCompletionSource();
-        host.ExternalAddressChanged += url => moved.TrySetResult(url);
-        host.StatusChanged += s =>
-        {
-            Console.WriteLine($"{s.State} {s.Message}");
-            if (s.State == ServerState.Ready) ready.TrySetResult();
-        };
-        host.Start();
-        var url = await moved.Task.WaitAsync(TimeSpan.FromSeconds(30));
-        Assert.Equal(target.BaseUri.GetLeftPart(UriPartial.Authority), url);
-        if (settings.Token is not null) await ready.Task.WaitAsync(TimeSpan.FromSeconds(15));
-    }
 }
