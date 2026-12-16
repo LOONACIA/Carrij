@@ -14,7 +14,7 @@ Windows의 voxt는 녹음을 이 서버로 보내 텍스트를 받는다.
 3. 서버 빌드(osx-arm64, .NET 런타임 포함)를 Mac의 한 폴더(기본 `~/voxt-server`)에 둔다. 서버를 돌리는 데는 .NET이나 Python이 필요 없다
    - **Mac에서 빌드** (.NET 10 SDK 필요. 설치: `curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0`, `~/.dotnet`에 깔린다):
      ```sh
-     git clone https://github.com/<계정>/voxt ~/Projects/voxt
+     git clone https://github.com/LOONACIA/voxt ~/Projects/voxt
      sh ~/Projects/voxt/server/deploy/macos/build.sh          # → ~/voxt-server
      ```
      돌고 있는 서버의 파일을 덮어쓰지 않도록 옆 폴더에 빌드한 뒤 폴더째 바꾼다. 업데이트도 `git pull` 뒤 같은 명령
@@ -51,7 +51,7 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 
 예전 Python 서버를 쓰던 Mac이면 새 폴더에서 `install.sh`를 다시 실행하면 된다. `server.env`, 서버 ID와 페어링한 기기(`~/.config/voxt/`)는 그대로 쓰므로 PC를 다시 페어링하지 않아도 된다. 예전 저장소 폴더와 Hugging Face 캐시(`~/.cache/huggingface/`)는 지워도 된다.
 
-## 4. Windows 연결 (페어링)
+## 3. Windows 연결 (페어링)
 
 서버는 같은 네트워크에 mDNS(`_voxt._tcp`)로 자신을 알린다. PC마다 한 번 페어링하면 그 PC 전용 토큰이 저장된다.
 
@@ -60,7 +60,7 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
    sh ~/voxt-server/pair.sh
    ```
    숫자 6자리가 나오고 5분 동안 유효하다. PC가 연결되면 "연결됨: <PC 이름>"을 보여 주고 끝난다
-2. Windows의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**의 "바꾸기" → 목록에서 이 Mac을 고르고 코드를 입력한다
+2. Windows의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**에서 "원격 서버" → "찾기" → 목록에서 이 Mac을 골라 "연결" → 코드를 입력한다
 3. 바로 연결된다. 트레이에 "준비됨 (2.0, GPU, <Mac 이름>)"이 나오면 된다
 
 - 목록에 없으면 "주소 직접 입력"에 Mac의 LAN IP(`ipconfig getifaddr en0`, Wi-Fi만 쓰면 en1)를 적고 같은 코드로 페어링한다
@@ -91,4 +91,4 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 - **FileVault**가 켜져 있으면 재부팅 뒤 누군가 잠금을 풀기 전까지 디스크가 잠겨 서버가 시작되지 않는다. 정전 뒤 자동 복구가 중요하면 이 점을 고려한다
 - macOS **방화벽**을 켜 두었다면 화면 없이 허용 창을 누를 수 없으니 미리 허용한다:
   `sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add ~/voxt-server/voxt-server`
-- 로그인 없이 도는 서비스(LaunchDaemon)에서도 GPU(WebGPU)를 쓸 수 있는지는 설치 후 `/health`의 `device`로 확인한다. `webgpu`가 아니면 CPU로 돌고 있는 것 (로그에 이유가 남는다)
+- 로그인 없이 도는 서비스(LaunchDaemon)에서도 GPU(WebGPU)를 쓴다. 설치 후 `/health`의 `device`가 `webgpu`가 아니면 CPU로 돌고 있는 것 (로그에 이유가 남는다)

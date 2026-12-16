@@ -1,6 +1,6 @@
 # voxt-server
 
-voxt의 음성 인식 서버. Cohere Transcribe 2 (`cohere-transcribe-2.0` / `2.0-nano`)의 ONNX 변환본을 ONNX Runtime으로 돌리는 C# 프로그램이다 (`VoxtServer/`, 설계 §7.1).
+voxt의 음성 인식 서버. Cohere Transcribe 2 (`cohere-transcribe-2.0` / `2.0-nano`)의 ONNX 변환본을 ONNX Runtime으로 돌리는 C# 프로그램이다 (`VoxtServer/`, 설계 `docs/DESIGN.md` §4.1).
 평소에는 voxt 앱이 자식 프로세스로 실행하므로 직접 띄울 일은 없다. 앱을 빌드하면 출력 폴더의 `server\`에 함께 빌드된다.
 
 - 모델은 첫 실행 때 Hugging Face의 [onnx-community](https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX) 변환본을 받는다 (2.0: CPU 약 2.3GB, GPU 약 1.7GB / nano: 약 0.5GB). 리비전과 해시를 고정해 확인하고, 끊기면 다음 실행 때 이어 받는다
@@ -28,7 +28,8 @@ curl.exe -F file=@<녹음.wav> -F model=voxt http://127.0.0.1:54321/v1/audio/tra
 | `--state-dir` | Mac·Linux `~/.config/voxt`, Windows `%LOCALAPPDATA%\voxt\server` | 서버 ID·페어링한 기기 목록 |
 | `--models-dir` | 위 모델 위치 | 모델 파일을 받아 둘 폴더 |
 | `--max-body-mb` | `16` | 요청 크기 제한 |
-| `--no-auth` | | 토큰 확인을 끈다. 없으면 `VOXT_TOKEN` 환경 변수가 필요 |
+| `--no-auth` | | 토큰 확인을 끈다. 없으면 `VOXT_TOKEN` 환경 변수가 필요 (`--remote`는 없어도 됨) |
+| `--version`, `--help` | | 버전, 옵션 목록 |
 
 `--dtype`은 예전 Python 서버와의 호환으로 받기만 한다. 로그는 stderr로 나오고, 받아쓴 내용은 남기지 않는다. `HF_ENDPOINT`로 Hugging Face 미러를 쓸 수 있다.
 
@@ -42,7 +43,7 @@ voxt-server --remote --model 2.0
 voxt-server pair
 ```
 
-- 접속하는 PC: voxt 설정 창 → 받아쓰기 → 음성 인식 서버 → "바꾸기" → 목록에서 서버를 고르고 코드 입력
+- 접속하는 PC: voxt 설정 창 → 받아쓰기 → 음성 인식 서버에서 "원격 서버" → "찾기" → 목록에서 서버를 골라 "연결" → 코드 입력
 - `pair --list`로 페어링한 기기 목록, `pair --remove <이름>`으로 연결 끊기 (서버 재시작 없이 반영)
 - Linux에서는 mDNS로 알리지 않는다. PC에서 "주소 직접 입력"을 쓴다
 - Windows에서 다른 PC가 접속하려면 방화벽 규칙이 필요하다 (관리자 PowerShell, 개인 네트워크만):
