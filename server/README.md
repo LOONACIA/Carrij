@@ -32,6 +32,24 @@ curl.exe -F file=@..\spike\samples\negation.wav -F model=voxt http://127.0.0.1:5
 | `--port` | `0` | 0이면 OS가 빈 포트를 고르고 stdout 첫 줄로 알린다 |
 | `--no-auth` | | 토큰 확인을 끈다. 없으면 `VOXT_TOKEN` 환경 변수가 필요 |
 
+## 원격 서버로 실행
+
+다른 PC의 voxt가 접속하는 상시 서버 (설계 §4.1.1). 고정 포트와 고정 토큰으로 띄운다.
+
+```powershell
+cd server
+$env:VOXT_TOKEN = "<긴 무작위 문자열>"
+.venv\Scripts\python.exe -m voxt_server --model 2.0 --host 0.0.0.0 --port 8765
+```
+
+- Windows에서 다른 PC가 접속하려면 방화벽 규칙이 필요하다 (관리자 PowerShell, 개인 네트워크만):
+  `New-NetFirewallRule -DisplayName "voxt server" -Direction Inbound -Protocol TCP -LocalPort 8765 -Profile Private -Action Allow`
+- 접속하는 쪽 `settings.json`:
+  ```json
+  "server": { "url": "http://<서버 주소>:8765", "token": "<같은 토큰>", ... }
+  ```
+- 평문 HTTP다. 집 LAN이나 Tailscale 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다
+
 ## API
 
 모든 요청에 `Authorization: Bearer <VOXT_TOKEN>`이 필요하다 (`--no-auth` 제외).
