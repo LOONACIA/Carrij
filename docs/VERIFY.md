@@ -194,6 +194,8 @@ Mac에서 확인할 항목:
 - [x] Windows 서버의 mDNS 광고를 Mac(`dns-sd -B`, `-L`)에서 찾고 TXT(id, v, model)까지 읽음. 서버를 끄면 사라짐
 - [x] 첫 실행 내려받기 2.29GB, 도중에 서버를 죽이고 다시 띄우면 이어 받음, 해시 확인 뒤 준비됨. 받는 동안 `/health`에 `download`
 - [x] 특징 추출의 mel 필터·창이 transformers 값과 같음 (차이 4e-9)
+- [x] Mac에서 `build.sh`로 빌드(13초) → `~/voxt-server`, 그 빌드로 모델(1.66GB)을 받고 13개 녹음 받아쓰기 (WebGPU, Windows에서 만든 빌드와 결과 같음)
+- [x] C# 서버도 SIGTERM이면 종료 코드 0(launchd가 다시 띄우지 않음), SIGKILL이면 137. SIGTERM 때 `dns-sd` 광고 정리
 
 직접 확인할 것:
 - [ ] 이 PC 모드로 실제 voxt 실행: 첫 실행이면 트레이·설정 창에 "모델 받는 중 (x/2.3GB)" → 준비됨 (2.0, CPU) → 받아쓰기

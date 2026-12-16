@@ -4,6 +4,7 @@
 # 처음이면 이어서 그 폴더의 install.sh를 실행한다. 이미 서비스로 돌고 있으면
 # sudo launchctl kickstart -k system/com.voxt.server 로 새 빌드를 띄운다.
 set -eu
+export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
