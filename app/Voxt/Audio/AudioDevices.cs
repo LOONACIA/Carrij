@@ -30,6 +30,17 @@ internal static class AudioDevices
     }
 
     /// <summary>
+    /// 설정한 장치가 <paramref name="active"/> 중 어느 장치로 열리는지. <see cref="Open"/>과 같은 규칙(ID, 없으면 같은 이름)이다.
+    /// 기본 장치로 대신 녹음하게 되거나 기본 장치를 골랐으면 null.
+    /// </summary>
+    public static AudioDevice? Resolve(MicrophoneSettings? choice, IReadOnlyList<AudioDevice> active)
+    {
+        if (choice is not { Id: { Length: > 0 } id }) return null;
+        return active.FirstOrDefault(d => d.Id == id)
+            ?? (choice.Name is { Length: > 0 } name ? active.FirstOrDefault(d => string.Equals(d.Name, name, StringComparison.Ordinal)) : null);
+    }
+
+    /// <summary>
     /// 설정한 장치를 연다. ID로 못 찾으면 같은 이름의 활성 장치(USB 포트를 바꾸면 ID가 바뀔 수 있음),
     /// 그것도 없으면 Windows 기본 장치를 연다. 기본 장치로 대신 열었으면 <paramref name="fellBack"/>이 true.
     /// </summary>

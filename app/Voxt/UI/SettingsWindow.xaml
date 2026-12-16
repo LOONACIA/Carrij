@@ -501,12 +501,17 @@
                     </StackPanel>
 
                     <ui:SettingCard x:Name="ModelCard" Icon="&#xE950;" Header="모델">
-                        <Border Style="{StaticResource SegmentGroup}">
-                            <StackPanel x:Name="ModelSegments" Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource Segment}" Tag="2.0" Content="2.0" />
-                                <RadioButton Style="{StaticResource Segment}" Tag="nano" Content="nano" />
-                            </StackPanel>
-                        </Border>
+                        <Grid>
+                            <Border Style="{StaticResource SegmentGroup}">
+                                <StackPanel x:Name="ModelSegments" Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource Segment}" Tag="2.0" Content="2.0" />
+                                    <RadioButton Style="{StaticResource Segment}" Tag="nano" Content="nano" />
+                                </StackPanel>
+                            </Border>
+                            <!-- 원격 서버일 때: 고를 수 없으니 서버가 쓰는 모델을 글자로만 -->
+                            <TextBlock x:Name="ModelRemote" Visibility="Collapsed" FontSize="14" FontWeight="SemiBold"
+                                       Margin="11,4,11,7" VerticalAlignment="Center" />
+                        </Grid>
                     </ui:SettingCard>
 
                     <ui:SettingCard x:Name="LanguageCard" Icon="&#xE8C1;" Header="언어">

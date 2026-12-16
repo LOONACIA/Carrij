@@ -55,7 +55,7 @@ internal partial class SettingsWindow
         var s = Settings.Server;
         bool remote = !string.IsNullOrWhiteSpace(s.Url);
         ServerCard.Description = remote
-            ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)}"
+            ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
             : "이 PC에서 실행합니다";
         UseLocalButton.IsEnabled = remote;
         UseLocalButton.Content = remote ? "사용" : "사용 중";
@@ -160,7 +160,7 @@ internal partial class SettingsWindow
             var parts = new List<string>();
             if (server.Model is { } model) parts.Add(model);
             parts.Add(server.Address.ToString());
-            if (current) parts.Add("지금 연결됨");
+            if (current) parts.Add(ConnectionText());
             ServerList.Children.Add(new SettingCard
             {
                 Style = Res("InnerRow"),
@@ -170,6 +170,17 @@ internal partial class SettingsWindow
             });
         }
     }
+
+    /// <summary>
+    /// 고른 원격 서버와 실제로 연결됐는지. 저장된 서버와 같다는 것만으로 "연결됨"이라 하지 않는다
+    /// (토큰이 풀렸거나 서버가 꺼졌어도 목록에는 보이므로).
+    /// </summary>
+    private string ConnectionText() => _controller.ServerSummary().State switch
+    {
+        ServerState.Ready => "연결됨",
+        ServerState.Error => "연결 안 됨",
+        _ => "연결하는 중",
+    };
 
     private bool IsCurrent(DiscoveredServer server)
     {

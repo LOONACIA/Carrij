@@ -18,27 +18,33 @@ namespace Voxt.UI;
 internal partial class SettingsWindow : Window
 {
     private const string HoldTapHint = "누른 채 말하고 떼면 끝 · 짧게 눌렀다 떼면 다시 누를 때까지 받아쓰기";
+    private const string NoHookHint = "단축키가 등록되지 않아 지금은 받아쓸 수 없습니다 · '다시 등록'을 눌러 보세요";
 
     private readonly SettingsService _service;
     private readonly DictationController _controller;
-    private readonly KeyboardHook? _hook;
+    private readonly Func<KeyboardHook?> _hook;
+    private readonly Func<string?> _retryHook;
     private readonly Autostart _autostart;
     private readonly Action<bool> _setAutostart;
     private readonly DispatcherTimer _captureTimeout = new() { Interval = TimeSpan.FromSeconds(10) };
     private readonly DispatcherTimer _hintReset = new() { Interval = TimeSpan.FromSeconds(6) };
     private readonly DispatcherTimer _micTestTimeout = new() { Interval = TimeSpan.FromSeconds(30) };
     private AudioRecorder? _micTest;
+    private IReadOnlyList<AudioDevice> _activeMics = [];
     private bool _loading;
     private bool _capturing;
 
     private AppSettings Settings => _service.Current;
 
-    public SettingsWindow(SettingsService service, DictationController controller, KeyboardHook? hook, Autostart autostart,
-        Action<bool> setAutostart, Action openSettingsFile, BitmapSource? icon)
+    /// <param name="hook">지금의 키보드 훅. 등록에 실패했으면 null.</param>
+    /// <param name="retryHook">훅을 다시 건다. 성공하면 null, 실패하면 이유.</param>
+    public SettingsWindow(SettingsService service, DictationController controller, Func<KeyboardHook?> hook, Func<string?> retryHook,
+        Autostart autostart, Action<bool> setAutostart, Action openSettingsFile, BitmapSource? icon)
     {
         _service = service;
         _controller = controller;
         _hook = hook;
+        _retryHook = retryHook;
         _autostart = autostart;
         _setAutostart = setAutostart;
         InitializeComponent();
@@ -51,7 +57,7 @@ internal partial class SettingsWindow : Window
         Height = Math.Max(MinHeight, Math.Min(Height, SystemParameters.WorkArea.Height - 40));
 
         // 단축키
-        HotkeyHint.Text = HoldTapHint;
+        RefreshHotkeyAvailability();
         HotkeyButton.Click += (_, _) => ToggleCapture();
         _captureTimeout.Tick += (_, _) =>
         {
@@ -61,7 +67,7 @@ internal partial class SettingsWindow : Window
         _hintReset.Tick += (_, _) =>
         {
             _hintReset.Stop();
-            if (!_capturing) ShowHotkeyHint(HoldTapHint, transient: false);
+            if (!_capturing) ShowDefaultHotkeyHint();
         };
 
         // 받아쓰기
@@ -125,6 +131,7 @@ internal partial class SettingsWindow : Window
 
         Activated += (_, _) =>
         {
+            if (!_capturing) RefreshHotkeyAvailability();
             RefreshModelLock();
             RefreshAutostart();
         };
@@ -140,8 +147,9 @@ internal partial class SettingsWindow : Window
     private void OnSettingsChanged() => Dispatcher.BeginInvoke(() =>
     {
         RefreshValues();
-        if (!MicContains(Settings.Microphone.Id)) RefreshMicrophones();
+        if (!MicContains(Settings.Microphone.Id) && AudioDevices.Resolve(Settings.Microphone, _activeMics) is null) RefreshMicrophones();
         else SelectMicrophone();
+        if (_micTest is null) ShowMicStatus();
     });
 
     /// <summary>설정 값을 컨트롤에 보여 준다. 그 사이의 변경 이벤트는 무시한다.</summary>
@@ -248,14 +256,28 @@ internal partial class SettingsWindow : Window
     /// <summary>모델을 바꿀 수 있는지와 서버 상태(로딩 중 등)를 보여 준다. 서버 상태가 바뀔 때도 불린다.</summary>
     public void RefreshModelLock()
     {
-        var reason = _controller.ModelLockReason();
-        ModelSegments.IsEnabled = reason is null;
-        ModelCard.Description = reason ?? Settings.Server.Model.ToLowerInvariant() switch
+        // 원격 서버면 모델은 서버 쪽 설정을 따르므로, 이 PC의 선택지 대신 서버가 실제로 쓰는 모델을 보여 준다
+        bool remote = _controller.IsRemote;
+        ModelSegments.Visibility = remote ? Visibility.Collapsed : Visibility.Visible;
+        ModelRemote.Visibility = remote ? Visibility.Visible : Visibility.Collapsed;
+        if (remote)
         {
-            "2.0" => "정확합니다. GPU가 있으면 이쪽",
-            "nano" => "가볍습니다. CPU에서도 빠릅니다",
-            _ => $"설정 파일의 값을 씁니다: {Settings.Server.Model}",
-        };
+            var name = _controller.ServerModelName;
+            ModelRemote.Text = name ?? "확인 중";
+            ModelRemote.SetResourceReference(ForegroundProperty, name is null ? "InkFaint" : "Ink");
+            ModelCard.Description = "원격 서버에 설정된 모델을 씁니다";
+        }
+        else
+        {
+            var reason = _controller.ModelLockReason();
+            ModelSegments.IsEnabled = reason is null;
+            ModelCard.Description = reason ?? Settings.Server.Model.ToLowerInvariant() switch
+            {
+                "2.0" => "정확합니다. GPU가 있으면 이쪽",
+                "nano" => "가볍습니다. CPU에서도 빠릅니다",
+                _ => $"설정 파일의 값을 씁니다: {Settings.Server.Model}",
+            };
+        }
 
         var (state, text) = _controller.ServerSummary();
         ServerStatus.Text = text;
@@ -320,7 +342,32 @@ internal partial class SettingsWindow : Window
     private void SetCapturingLook(bool capturing)
     {
         Hero.SetResourceReference(Border.BorderBrushProperty, capturing ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush");
-        HotkeyButton.Content = capturing ? "취소" : "바꾸기";
+        HotkeyButton.Content = capturing ? "취소" : _hook() is null ? "다시 등록" : "바꾸기";
+    }
+
+    /// <summary>
+    /// 단축키가 실제로 등록돼 있는지 보여 준다. 키보드 훅 설치에 실패했으면 키캡을 흐리게 하고
+    /// 그 사실을 계속 알리며, "바꾸기" 대신 "다시 등록"을 둔다 (시작할 때의 오류 알림을 놓쳤어도 알 수 있게).
+    /// </summary>
+    private void RefreshHotkeyAvailability()
+    {
+        HotkeyKeys.Opacity = _hook() is null ? 0.4 : 1;
+        SetCapturingLook(false);
+        if (!_hintReset.IsEnabled) ShowDefaultHotkeyHint();
+    }
+
+    private void ShowDefaultHotkeyHint()
+    {
+        if (_hook() is null) ShowHotkeyHint(NoHookHint, error: true, transient: false);
+        else ShowHotkeyHint(HoldTapHint, transient: false);
+    }
+
+    private void RetryHook()
+    {
+        var error = _retryHook();
+        RefreshHotkeyAvailability();
+        if (error is null) ShowHotkeyHint("단축키를 다시 등록했습니다. 이제 받아쓰기를 시작할 수 있습니다.");
+        else ShowHotkeyHint($"다시 등록하지 못했습니다 ({error.TrimEnd('.', ' ')}). 계속되면 voxt를 다시 시작해 보세요.", error: true);
     }
 
     private void ToggleCapture()
@@ -331,9 +378,9 @@ internal partial class SettingsWindow : Window
             ShowHotkeyHint("취소했습니다.");
             return;
         }
-        if (_hook is null)
+        if (_hook() is not { } hook)
         {
-            ShowHotkeyHint("키보드 훅이 없어 단축키를 바꿀 수 없습니다 (로그 확인).", error: true);
+            RetryHook();
             return;
         }
         _capturing = true;
@@ -341,7 +388,7 @@ internal partial class SettingsWindow : Window
         ShowKeys([]);
         ShowHotkeyHint("보조키 두 개(Ctrl+Win 등)나 보조키+키 하나(Alt+Caps Lock 등)를 누르고 떼세요 · Esc 취소", transient: false);
         _captureTimeout.Start();
-        _hook.BeginCapture(
+        hook.BeginCapture(
             keys => Dispatcher.BeginInvoke(() =>
             {
                 if (_capturing) ShowKeys([.. Hotkey.NamesFor(keys).Select(Hotkey.DisplayName)], live: true);
@@ -374,7 +421,7 @@ internal partial class SettingsWindow : Window
     {
         if (!_capturing) return;
         EndCapture();
-        _hook?.CancelCapture();
+        _hook()?.CancelCapture();
     }
 
     private void EndCapture()
@@ -392,7 +439,7 @@ internal partial class SettingsWindow : Window
         if (error) HotkeyHint.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
         else HotkeyHint.ClearValue(ForegroundProperty); // 스타일의 테마 색으로
         _hintReset.Stop();
-        if (transient && text != HoldTapHint) _hintReset.Start();
+        if (transient) _hintReset.Start();
     }
 
     // ---------------- 마이크 ----------------
@@ -406,7 +453,7 @@ internal partial class SettingsWindow : Window
         _loading = true;
         try
         {
-            var devices = DictationController.SafeListMicrophones();
+            var devices = _activeMics = DictationController.SafeListMicrophones();
             string? defaultName = null;
             try
             {
@@ -424,16 +471,17 @@ internal partial class SettingsWindow : Window
             });
             foreach (var device in devices) MicCombo.Items.Add(new ComboBoxItem { Content = device.Name, Tag = device });
             var chosen = Settings.Microphone;
-            if (chosen.Id is not null && devices.All(d => d.Id != chosen.Id))
+            if (chosen.Id is not null && AudioDevices.Resolve(chosen, devices) is null)
             {
-                // 연결이 끊긴 장치는 그대로 선택해 두되 표시만 한다 (녹음은 기본 장치로)
+                // 연결이 끊긴 장치는 그대로 선택해 두되 표시만 한다 (녹음은 기본 장치로, 아래 안내에 적는다)
                 MicCombo.Items.Add(new ComboBoxItem
                 {
-                    Content = $"{chosen.Name ?? chosen.Id} (연결 안 됨 · 기본 마이크로 녹음)",
+                    Content = $"{chosen.Name ?? chosen.Id} (연결 안 됨)",
                     Tag = new AudioDevice(chosen.Id, chosen.Name ?? chosen.Id),
                 });
             }
             SelectMicrophone();
+            if (_micTest is null) ShowMicStatus();
         }
         finally
         {
@@ -447,7 +495,8 @@ internal partial class SettingsWindow : Window
         _loading = true;
         try
         {
-            var id = Settings.Microphone.Id;
+            // 녹음기와 같은 규칙으로 고른다: USB 포트를 바꿔 ID만 달라진 장치는 같은 이름의 장치로 보인다
+            var id = AudioDevices.Resolve(Settings.Microphone, _activeMics)?.Id ?? Settings.Microphone.Id;
             MicCombo.SelectedItem = MicCombo.Items.OfType<ComboBoxItem>()
                 .FirstOrDefault(i => id is null ? i.Tag is null : (i.Tag as AudioDevice)?.Id == id);
         }
@@ -464,6 +513,25 @@ internal partial class SettingsWindow : Window
         if (device?.Id == Settings.Microphone.Id) return;
         _controller.SetMicrophone(device, announce: false);
         if (_micTest is not null) StartMicTest(); // 새 장치로 다시 테스트
+    }
+
+    /// <summary>
+    /// 테스트 중이 아닐 때의 마이크 안내. 고른 마이크가 없어 기본 마이크로 녹음하게 되면 그렇게 알린다
+    /// (녹음기의 <see cref="AudioDevices.Open"/>과 같은 규칙으로 판단한다).
+    /// </summary>
+    private void ShowMicStatus()
+    {
+        var chosen = Settings.Microphone;
+        bool fallback = chosen.Id is not null && AudioDevices.Resolve(chosen, _activeMics) is null;
+        ShowMicHint(fallback ? $"고른 마이크({chosen.Name ?? "알 수 없는 장치"})가 연결돼 있지 않아 Windows 기본 마이크로 녹음합니다." : "",
+            warning: fallback);
+    }
+
+    private void ShowMicHint(string text, bool warning = false)
+    {
+        MicHint.Text = text;
+        if (warning) MicHint.SetResourceReference(ForegroundProperty, "InkAmber");
+        else MicHint.ClearValue(ForegroundProperty);
     }
 
     private const int MicTickCount = 48;
@@ -551,7 +619,7 @@ internal partial class SettingsWindow : Window
         {
             if (_micTest != recorder) return;
             StopMicTest();
-            MicHint.Text = message;
+            ShowMicHint(message, warning: true);
         });
         try
         {
@@ -560,14 +628,14 @@ internal partial class SettingsWindow : Window
         catch (RecorderException ex)
         {
             recorder.Dispose();
-            MicHint.Text = ex.Message;
+            ShowMicHint(ex.Message, warning: true);
             SetMicTestChecked(false);
             return;
         }
         _micTest = recorder;
-        MicHint.Text = recorder.FellBackToDefault
-            ? $"설정한 마이크가 없어 기본 마이크({recorder.DeviceName})로 테스트 중 · 30초 뒤 자동으로 꺼집니다"
-            : $"{recorder.DeviceName}에 대고 말해 보세요 · 30초 뒤 자동으로 꺼집니다";
+        ShowMicHint(recorder.FellBackToDefault
+            ? $"고른 마이크가 없어 기본 마이크({recorder.DeviceName})로 테스트 중 · 30초 뒤 자동으로 꺼집니다"
+            : $"{recorder.DeviceName}에 대고 말해 보세요 · 30초 뒤 자동으로 꺼집니다", warning: recorder.FellBackToDefault);
         _micTestTimeout.Stop();
         _micTestTimeout.Start();
     }
@@ -583,7 +651,7 @@ internal partial class SettingsWindow : Window
         {
             recorder.Cancel();
             recorder.Dispose();
-            MicHint.Text = "";
+            ShowMicStatus();
         }
         SetMicLevel(0);
         if (uncheck) SetMicTestChecked(false);

@@ -147,3 +147,33 @@ public class SettingsTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 }
+
+public class MicrophoneResolveTests
+{
+    private static readonly AudioDevice[] Active = [new("id-a", "USB Mic"), new("id-b", "Headset")];
+
+    [Fact]
+    public void Default_microphone_resolves_to_null()
+    {
+        Assert.Null(AudioDevices.Resolve(new MicrophoneSettings(), Active));
+    }
+
+    [Fact]
+    public void Same_id_is_found()
+    {
+        Assert.Equal("id-b", AudioDevices.Resolve(new MicrophoneSettings { Id = "id-b", Name = "Headset" }, Active)?.Id);
+    }
+
+    [Fact]
+    public void Changed_id_is_found_by_name_like_the_recorder()
+    {
+        // USB 포트를 바꾸면 ID만 달라진다: 녹음기는 같은 이름의 장치를 쓰므로 설정 창도 그렇게 보여야 한다
+        Assert.Equal("id-a", AudioDevices.Resolve(new MicrophoneSettings { Id = "old-id", Name = "USB Mic" }, Active)?.Id);
+    }
+
+    [Fact]
+    public void Missing_device_falls_back_to_default()
+    {
+        Assert.Null(AudioDevices.Resolve(new MicrophoneSettings { Id = "gone", Name = "Gone Mic" }, Active));
+    }
+}

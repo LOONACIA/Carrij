@@ -19,6 +19,7 @@ public partial class App : Application
     private TranscriptionClient? _client;
     private ServerHost? _server;
     private KeyboardHook? _hook;
+    private HotkeyStateMachine? _machine;
     private ClipboardPaster? _paster;
     private OverlayWindow? _overlay;
     private TrayIcon? _tray;
@@ -112,18 +113,10 @@ public partial class App : Application
         _server.ExternalAddressChanged += url => Dispatcher.BeginInvoke(() => _controller.OnExternalAddressChanged(url));
         _server.Start();
 
-        _hook = new KeyboardHook(machine, (action, reason) => Dispatcher.BeginInvoke(() => _controller.OnHotkey(action, reason)));
-        try
-        {
-            _hook.Start();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("키보드 훅 설치 실패", ex);
-            _overlay.ShowStatus(OverlayKind.Error, "단축키를 등록하지 못함", ex.Message, TimeSpan.FromSeconds(8));
-            _hook.Dispose();
-            _hook = null; // 설정 창의 단축키 입력도 쓸 수 없음을 알린다
-        }
+        _machine = machine;
+        _hook = StartHook(machine, out var hookError);
+        // 실패하면 _hook이 null로 남고, 설정 창이 그 상태를 계속 보여 주며 다시 등록할 수 있게 한다
+        if (hookError is not null) _overlay.ShowStatus(OverlayKind.Error, "단축키를 등록하지 못함", hookError, TimeSpan.FromSeconds(8));
 
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
@@ -159,6 +152,34 @@ public partial class App : Application
         }
     }
 
+    /// <summary>키보드 훅을 건다. 실패하면 null을 돌려주고 <paramref name="error"/>에 이유를 담는다.</summary>
+    private KeyboardHook? StartHook(HotkeyStateMachine machine, out string? error)
+    {
+        var hook = new KeyboardHook(machine, (action, reason) => Dispatcher.BeginInvoke(() => _controller?.OnHotkey(action, reason)));
+        try
+        {
+            hook.Start();
+            error = null;
+            return hook;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("키보드 훅 설치 실패", ex);
+            hook.Dispose();
+            error = ex.Message;
+            return null;
+        }
+    }
+
+    /// <summary>설정 창의 "다시 등록": 훅이 없으면 다시 건다. 성공하면 null, 실패하면 이유.</summary>
+    private string? RetryHook()
+    {
+        if (_hook is not null || _machine is null) return null;
+        _hook = StartHook(_machine, out var error);
+        if (_hook is not null) Log.Info("키보드 훅 다시 설치함");
+        return error;
+    }
+
     /// <summary>절전 복귀·잠금 해제: 키 상태를 초기화하고, Windows가 훅을 떼었을 수 있으니 다시 건다.</summary>
     private void OnResumeOrUnlock()
     {
@@ -177,7 +198,7 @@ public partial class App : Application
         }
         if (_settingsService is null || _controller is null || _autostart is null || _tray is null) return;
         var autostart = _autostart;
-        _settingsWindow = new SettingsWindow(_settingsService, _controller, _hook, autostart,
+        _settingsWindow = new SettingsWindow(_settingsService, _controller, () => _hook, RetryHook, autostart,
             enable => ToggleAutostart(autostart, enable), () => OpenWithShell(SettingsStore.FilePath), _tray.CreateWindowIcon());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();

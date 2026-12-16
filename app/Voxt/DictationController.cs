@@ -300,7 +300,7 @@ internal sealed class DictationController : IDisposable
 
     /// <summary>트레이 메뉴를 열 때의 설정 상태 (자동 실행 상태는 App이 채운다).</summary>
     public TrayMenuState GetMenuState() => new(
-        _settings.Server.Model,
+        IsRemote ? ServerModelName ?? "확인 중" : _settings.Server.Model,
         ModelLockReason(),
         _settings.Language,
         $"자동 감지 ({_settings.ShortClipSeconds:0.#}초 미만은 {TrayIcon.LanguageName(_settings.ShortClipLanguage)})",
@@ -328,7 +328,7 @@ internal sealed class DictationController : IDisposable
     /// <summary>모델을 바꿀 수 없으면 그 이유.</summary>
     public string? ModelLockReason()
     {
-        if (!string.IsNullOrWhiteSpace(_settings.Server.Url)) return "원격 서버를 쓰는 중이라 바꿀 수 없음";
+        if (IsRemote) return "원격 서버를 쓰는 중이라 바꿀 수 없음";
         if (_recording || _machine.Phase != HotkeyPhase.Idle) return "받아쓰는 중에는 바꿀 수 없음";
         return null;
     }
@@ -475,6 +475,12 @@ internal sealed class DictationController : IDisposable
     /// <summary>서버가 준비되지 않았으면 그 상태 (설정 창 표시용), 준비됐으면 null.</summary>
     public string? ServerNotReadyText => _server.Status.State == ServerState.Ready ? null : _server.Status.Message;
 
+    /// <summary>원격 서버를 쓰는지. 이때 모델은 서버 쪽 설정을 따른다.</summary>
+    public bool IsRemote => !string.IsNullOrWhiteSpace(_settings.Server.Url);
+
+    /// <summary>준비된 서버가 쓰는 모델의 짧은 이름 (예: "2.0", "nano"). 준비 전이면 null.</summary>
+    public string? ServerModelName => _server.Status.State == ServerState.Ready ? ModelName(_server.Status) : null;
+
     /// <summary>설정 창 머리에 보일 서버 상태 (예: "준비됨 · 2.0, GPU", "모델 로딩 중").</summary>
     public (ServerState State, string Text) ServerSummary()
     {
@@ -491,12 +497,15 @@ internal sealed class DictationController : IDisposable
     /// <summary>예: "2.0, GPU". 외부 서버면 "2.0, GPU, 맥미니"처럼 서버 이름(없으면 "외부 서버")을 붙인다.</summary>
     private string ShortModel(ServerStatus s)
     {
-        var model = s.Model?.Split('/').LastOrDefault()?.Replace("cohere-transcribe-", "") ?? "?";
+        var model = ModelName(s);
         var device = s.Device is { } d && (d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
             ? "GPU" : "CPU"; // mps: Apple Silicon Mac의 원격 서버
         if (string.IsNullOrWhiteSpace(_settings.Server.Url)) return $"{model}, {device}";
         return $"{model}, {device}, {(string.IsNullOrWhiteSpace(_settings.Server.Name) ? "원격 서버" : _settings.Server.Name)}";
     }
+
+    private static string ModelName(ServerStatus s) =>
+        s.Model?.Split('/').LastOrDefault()?.Replace("cohere-transcribe-", "") ?? "?";
 
     public void Dispose()
     {
