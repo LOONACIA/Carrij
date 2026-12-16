@@ -3,7 +3,7 @@
 Apple Silicon Mac을 모니터 없는 voxt 서버로 쓰는 방법 (설계 §4.1.1, §6.6).
 Windows의 voxt는 녹음을 이 서버로 보내 텍스트를 받는다.
 
-순서: **준비 → 측정(장치 고르기) → 서비스 설치 → Windows 연결**
+순서: **준비 → 서비스 설치 → Windows 연결**
 
 ## 1. 준비
 
@@ -11,47 +11,39 @@ Windows의 voxt는 녹음을 이 서버로 보내 텍스트를 받는다.
 
 1. macOS 14 이상, Apple Silicon
 2. 시스템 설정 → 일반 → 공유 → **원격 로그인(SSH)** 켜기
-3. 개발 도구와 uv
-   ```sh
-   xcode-select --install                              # git
-   curl -LsSf https://astral.sh/uv/install.sh | sh     # uv
-   ```
-4. 저장소 받기 (비공개 저장소라 GitHub 로그인 필요: `brew install gh && gh auth login`)
-   ```sh
-   gh repo clone <계정>/voxt ~/voxt
-   cd ~/voxt/server && uv sync --locked                # macOS에서는 PyPI torch(MPS 포함)를 받는다
-   ```
+3. 서버 빌드(osx-arm64, .NET 런타임 포함)를 Mac의 한 폴더(예: `~/voxt-server`)에 둔다. .NET이나 Python을 설치하지 않아도 된다
+   - 저장소에서 직접 만들 때 (Windows나 Mac의 .NET SDK):
+     ```sh
+     dotnet publish server/VoxtServer -c Release -r osx-arm64 --self-contained -o out/voxt-server-osx
+     scp -r out/voxt-server-osx <mac>:voxt-server
+     ```
+   - 이 폴더에 `voxt-server`와 라이브러리, 아래 스크립트(`install.sh`, `pair.sh`, `run-server.sh`, `uninstall.sh`)가 함께 있다
 
-## 2. 장치
-
-기본값(`auto`)이면 MPS·bfloat16으로 돈다. Apple Silicon에서 재 보니 데스크톱 GPU보다 빠르고 결과도 같아서 바꿀 필요가 없다 (`docs/DECISIONS.md` 2026-12-16). 다른 장치로 바꾸려면 설치 뒤 `~/.config/voxt/server.env`의 `VOXT_DEVICE`·`VOXT_DTYPE`을 고친다.
-
-## 3. 서비스 설치
+## 2. 서비스 설치
 
 ```sh
-cd ~/voxt && sh server/deploy/macos/install.sh
+sh ~/voxt-server/install.sh
 ```
 
 하는 일:
-- `uv sync --locked`
+- 격리 표시(`com.apple.quarantine`) 지우기, 서버 버전 확인
 - `~/.config/voxt/server.env` 만들기 (토큰 자동 생성, 권한 600). 이미 있으면 그대로 둔다
 - `/Library/LaunchDaemons/com.voxt.server.plist` 등록: 로그인하지 않아도 부팅 때 시작, 비정상 종료면 다시 실행
 - 잠자기 끄기, 정전 후 자동 켜짐 (`pmset`)
 
-측정에서 고른 장치를 `server.env`에 적고 다시 시작한다:
-
-```sh
-nano ~/.config/voxt/server.env          # VOXT_DEVICE=mps, VOXT_DTYPE=float16 처럼
-sudo launchctl kickstart -k system/com.voxt.server
-```
+처음 시작하면 모델(약 1.7GB)을 `~/.cache/voxt/models/`로 받는다. 받는 동안 `/health`의 `download`에 진행 상황이 나온다. 끊기면 다음 시작 때 이어 받는다.
 
 확인:
 
 ```sh
 . ~/.config/voxt/server.env
 curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
-# "status":"ready", "device":"mps:0" (또는 cpu)
+# "status":"ready", "device":"webgpu" (GPU를 못 쓰면 "cpu")
 ```
+
+장치는 기본값(`auto`)이면 인코더를 GPU(WebGPU, Metal)에서, 디코더를 CPU에서 돌린다. 바꾸려면 `server.env`의 `VOXT_DEVICE`(`webgpu`, `cpu`)를 고치고 다시 시작한다 (`sudo launchctl kickstart -k system/com.voxt.server`).
+
+예전 Python 서버를 쓰던 Mac이면 새 폴더에서 `install.sh`를 다시 실행하면 된다. `server.env`, 서버 ID와 페어링한 기기(`~/.config/voxt/`)는 그대로 쓰므로 PC를 다시 페어링하지 않아도 된다. 예전 저장소 폴더와 Hugging Face 캐시(`~/.cache/huggingface/`)는 지워도 된다.
 
 ## 4. Windows 연결 (페어링)
 
@@ -59,7 +51,7 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 
 1. Mac에서 코드를 받는다 (SSH로 접속해서 해도 된다):
    ```sh
-   sh ~/voxt/server/deploy/macos/pair.sh
+   sh ~/voxt-server/pair.sh
    ```
    숫자 6자리가 나오고 5분 동안 유효하다. PC가 연결되면 "연결됨: <PC 이름>"을 보여 주고 끝난다
 2. Windows의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**의 "바꾸기" → 목록에서 이 Mac을 고르고 코드를 입력한다
@@ -81,17 +73,16 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 | 상태 | `sudo launchctl print system/com.voxt.server \| head -20` |
 | 멈추기 | `sudo launchctl bootout system/com.voxt.server` (재부팅하면 다시 켜짐). 서버 프로세스를 `kill`(SIGTERM)해도 다시 띄워지지 않는다 |
 | 다시 켜기 | `sudo launchctl bootstrap system /Library/LaunchDaemons/com.voxt.server.plist` |
-| 업데이트 | `cd ~/voxt && git pull && (cd server && uv sync --locked) && sudo launchctl kickstart -k system/com.voxt.server` |
-| 페어링한 기기 목록 | `sh ~/voxt/server/deploy/macos/pair.sh --list` |
-| 기기 연결 끊기 | `sh ~/voxt/server/deploy/macos/pair.sh --remove <PC 이름>` (재시작 없이 바로 반영) |
-| 제거 | `sh server/deploy/macos/uninstall.sh` (설정 파일·모델 캐시는 남김) |
+| 업데이트 | 새 빌드로 `~/voxt-server`의 파일을 바꾸고 `sudo launchctl kickstart -k system/com.voxt.server` |
+| 페어링한 기기 목록 | `sh ~/voxt-server/pair.sh --list` |
+| 기기 연결 끊기 | `sh ~/voxt-server/pair.sh --remove <PC 이름>` (재시작 없이 바로 반영) |
+| 제거 | `sh ~/voxt-server/uninstall.sh` (설정 파일·모델은 남김) |
 
 ## 주의
 
 - **평문 HTTP**다. 집 LAN 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다. 페어링하는 순간 같은 네트워크에서 엿보면 코드를 가로챌 수 있으니 믿을 수 있는 네트워크에서 페어링한다
-- mDNS 광고는 Mac의 mDNSResponder에 `dns-sd`로 맡긴다 (`ps aux | grep dns-sd`로 확인). 서버를 SSH 세션에서 직접 띄우면 Python 소켓이 다른 기기의 mDNS 질의를 받지 못하는 일이 있어서다
+- mDNS 광고는 Mac의 mDNSResponder에 `dns-sd`로 맡긴다 (`ps aux | grep dns-sd`로 확인)
 - **FileVault**가 켜져 있으면 재부팅 뒤 누군가 잠금을 풀기 전까지 디스크가 잠겨 서버가 시작되지 않는다. 정전 뒤 자동 복구가 중요하면 이 점을 고려한다
 - macOS **방화벽**을 켜 두었다면 화면 없이 허용 창을 누를 수 없으니 미리 허용한다:
-  `sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add ~/voxt/server/.venv/bin/python`
-  (`.venv/bin/python`이 실제 Python을 가리키는 링크라면 `realpath`로 나온 경로도 함께)
-- 로그인 없이 도는 서비스(LaunchDaemon)에서도 MPS를 쓸 수 있는지는 설치 후 `/health`의 `device`로 확인한다. `mps`가 아니면 측정 때와 달리 CPU로 돌고 있는 것
+  `sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add ~/voxt-server/voxt-server`
+- 로그인 없이 도는 서비스(LaunchDaemon)에서도 GPU(WebGPU)를 쓸 수 있는지는 설치 후 `/health`의 `device`로 확인한다. `webgpu`가 아니면 CPU로 돌고 있는 것 (로그에 이유가 남는다)

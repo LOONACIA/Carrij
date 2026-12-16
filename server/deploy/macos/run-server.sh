@@ -3,7 +3,7 @@
 # 토큰을 plist(누구나 읽을 수 있음)에 두지 않으려고 따로 둔다.
 set -eu
 
-SERVER_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 CONFIG="${VOXT_SERVER_ENV:-$HOME/.config/voxt/server.env}"
 
 if [ ! -r "$CONFIG" ]; then
@@ -14,13 +14,12 @@ fi
 
 # VOXT_TOKEN은 선택: 있으면 페어링한 기기 토큰과 함께 이 토큰도 받는다 (curl 확인용, 이전 설정 호환)
 if [ -n "${VOXT_TOKEN:-}" ]; then export VOXT_TOKEN; fi
-export PYTORCH_ENABLE_MPS_FALLBACK=1  # MPS가 지원하지 않는 연산은 CPU로
 
 # --remote: mDNS로 LAN에 알리고 페어링한 기기를 받는다. 서버 ID·기기 목록은 ~/.config/voxt/ (설계 §6.7)
-exec "$SERVER_DIR/.venv/bin/python" -m voxt_server --remote \
+# 모델은 처음 실행할 때 ~/.cache/voxt/models/로 받는다 (약 1.7GB)
+exec "$HERE/voxt-server" --remote \
   --name "${VOXT_NAME:-}" \
   --model "${VOXT_MODEL:-2.0}" \
   --device "${VOXT_DEVICE:-auto}" \
-  --dtype "${VOXT_DTYPE:-auto}" \
   --host "${VOXT_HOST:-0.0.0.0}" \
   --port "${VOXT_PORT:-8765}"
