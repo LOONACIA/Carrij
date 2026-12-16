@@ -89,3 +89,12 @@ $env:VOXT_E2E='1'; dotnet test --filter ServerIntegration   # 실제 모델로 �
 | `app/` | C# WPF 트레이 앱 (단축키, 녹음, 오버레이, 붙여넣기, 서버 프로세스 관리) |
 | `spike/` | 모델 검증 스크립트와 결과 |
 | `docs/` | 설계 문서(`DESIGN.md`), 검증 체크리스트(`VERIFY.md`) |
+
+## 글꼴
+
+앱에 넣어 함께 배포하는 글꼴입니다 (원본 그대로, 라이선스 전문은 `app/Voxt/Fonts/OFL-*.txt`).
+
+| 글꼴 | 저작권 | 라이선스 |
+|---|---|---|
+| 마루 부리 (MaruBuri) Regular | © NAVER Corp., NAVER Cultural Foundation ([hangeul.naver.com/font](https://hangeul.naver.com/font)) | SIL Open Font License 1.1 |
+| Courier Prime Regular, Bold | © 2015 The Courier Prime Project Authors ([github.com/quoteunquoteapps/CourierPrime](https://github.com/quoteunquoteapps/CourierPrime)) | SIL Open Font License 1.1 |
