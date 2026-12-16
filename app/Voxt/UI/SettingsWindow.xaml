@@ -538,7 +538,7 @@
                         <CheckBox x:Name="AutoPasteCheck" Style="{StaticResource Switch}" />
                     </ui:SettingCard>
 
-                    <ui:SettingCard Icon="&#xE81C;" Header="원래 클립보드 되돌리기" Description="붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다">
+                    <ui:SettingCard x:Name="RestoreCard" Icon="&#xE81C;" Header="원래 클립보드 되돌리기">
                         <CheckBox x:Name="RestoreCheck" Style="{StaticResource Switch}" />
                     </ui:SettingCard>
 

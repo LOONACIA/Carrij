@@ -165,7 +165,14 @@ internal partial class SettingsWindow : Window
             SetStepper(ShortStepper, Settings.ShortClipSeconds);
             Select(ShortLanguageSegments, Settings.ShortClipLanguage);
             SetStepper(RestoreStepper, Settings.Paste.RestoreDelayMs);
-            RestoreStepper.IsEnabled = Settings.Paste.RestoreClipboard;
+            // 바로 붙여넣기를 끄면 받아쓴 내용을 클립보드에 남겨 두므로 되돌리기는 쓰이지 않는다 (값은 그대로 둔다)
+            bool autoPaste = Settings.Paste.AutoPaste;
+            RestoreCard.IsEnabled = autoPaste;
+            RestoreCard.Opacity = autoPaste ? 1 : 0.5;
+            RestoreCard.Description = autoPaste
+                ? "붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다"
+                : "바로 붙여넣기를 켜야 쓸 수 있습니다";
+            RestoreStepper.IsEnabled = autoPaste && Settings.Paste.RestoreClipboard;
         }
         finally
         {
