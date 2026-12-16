@@ -136,7 +136,9 @@ Mac에서 확인할 항목:
 - [x] `uv sync --locked`로 설치, MPS 사용 가능 (서버 로그 `mps:0, bfloat16`)
 - [x] MPS bf16·fp16·fp32, CPU fp32 측정: 네 조합 모두 끝까지 돎, 데스크톱 기준과 다른 결과 4~6/52건(띄어쓰기 수준) → 기본값(`auto` = MPS·bfloat16) 유지 (`docs/DECISIONS.md` 2026-12-16)
 - [ ] `install.sh` → 재부팅 → 로그인하지 않은 상태에서 `/health`가 ready, `device`가 고른 장치(LaunchDaemon에서 MPS 사용 가능 여부)
-- [ ] 서버 프로세스를 강제 종료하면 launchd가 10초 안에 다시 실행
+- [x] 서버 프로세스가 신호로 죽으면 launchd가 10초 안에 다시 실행 (2026-12-16: SIGTERM으로 끈 서버가 약 10초 뒤 다시 뜸. 이때 uvicorn이 SIGTERM을 다시 일으켜 종료 코드 143이었음)
+- [x] SIGTERM은 종료 코드 0이라 다시 띄워지지 않음, SIGKILL은 137이라 다시 띄워짐. SIGTERM 때 mDNS 광고(`dns-sd`)도 정리됨 (2026-12-16, `--model fake --remote`로 확인)
+- [ ] 고친 서버로 서비스 다시 켠 뒤 `kill <pid>` → 다시 뜨지 않음, `kill -9 <pid>` → 10초 안에 다시 뜸
 - [ ] Windows(데스크톱·노트북)에서 Mac의 LAN IP로 접속해 받아쓰기, 왕복 − 처리 시간 기록
 - [ ] 잠자기 꺼짐 확인 (`pmset -g`), 몇 시간 방치 후에도 바로 응답
 

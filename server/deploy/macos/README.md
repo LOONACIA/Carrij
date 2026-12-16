@@ -79,6 +79,8 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 | 로그 | `tail -f ~/Library/Logs/voxt-server.log` (받아쓴 내용은 남기지 않음) |
 | 다시 시작 | `sudo launchctl kickstart -k system/com.voxt.server` |
 | 상태 | `sudo launchctl print system/com.voxt.server \| head -20` |
+| 멈추기 | `sudo launchctl bootout system/com.voxt.server` (재부팅하면 다시 켜짐). 서버 프로세스를 `kill`(SIGTERM)해도 다시 띄워지지 않는다 |
+| 다시 켜기 | `sudo launchctl bootstrap system /Library/LaunchDaemons/com.voxt.server.plist` |
 | 업데이트 | `cd ~/voxt && git pull && (cd server && uv sync --locked) && sudo launchctl kickstart -k system/com.voxt.server` |
 | 페어링한 기기 목록 | `sh ~/voxt/server/deploy/macos/pair.sh --list` |
 | 기기 연결 끊기 | `sh ~/voxt/server/deploy/macos/pair.sh --remove <PC 이름>` (재시작 없이 바로 반영) |

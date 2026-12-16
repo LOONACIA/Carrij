@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import signal
 import socket
 import sys
 
@@ -102,6 +103,10 @@ def main(argv: list[str] | None = None) -> None:
     # timeout_keep_alive: uvicorn 기본값 5초는 voxt 앱의 상태 확인 주기(5초)와 겹쳐서, 앱이 서버가 막 닫은
     # 연결을 다시 쓰다 실패하는 일이 생긴다 (앱은 2초 넘게 쉰 연결을 쓰지 않게 따로 막아 둠)
     config = uvicorn.Config(app, log_level="warning", access_log=False, lifespan="off", timeout_keep_alive=30)
+    # SIGTERM(kill, 시스템 종료)은 일부러 끈 것이라 종료 코드 0으로 끝낸다. uvicorn은 정상 종료를 마친 뒤
+    # 받은 신호를 원래 처리기로 다시 보내는데, 기본 처리기면 신호로 죽어(143) Mac의 launchd가 비정상 종료로 보고
+    # 다시 띄운다 (KeepAlive: SuccessfulExit=false). 오류·SIGKILL로 죽으면 그대로 다시 띄워진다
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         uvicorn.Server(config).run(sockets=[sock])
     finally:

@@ -73,7 +73,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 - 같은 서버 코드를 고정 포트(예: 8765)와 고정 토큰(`VOXT_TOKEN`)으로 실행한다. 클라이언트는 `settings.json`의 `server.url`·`server.token`으로 연결 (이미 구현됨, `ServerHost.RunExternalAsync`)
 - **접속 경로**: 집 LAN, 평문 HTTP + 토큰. 앱이 mDNS로 서버를 찾고 페어링 코드로 기기 토큰을 받는다(§6.7). 서버는 공유기 포트 포워딩 등으로 밖에 열지 않는다
-- **상시 실행**: launchd로 부팅 시 시작, 종료되면 다시 실행. 잠자기 끔(`pmset`). 모델은 로딩 후 계속 상주
+- **상시 실행**: launchd로 부팅 시 시작, 오류로 죽으면(0이 아닌 종료 코드, SIGKILL 등) 다시 실행. SIGTERM은 일부러 끈 것으로 보고 서버가 종료 코드 0으로 끝나므로 다시 띄우지 않는다 (재부팅하면 다시 시작). 잠자기 끔(`pmset`). 모델은 로딩 후 계속 상주
 - 오디오·텍스트는 메모리에서만 처리하는 원칙은 그대로 (서버 디스크에도 남기지 않음)
 - 한 번에 한 건: 서버가 요청을 하나씩 처리하므로 두 기기가 동시에 보내면 뒤의 요청은 기다린다. 개인용이라 허용
 - 원격 모드에서 설정 창의 모델 전환·서버 다시 시작은 막혀 있다 (모델은 서버 쪽 설정으로 바꿈)
@@ -241,7 +241,7 @@ voxt/
 - 서버 `--device mps` 추가 (지원 안 되는 연산은 `PYTORCH_ENABLE_MPS_FALLBACK=1`로 CPU 처리)
 - `pyproject.toml`: macOS에서는 CUDA 빌드 대신 PyPI torch를 받도록 플랫폼 조건
 - launchd 설정 파일, Mac 설치 안내
-- 구현 메모: `auto`는 CUDA → MPS → CPU 순. LaunchDaemon(로그인 없이 부팅 때 시작, `UserName`으로 일반 사용자 권한)이 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작. 안내는 `server/deploy/macos/README.md`
+- 구현 메모: `auto`는 CUDA → MPS → CPU 순. LaunchDaemon(로그인 없이 부팅 때 시작, `UserName`으로 일반 사용자 권한)이 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄). 안내는 `server/deploy/macos/README.md`
 - 확인할 위험: LaunchDaemon(로그인 세션 밖)에서 MPS를 쓸 수 있는지, FileVault가 켜져 있으면 재부팅 뒤 잠금 해제 전까지 서버가 시작되지 않음
 
 #### 6.6.3 Mac에서 측정 — 2026-12-16 완료
