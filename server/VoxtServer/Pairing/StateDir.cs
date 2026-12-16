@@ -120,9 +120,16 @@ internal sealed class StateDir
         _seenWritten[deviceId] = now;
         try
         {
-            var devices = LoadDevices();
-            foreach (var d in devices.Where(d => Str(d, "id") == deviceId)) d["last_seen"] = now;
-            WriteDevices(devices);
+            // 잠근 뒤 다시 읽어, 그사이 pair --remove로 지운 기기를 되살리지 않는다
+            WithDevicesLock(() =>
+            {
+                var devices = LoadDevices();
+                var mine = devices.Where(d => Str(d, "id") == deviceId).ToList();
+                if (mine.Count == 0) return 0;
+                foreach (var d in mine) d["last_seen"] = now;
+                WriteDevices(devices);
+                return 0;
+            });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or StateFileException)
         {
@@ -135,30 +142,62 @@ internal sealed class StateDir
     {
         var token = Base64Url(RandomNumberGenerator.GetBytes(32));
         var now = _clock();
-        var devices = LoadDevices();
-        var old = string.IsNullOrEmpty(replaceId) ? null : devices.FirstOrDefault(d => Str(d, "id") == replaceId);
-        var device = new JsonObject
+        var device = WithDevicesLock(() =>
         {
-            ["id"] = old is not null ? Str(old, "id") : Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)),
-            ["name"] = name,
-            ["token_hash"] = Hash(token),
-            ["paired_at"] = now,
-            ["last_seen"] = now,
-        };
-        if (old is not null) devices[devices.IndexOf(old)] = device;
-        else devices.Add(device);
-        WriteDevices(devices);
+            var devices = LoadDevices();
+            var old = string.IsNullOrEmpty(replaceId) ? null : devices.FirstOrDefault(d => Str(d, "id") == replaceId);
+            var added = new JsonObject
+            {
+                ["id"] = old is not null ? Str(old, "id") : Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(6)),
+                ["name"] = name,
+                ["token_hash"] = Hash(token),
+                ["paired_at"] = now,
+                ["last_seen"] = now,
+            };
+            if (old is not null) devices[devices.IndexOf(old)] = added;
+            else devices.Add(added);
+            WriteDevices(devices);
+            return added;
+        });
         _devicesStamp = -1; // 같은 시각 단위 안에 다시 써도 이전 토큰이 남지 않게 다음 확인에서 다시 읽는다
         _seenWritten[Str(device, "id")] = now;
         return (token, ToDevice(device));
     }
 
-    public IReadOnlyList<Device> RemoveDevice(string nameOrId)
+    public IReadOnlyList<Device> RemoveDevice(string nameOrId) => WithDevicesLock(() =>
     {
         var devices = LoadDevices();
         var removed = devices.Where(d => Str(d, "name") == nameOrId || Str(d, "id") == nameOrId).ToList();
         if (removed.Count > 0) WriteDevices(devices.Except(removed).ToList());
-        return removed.Select(ToDevice).ToList();
+        return (IReadOnlyList<Device>)removed.Select(ToDevice).ToList();
+    });
+
+    /// <summary>
+    /// devices.json을 읽고 고쳐 쓰는 동안 다른 프로세스(실행 중인 서버와 <c>pair</c> 명령)가 끼어들지 못하게 잠근다.
+    /// 끼어들면 한쪽이 옛 목록을 다시 써서, 끊은 기기의 토큰이 되살아나거나 방금 페어링한 기기가 사라진다.
+    /// 잠금 파일을 FileShare.None으로 연다 (Windows는 공유 위반, Mac·Linux는 .NET이 flock으로 잠근다).
+    /// </summary>
+    internal T WithDevicesLock<T>(Func<T> action)
+    {
+        Directory.CreateDirectory(Path);
+        var options = new FileStreamOptions { Mode = FileMode.OpenOrCreate, Access = FileAccess.ReadWrite, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        var lockPath = System.IO.Path.Combine(Path, ".devices.lock");
+        var deadline = Environment.TickCount64 + 5000;
+        while (true)
+        {
+            FileStream held;
+            try
+            {
+                held = new FileStream(lockPath, options);
+            }
+            catch (IOException) when (Environment.TickCount64 < deadline)
+            {
+                Thread.Sleep(20);
+                continue;
+            }
+            using (held) return action();
+        }
     }
 
     private void WriteDevices(List<JsonObject> devices) =>
@@ -231,7 +270,21 @@ internal sealed class StateDir
                 Log.Error($"페어링 실패: {e.Message}");
                 throw new PairingException(500, "state_broken", "서버의 기기 목록 파일이 깨져 있습니다. 서버 로그를 확인하세요.");
             }
-            WriteJson(PairingFile, new JsonObject { ["used_by"] = result.Device.Name, ["used_at"] = _clock() });
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Log.Error($"페어링 실패: 기기 목록을 쓸 수 없습니다: {e.Message}");
+                throw new PairingException(500, "state_broken", "서버가 기기 목록 파일에 쓰지 못했습니다. 서버 로그를 확인하세요.");
+            }
+            try
+            {
+                WriteJson(PairingFile, new JsonObject { ["used_by"] = result.Device.Name, ["used_at"] = _clock() });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // 기기는 이미 더했으니 토큰을 돌려준다. 코드를 닫지 못하면 지워서라도 다시 쓰이지 않게 한다
+                Log.Warn($"페어링 코드를 닫는 기록을 쓰지 못했습니다: {e.Message}");
+                try { ClosePairing(); } catch (Exception ce) when (ce is IOException or UnauthorizedAccessException) { }
+            }
             return result;
         }
     }
@@ -285,8 +338,11 @@ internal sealed class StateDir
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         using (var fs = new FileStream(tmp, options))
-        using (var w = new Utf8JsonWriter(fs, new JsonWriterOptions { Indented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
-            data.WriteTo(w);
+        {
+            using (var w = new Utf8JsonWriter(fs, new JsonWriterOptions { Indented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+                data.WriteTo(w);
+            fs.Flush(flushToDisk: true); // 바꿔치기한 뒤 전원이 나가도 빈 파일이 남지 않게
+        }
         File.Move(tmp, path, overwrite: true);
     }
 }

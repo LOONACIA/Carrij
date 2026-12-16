@@ -178,4 +178,24 @@ public sealed class PairingTests : IDisposable
 
     private static string? Type((int Status, System.Text.Json.JsonElement Body) r) =>
         r.Body.GetProperty("error").GetProperty("type").GetString();
+
+    [Fact]
+    public async Task Device_list_writes_wait_for_another_process_holding_the_lock()
+    {
+        // 실행 중인 서버와 pair 명령은 다른 프로세스다. 한쪽이 읽고 고쳐 쓰는 사이에 다른 쪽이 쓰면
+        // 끊은 기기가 되살아나거나 방금 페어링한 기기가 사라진다. 다른 StateDir(= 다른 프로세스)가 잠근 동안 쓰지 않아야 한다
+        _state.AddDevice("노트북");
+        var other = new StateDir(_dir, () => _now);
+        Task<IReadOnlyList<Device>>? removing = null;
+        other.WithDevicesLock(() =>
+        {
+            removing = Task.Run(() => _state.RemoveDevice("노트북"));
+            Thread.Sleep(400);
+            Assert.False(removing.IsCompleted);
+            Assert.Equal(["노트북"], other.Devices().Select(d => d.Name));
+            return 0;
+        });
+        Assert.Equal(["노트북"], (await removing!).Select(d => d.Name));
+        Assert.Empty(_state.Devices());
+    }
 }
