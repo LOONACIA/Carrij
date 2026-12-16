@@ -40,6 +40,8 @@ dotnet build -c Release
 | 녹음 중 Esc | 취소 (Esc는 대상 앱에 전달되지 않음) |
 | 녹음 중 Ctrl+Win+다른 키 | 녹음 취소, Windows 단축키는 그대로 동작 |
 
+단축키는 설정 창에서 바꾼다. Ctrl+Win처럼 수정키 두 개, 또는 Alt+Caps Lock처럼 수정키 + 키 하나를 쓸 수 있다. 수정키 + 키 하나인 조합은 수정키를 먼저 누르고 키를 마지막에 누르며, 그 키는 다른 앱에 전달되지 않는다 (Caps Lock이면 대소문자가 바뀌지 않음).
+
 - Enter는 누르지 않는다. 붙여넣은 내용을 확인한 뒤 직접 보낸다
 - 관리자 권한 창에는 붙여넣을 수 없어 클립보드에만 넣는다 (Ctrl+V로 직접 붙여넣기)
 - 원래 클립보드 내용(텍스트·이미지·파일 목록)은 붙여넣은 뒤 되돌린다. 받아쓴 텍스트는 Win+V 기록에 남지 않는다
@@ -56,7 +58,7 @@ dotnet build -c Release
 
 ```jsonc
 {
-  "hotkey": ["Ctrl", "Win"],        // Ctrl, Win, Alt, Shift, LCtrl·RWin 등, F1~F24, 0x가상키코드
+  "hotkey": ["Ctrl", "Win"],        // 수정키(Ctrl, Win, Alt, Shift, LCtrl·RWin 등) + 일반 키 하나(CapsLock, Space, A, F5 등, 0x가상키코드). 예: ["Alt", "CapsLock"]
   "holdThresholdMs": 300,           // 이보다 짧게 누르면 탭 모드
   "shortClipSeconds": 4,            // 이보다 짧은 녹음은 언어를 shortClipLanguage로 지정
   "shortClipLanguage": "ko",

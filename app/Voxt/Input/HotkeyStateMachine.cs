@@ -32,7 +32,11 @@ internal readonly record struct KeyResult(bool Swallow, HotkeyAction Action, boo
 
 /// <summary>
 /// 단축키(기본 Ctrl+Win) 홀드·탭 판정. 키보드 훅 스레드에서 불리므로 빠르고 스레드에 안전해야 한다.
-/// 키 이벤트는 가로채지 않고 통과시키며, 녹음 중의 Esc만 down부터 짝이 되는 up까지 소비한다.
+/// 수정키는 가로채지 않고 통과시킨다. 가로채는 것은 두 가지:
+/// - 녹음 중의 Esc: down부터 짝이 되는 up까지
+/// - 조합의 트리거 키(Alt+Caps Lock의 Caps Lock 등 수정키가 아닌 키): 조합을 이룬 down부터 자동 반복, 짝이 되는 up까지.
+///   그래야 대소문자가 바뀌거나 앱에 글자가 입력되지 않는다. 트리거 키는 수정키를 누른 뒤 마지막에 눌러야 조합이 된다
+///   (먼저 누르면 그 키가 이미 앱에 전달됐으므로 평소 동작으로 둔다)
 /// </summary>
 internal sealed class HotkeyStateMachine
 {
@@ -50,10 +54,13 @@ internal sealed class HotkeyStateMachine
 
     private int[][] _groups;
     private HashSet<int> _comboKeys;
+    private IReadOnlySet<int> _triggers;
     private bool _needsMask;
     private int _holdThresholdMs;
     private readonly Func<int, bool>? _isPhysicallyDown;
     private readonly HashSet<int> _down = [];
+    /// <summary>down을 가로챈 트리거 키. 자동 반복과 up까지 가로챈다.</summary>
+    private readonly HashSet<int> _swallowed = [];
     private readonly Lock _gate = new();
     private HotkeyPhase _phase = HotkeyPhase.Idle;
     private long _pressedAt;
@@ -66,6 +73,7 @@ internal sealed class HotkeyStateMachine
     {
         _groups = hotkey.Groups;
         _comboKeys = [.. _groups.SelectMany(g => g)];
+        _triggers = hotkey.TriggerKeys;
         _needsMask = hotkey.NeedsMenuMask;
         _holdThresholdMs = holdThresholdMs;
         _isPhysicallyDown = isPhysicallyDown;
@@ -91,6 +99,7 @@ internal sealed class HotkeyStateMachine
             if (_phase is HotkeyPhase.Pressed or HotkeyPhase.Toggled) return false;
             _groups = hotkey.Groups;
             _comboKeys = [.. _groups.SelectMany(g => g)];
+            _triggers = hotkey.TriggerKeys;
             _needsMask = hotkey.NeedsMenuMask;
             return true;
         }
@@ -101,67 +110,76 @@ internal sealed class HotkeyStateMachine
         if (Untracked.Contains(vk)) return default;
         lock (_gate)
         {
-            bool repeat = isDown && _down.Contains(vk);
-            if (isDown)
-            {
-                if (!repeat) PruneStale(vk);
-                _down.Add(vk);
-            }
-            else
-            {
-                _down.Remove(vk);
-            }
-
-            if (vk == VK_ESCAPE) return OnEscape(isDown);
-
-            bool fresh = isDown && !repeat;
-            switch (_phase)
-            {
-                case HotkeyPhase.Idle:
-                    if (fresh && ComboJustFormed(vk))
-                    {
-                        _phase = HotkeyPhase.Pressed;
-                        _pressedAt = nowMs;
-                        return new KeyResult(false, HotkeyAction.Start, _needsMask);
-                    }
-                    if (fresh && BlockedBy(vk) is { } blocker)
-                        return new KeyResult(false, HotkeyAction.None, Reason: $"단축키 무시: 다른 수정키가 눌려 있음 ({blocker})");
-                    break;
-
-                case HotkeyPhase.Pressed:
-                    if (fresh && !_comboKeys.Contains(vk))
-                    {
-                        // Ctrl+Win+D 같은 Windows 단축키: 녹음만 취소하고 키는 그대로 통과
-                        _phase = HotkeyPhase.Idle;
-                        return new KeyResult(false, HotkeyAction.Cancel, Reason: "다른 키를 눌러 취소됨");
-                    }
-                    if (!isDown && _comboKeys.Contains(vk) && !ComboHeld())
-                    {
-                        if (nowMs - _pressedAt < _holdThresholdMs)
-                        {
-                            _phase = HotkeyPhase.Toggled;
-                            return new KeyResult(false, HotkeyAction.EnterToggle);
-                        }
-                        _phase = HotkeyPhase.Busy;
-                        return new KeyResult(false, HotkeyAction.Stop);
-                    }
-                    break;
-
-                case HotkeyPhase.Toggled:
-                    if (fresh && ComboJustFormed(vk))
-                    {
-                        _phase = HotkeyPhase.Busy;
-                        return new KeyResult(false, HotkeyAction.Stop, _needsMask);
-                    }
-                    break;
-
-                case HotkeyPhase.Busy:
-                    if (fresh && ComboJustFormed(vk))
-                        return new KeyResult(false, HotkeyAction.Busy, _needsMask);
-                    break;
-            }
-            return default;
+            // 이미 down을 가로챈 트리거 키는 자동 반복과 up도 가로챈다 (상태 판정은 그대로 한다)
+            bool swallowed = _swallowed.Contains(vk);
+            if (swallowed && !isDown) _swallowed.Remove(vk);
+            var result = OnKeyLocked(vk, isDown, nowMs);
+            return swallowed && !result.Swallow ? result with { Swallow = true } : result;
         }
+    }
+
+    private KeyResult OnKeyLocked(int vk, bool isDown, long nowMs)
+    {
+        bool repeat = isDown && _down.Contains(vk);
+        if (isDown)
+        {
+            if (!repeat) PruneStale(vk);
+            _down.Add(vk);
+        }
+        else
+        {
+            _down.Remove(vk);
+        }
+
+        if (vk == VK_ESCAPE) return OnEscape(isDown);
+
+        bool fresh = isDown && !repeat;
+        switch (_phase)
+        {
+            case HotkeyPhase.Idle:
+                if (fresh && ComboJustFormed(vk))
+                {
+                    _phase = HotkeyPhase.Pressed;
+                    _pressedAt = nowMs;
+                    return new KeyResult(SwallowTrigger(vk), HotkeyAction.Start, _needsMask);
+                }
+                if (fresh && BlockedBy(vk) is { } blocker)
+                    return new KeyResult(false, HotkeyAction.None, Reason: $"단축키 무시: 다른 수정키가 눌려 있음 ({blocker})");
+                break;
+
+            case HotkeyPhase.Pressed:
+                if (fresh && !_comboKeys.Contains(vk))
+                {
+                    // Ctrl+Win+D 같은 Windows 단축키: 녹음만 취소하고 키는 그대로 통과
+                    _phase = HotkeyPhase.Idle;
+                    return new KeyResult(false, HotkeyAction.Cancel, Reason: "다른 키를 눌러 취소됨");
+                }
+                if (!isDown && _comboKeys.Contains(vk) && !ComboHeld())
+                {
+                    if (nowMs - _pressedAt < _holdThresholdMs)
+                    {
+                        _phase = HotkeyPhase.Toggled;
+                        return new KeyResult(false, HotkeyAction.EnterToggle);
+                    }
+                    _phase = HotkeyPhase.Busy;
+                    return new KeyResult(false, HotkeyAction.Stop);
+                }
+                break;
+
+            case HotkeyPhase.Toggled:
+                if (fresh && ComboJustFormed(vk))
+                {
+                    _phase = HotkeyPhase.Busy;
+                    return new KeyResult(SwallowTrigger(vk), HotkeyAction.Stop, _needsMask);
+                }
+                break;
+
+            case HotkeyPhase.Busy:
+                if (fresh && ComboJustFormed(vk))
+                    return new KeyResult(SwallowTrigger(vk), HotkeyAction.Busy, _needsMask);
+                break;
+        }
+        return default;
     }
 
     private KeyResult OnEscape(bool isDown)
@@ -234,6 +252,7 @@ internal sealed class HotkeyStateMachine
         lock (_gate)
         {
             _down.Clear();
+            _swallowed.Clear();
             _swallowingEsc = false;
             if (_phase != HotkeyPhase.Busy) _phase = HotkeyPhase.Idle;
         }
@@ -253,7 +272,20 @@ internal sealed class HotkeyStateMachine
         return true;
     }
 
-    private bool ComboJustFormed(int vk) => _comboKeys.Contains(vk) && ComboHeld() && OtherModifiers().Count == 0;
+    /// <summary>
+    /// vk를 눌러 조합이 막 성립했는지. 트리거 키가 있는 조합은 트리거 키를 누를 때만 성립한다
+    /// (트리거 키를 먼저 누르고 수정키를 나중에 누르면, 트리거 키는 이미 앱에 전달됐으므로 단축키로 보지 않는다).
+    /// </summary>
+    private bool ComboJustFormed(int vk) =>
+        _comboKeys.Contains(vk) && (_triggers.Count == 0 || _triggers.Contains(vk)) && ComboHeld() && OtherModifiers().Count == 0;
+
+    /// <summary>조합을 이룬 키가 트리거 키면 가로채기 시작한다.</summary>
+    private bool SwallowTrigger(int vk)
+    {
+        if (!_triggers.Contains(vk)) return false;
+        _swallowed.Add(vk);
+        return true;
+    }
 
     /// <summary>조합은 성립했지만 다른 수정키 때문에 무시될 때 그 키들 (진단 로그용).</summary>
     private string? BlockedBy(int vk)
@@ -280,6 +312,7 @@ internal sealed class HotkeyStateMachine
     private void PruneStale(int currentVk)
     {
         if (_isPhysicallyDown is null || _down.Count == 0) return;
-        _down.RemoveWhere(k => k != currentVk && !_isPhysicallyDown(k));
+        // 가로챈 키는 Windows의 키 상태에 반영되지 않을 수 있으므로 실제 상태로 확인하지 않는다
+        _down.RemoveWhere(k => k != currentVk && !_swallowed.Contains(k) && !_isPhysicallyDown(k));
     }
 }

@@ -326,12 +326,12 @@ internal partial class SettingsWindow : Window
         _capturing = true;
         SetCapturingLook(true);
         ShowKeys([]);
-        ShowHotkeyHint("Ctrl·Win·Alt·Shift 중 두 개 이상, 또는 F13~F24를 누르고 떼세요 · Esc 취소", transient: false);
+        ShowHotkeyHint("수정키 두 개(Ctrl+Win 등)나 수정키+키 하나(Alt+Caps Lock 등)를 누르고 떼세요 · Esc 취소", transient: false);
         _captureTimeout.Start();
         _hook.BeginCapture(
             keys => Dispatcher.BeginInvoke(() =>
             {
-                if (_capturing) ShowKeys(Hotkey.NamesFor(keys), live: true);
+                if (_capturing) ShowKeys([.. Hotkey.NamesFor(keys).Select(Hotkey.DisplayName)], live: true);
             }),
             keys => Dispatcher.BeginInvoke(() => OnCaptureDone(keys)));
     }
@@ -353,7 +353,7 @@ internal partial class SettingsWindow : Window
         }
         else
         {
-            ShowHotkeyHint($"{string.Join(" + ", names)}: {error}", error: true);
+            ShowHotkeyHint($"{string.Join(" + ", names.Select(Hotkey.DisplayName))}: {error}", error: true);
         }
     }
 

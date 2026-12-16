@@ -138,3 +138,20 @@ Mac에서 확인할 항목:
 - [ ] 서버 프로세스를 강제 종료하면 launchd가 10초 안에 다시 실행
 - [ ] Windows(데스크톱·노트북)에서 Tailscale 이름으로 접속해 받아쓰기, 왕복 − 처리 시간 기록
 - [ ] 잠자기 꺼짐 확인 (`pmset -g`), 몇 시간 방치 후에도 바로 응답
+
+## 단축키 확대: 수정키 + 일반 키 (설계 §4.2, §6.5)
+
+자동 확인 (2026-12-16):
+- [x] Alt+Caps Lock: 홀드·탭·탭 종료에서 Caps Lock의 down·자동 반복·up을 가로채고 Alt는 통과, 시작할 때 메뉴 막대 방지 키 주입 (`TriggerKeyTests`)
+- [x] Caps Lock을 먼저 누르고 Alt를 누르면 단축키 아님, Caps Lock 단독·Ctrl+Alt+Caps Lock은 그대로 통과
+- [x] Alt를 먼저 떼도 종료되고 남은 Caps Lock up은 가로챔, 다른 키로 취소돼도 Caps Lock up은 가로챔, 절전 복귀(Reset) 후에는 가로채지 않음
+- [x] 설정 창 허용 규칙: Ctrl+Space·Ctrl+F5·Ctrl+Alt+K 허용, 일반 키 단독·Shift+A·Alt+Esc·Alt+Tab·Alt+F4·Win+L·Ctrl+Alt+Delete·Win+Space 거부
+- [x] 키 이름: CapsLock·Space·A~Z 등 이름으로 저장, 화면에는 "Caps Lock"처럼 표시
+
+직접 확인 (2026-12-16, 데스크톱):
+- [x] 설정 창 "바꾸기" → Alt를 누른 채 Caps Lock → 모두 뗌 → 키캡이 "Alt + Caps Lock", settings.json에 `["Alt", "CapsLock"]`
+- [x] Alt+Caps Lock 홀드로 받아쓰기 → Caps Lock 표시등·대소문자 상태가 그대로, 메모장·브라우저에서 Alt 메뉴 막대가 활성화되지 않음
+- [x] 탭(짧게) → 말하기 → 다시 Alt+Caps Lock 탭으로 종료, 오버레이에 "Alt+Caps Lock로 끝내기"
+- [x] Caps Lock만 누르면 평소처럼 대소문자 전환
+- [x] 한글 입력 상태에서도 같은지 (Alt+Caps Lock 중 한/영 전환이 일어나지 않는지)
+- [ ] F13 단독 단축키도 이제 앱에 전달되지 않음 (트리거 키라서). 쓰는 경우 동작 확인

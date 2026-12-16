@@ -53,7 +53,9 @@ public class HotkeyCaptureTests
     [InlineData(new[] { LWin, LCtrl }, "Ctrl,Win")]          // 누른 순서와 관계없이 같은 순서
     [InlineData(new[] { LShift, LAlt, LCtrl }, "Ctrl,Alt,Shift")]
     [InlineData(new[] { LCtrl, F13 }, "Ctrl,F13")]
-    [InlineData(new[] { LCtrl, Space }, "Ctrl,0x20")]
+    [InlineData(new[] { LCtrl, Space }, "Ctrl,Space")]
+    [InlineData(new[] { 0x14, LAlt }, "Alt,CapsLock")]        // 이름 있는 키
+    [InlineData(new[] { LCtrl, 0xAD }, "Ctrl,0xAD")]          // 이름 없는 키(음소거)는 코드로
     public void Names_for_virtual_keys(int[] vks, string expected)
     {
         Assert.Equal(expected, string.Join(",", Hotkey.NamesFor(vks)));
@@ -65,9 +67,21 @@ public class HotkeyCaptureTests
     [InlineData("Ctrl,Win,Shift", true)]
     [InlineData("F13", true)]
     [InlineData("Ctrl,F24", true)]
+    [InlineData("Alt,CapsLock", true)]  // 수정키 + 일반 키 (일반 키는 가로챔)
+    [InlineData("Ctrl,Space", true)]
+    [InlineData("Ctrl,F5", true)]
+    [InlineData("Ctrl,Alt,K", true)]
+    [InlineData("Ctrl,0xAD", true)]     // 이름 없는 키
     [InlineData("Ctrl", false)]         // 수정키 하나
-    [InlineData("Ctrl,0x20", false)]    // Space는 앱에도 입력됨
-    [InlineData("Ctrl,F5", false)]      // 앱 단축키와 겹침
+    [InlineData("CapsLock", false)]     // 일반 키 단독
+    [InlineData("Shift,A", false)]      // Shift만이면 대문자 입력이 막힘
+    [InlineData("Alt,Esc", false)]      // 녹음 취소 키
+    [InlineData("Alt,Tab", false)]      // Windows 단축키
+    [InlineData("Alt,F4", false)]
+    [InlineData("Win,L", false)]
+    [InlineData("Ctrl,Alt,Delete", false)]
+    [InlineData("Win,Space", false)]
+    [InlineData("Alt,CapsLock,Space", false)] // 일반 키 두 개
     [InlineData("F13,F14", false)]
     [InlineData("Alt,Shift", false)]    // 입력 언어 전환
     public void Settings_validation(string names, bool ok)

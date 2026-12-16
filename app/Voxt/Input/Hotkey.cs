@@ -4,7 +4,8 @@ namespace Voxt.Input;
 
 /// <summary>
 /// 단축키 조합. 각 그룹에서 키가 하나 이상 눌리면 조합이 성립한다.
-/// 예: ["Ctrl", "Win"] → {LCtrl, RCtrl} + {LWin, RWin}
+/// 예: ["Ctrl", "Win"] → {LCtrl, RCtrl} + {LWin, RWin}, ["Alt", "CapsLock"] → {LAlt, RAlt} + {CapsLock}
+/// 수정키가 아닌 키(트리거 키)가 있으면 그 키를 마지막에 눌러야 하고, 그 키는 앱에 전달하지 않는다.
 /// </summary>
 internal sealed class Hotkey
 {
@@ -28,8 +29,55 @@ internal sealed class Hotkey
         ["RShift"] = [VK_RSHIFT],
     };
 
+    /// <summary>수정키가 아닌 일반 키의 이름 (가상 키 코드 → 이름). 이름은 대소문자를 구분하지 않고 해석한다.</summary>
+    private static readonly Dictionary<int, string> KeyNames = BuildKeyNames();
+
+    private static readonly Dictionary<string, int> KeyCodes =
+        KeyNames.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>화면에 보여 줄 때 띄어 쓰는 이름.</summary>
+    private static readonly Dictionary<string, string> Pretty = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["CapsLock"] = "Caps Lock", ["ScrollLock"] = "Scroll Lock", ["NumLock"] = "Num Lock",
+        ["PageUp"] = "Page Up", ["PageDown"] = "Page Down", ["PrintScreen"] = "Print Screen",
+    };
+
+    /// <summary>Windows가 쓰는 단축키라 voxt가 가로채면 안 되는 조합 (수정키 정렬 순서 + 키).</summary>
+    private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Alt+Tab", "Alt+F4", "Win+L", "Ctrl+Alt+Delete", "Win+Space",
+    };
+
+    private static Dictionary<int, string> BuildKeyNames()
+    {
+        var names = new Dictionary<int, string>
+        {
+            [0x08] = "Backspace", [0x09] = "Tab", [0x0D] = "Enter", [0x13] = "Pause", [0x14] = "CapsLock",
+            [0x1B] = "Esc", [0x20] = "Space", [0x21] = "PageUp", [0x22] = "PageDown", [0x23] = "End", [0x24] = "Home",
+            [0x25] = "Left", [0x26] = "Up", [0x27] = "Right", [0x28] = "Down", [0x2C] = "PrintScreen",
+            [0x2D] = "Insert", [0x2E] = "Delete", [0x5D] = "Menu", [0x6A] = "NumMultiply", [0x6B] = "NumPlus",
+            [0x6D] = "NumMinus", [0x6E] = "NumDecimal", [0x6F] = "NumDivide", [0x90] = "NumLock", [0x91] = "ScrollLock",
+            [0xBA] = "Semicolon", [0xBB] = "Equals", [0xBC] = "Comma", [0xBD] = "Minus", [0xBE] = "Period",
+            [0xBF] = "Slash", [0xC0] = "Backtick", [0xDB] = "LBracket", [0xDC] = "Backslash", [0xDD] = "RBracket",
+            [0xDE] = "Quote",
+        };
+        for (int i = 0; i < 26; i++) names[0x41 + i] = ((char)('A' + i)).ToString();
+        for (int i = 0; i < 10; i++)
+        {
+            names[0x30 + i] = i.ToString(CultureInfo.InvariantCulture);
+            names[0x60 + i] = $"Num{i}";
+        }
+        for (int i = 0; i < 24; i++) names[0x70 + i] = $"F{i + 1}";
+        return names;
+    }
+
     public int[][] Groups { get; }
+
+    /// <summary>화면 표시용 (예: "Alt+Caps Lock"). 키 사이는 '+'.</summary>
     public string Display { get; }
+
+    /// <summary>수정키가 아닌 키. 있으면 조합의 마지막에 눌러야 하고, 그 키 이벤트는 가로챈다.</summary>
+    public IReadOnlySet<int> TriggerKeys { get; }
 
     /// <summary>Win이나 Alt를 단독으로 뗐을 때 시작 메뉴·메뉴 막대가 열리는 것을 막아야 하는지.</summary>
     public bool NeedsMenuMask { get; }
@@ -39,11 +87,15 @@ internal sealed class Hotkey
         Groups = groups;
         Display = display;
         NeedsMenuMask = groups.Any(g => g.Any(k => k is VK_LWIN or VK_RWIN or VK_LMENU or VK_RMENU));
+        TriggerKeys = groups.SelectMany(g => g).Where(k => !IsModifier(k)).ToHashSet();
     }
 
     public static Hotkey Default => Parse(["Ctrl", "Win"]);
 
-    /// <summary>키 이름: Ctrl, Win, Alt, Shift(좌우 구분은 L/R 접두사), F1~F24, 또는 0x로 시작하는 가상 키 코드.</summary>
+    /// <summary>
+    /// 키 이름: Ctrl, Win, Alt, Shift(좌우 구분은 L/R 접두사), F1~F24, A~Z, 0~9, CapsLock·Space·Tab 등(<see cref="KeyNames"/>),
+    /// 또는 0x로 시작하는 가상 키 코드.
+    /// </summary>
     public static Hotkey Parse(IReadOnlyList<string> keys)
     {
         if (keys.Count == 0) throw new FormatException("단축키가 비어 있습니다.");
@@ -53,15 +105,15 @@ internal sealed class Hotkey
             var name = raw.Trim();
             if (Names.TryGetValue(name, out var vks))
                 groups.Add(vks);
-            else if (name.Length >= 2 && (name[0] is 'F' or 'f') && int.TryParse(name[1..], out int f) && f is >= 1 and <= 24)
-                groups.Add([0x70 + f - 1]);
+            else if (KeyCodes.TryGetValue(name, out int code))
+                groups.Add([code]);
             else if (name.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
                      && int.TryParse(name[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int vk) && vk is > 0 and < 0xFF)
                 groups.Add([vk]);
             else
                 throw new FormatException($"알 수 없는 키 이름: {raw}");
         }
-        return new Hotkey([.. groups], string.Join("+", keys.Select(k => k.Trim())));
+        return new Hotkey([.. groups], string.Join("+", keys.Select(k => DisplayName(k.Trim()))));
     }
 
     /// <summary>설정 창에서 입력한 가상 키들을 키 이름으로 바꾼다. 좌우 수정키는 구분하지 않는다 (예: 오른쪽 Ctrl → Ctrl).</summary>
@@ -79,25 +131,54 @@ internal sealed class Hotkey
         if (keys.Any(k => k is VK_LMENU or VK_RMENU or 0x12)) Add("Alt");
         if (keys.Any(k => k is VK_LSHIFT or VK_RSHIFT or 0x10)) Add("Shift");
         foreach (var vk in keys.Where(k => !IsModifier(k)))
-            Add(vk is >= 0x70 and <= 0x87 ? $"F{vk - 0x70 + 1}" : $"0x{vk:X2}");
+            Add(KeyNames.TryGetValue(vk, out var name) ? name : $"0x{vk:X2}");
         return names;
     }
 
+    /// <summary>키 이름을 화면 표시용으로 (CapsLock → Caps Lock, 0x14 → Caps Lock).</summary>
+    public static string DisplayName(string name)
+    {
+        if (name.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(name[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int vk)
+            && KeyNames.TryGetValue(vk, out var known))
+            name = known;
+        else if (KeyCodes.TryGetValue(name, out int code))
+            name = KeyNames[code]; // 대소문자를 표준 이름으로
+        return Pretty.TryGetValue(name, out var pretty) ? pretty : name;
+    }
+
     /// <summary>
-    /// 설정 창에서 쓸 수 있는 조합인지. 수정키(Ctrl·Win·Alt·Shift) 두 개 이상, 또는 F13~F24 하나(수정키와 함께도 가능).
-    /// 그 밖의 키는 단축키로 쓰면 입력하던 앱에도 그 키가 전달되므로 받지 않는다 (settings.json에서는 지정 가능).
+    /// 설정 창에서 쓸 수 있는 조합인지.
+    /// - 수정키(Ctrl·Win·Alt·Shift)만: 두 개 이상 (Alt+Shift는 입력 언어 전환이라 제외)
+    /// - 수정키 + 일반 키 하나: Ctrl·Win·Alt 중 하나 이상과 함께 (Shift만이면 대문자 입력이 막힘). 일반 키는 가로챈다
+    /// - F13~F24: 단독으로도 (앱이 쓰지 않는 키)
+    /// Esc(녹음 취소 키)와 Windows가 쓰는 단축키(Alt+Tab, Win+L 등)는 받지 않는다.
     /// </summary>
     /// <returns>쓸 수 없으면 그 이유, 쓸 수 있으면 null.</returns>
     public static string? ValidateForSettings(IReadOnlyList<string> names)
     {
         var modifiers = names.Where(n => n is "Ctrl" or "Win" or "Alt" or "Shift").ToList();
         var others = names.Except(modifiers).ToList();
-        if (others.Count > 1 || others.Any(o => !IsF13To24(o)))
-            return "Ctrl·Win·Alt·Shift 조합이나 F13~F24만 쓸 수 있습니다. 다른 키는 입력하던 앱에도 전달됩니다.";
-        if (others.Count == 0 && modifiers.Count < 2)
-            return "수정키를 두 개 이상 함께 눌러 주세요 (예: Ctrl+Win).";
-        if (others.Count == 0 && modifiers.Count == 2 && modifiers.Contains("Alt") && modifiers.Contains("Shift"))
-            return "Alt+Shift는 Windows의 입력 언어 전환 단축키와 겹칩니다.";
+        if (others.Count > 1)
+            return "수정키가 아닌 키는 하나만 쓸 수 있습니다.";
+        if (others.Count == 0)
+        {
+            if (modifiers.Count < 2) return "수정키를 두 개 이상 함께 누르거나, 수정키와 다른 키 하나를 함께 눌러 주세요 (예: Ctrl+Win, Alt+Caps Lock).";
+            if (modifiers.Count == 2 && modifiers.Contains("Alt") && modifiers.Contains("Shift"))
+                return "Alt+Shift는 Windows의 입력 언어 전환 단축키와 겹칩니다.";
+            return null;
+        }
+        var key = others[0];
+        if (string.Equals(key, "Esc", StringComparison.OrdinalIgnoreCase))
+            return "Esc는 녹음 취소 키라 쓸 수 없습니다.";
+        string combo = string.Join("+", modifiers.Append(key));
+        if (Reserved.Contains(combo))
+            return $"{string.Join("+", modifiers.Append(DisplayName(key)))}는 Windows가 쓰는 단축키라 쓸 수 없습니다.";
+        if (IsF13To24(key)) return null;
+        if (!modifiers.Any(m => m is "Ctrl" or "Win" or "Alt"))
+            return modifiers.Count == 0
+                ? "이 키는 Ctrl·Win·Alt 중 하나 이상과 함께 눌러 주세요 (단독으로는 F13~F24만 쓸 수 있습니다)."
+                : "Shift만 붙이면 대문자 입력이 막힙니다. Ctrl·Win·Alt 중 하나 이상과 함께 눌러 주세요.";
         return null;
     }
 
