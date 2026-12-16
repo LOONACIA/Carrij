@@ -10,7 +10,7 @@ cd server
 uv sync
 ```
 
-- Python 3.12, PyTorch는 CUDA 13.2 빌드(GPU 없는 PC에서도 CPU로 동작)
+- Python 3.12. PyTorch는 Windows·Linux에서 CUDA 13.2 빌드(GPU 없는 PC에서도 CPU로 동작), macOS(Apple Silicon)에서 PyPI 빌드(MPS)
 - transformers는 Cohere Transcribe 2 지원이 정식 릴리스에 들어갈 때까지 main 브랜치 커밋으로 고정
 - 모델은 첫 실행 때 Hugging Face에서 받는다 (2.0 약 4GB, nano 약 1GB). 이후에는 캐시에서 바로 읽는다
 
@@ -26,7 +26,7 @@ curl.exe -F file=@..\spike\samples\negation.wav -F model=voxt http://127.0.0.1:5
 | 옵션 | 기본값 | |
 |---|---|---|
 | `--model` | `2.0` | `2.0`, `nano` 또는 Hugging Face 모델 ID |
-| `--device` | `auto` | `auto`(CUDA 있으면 CUDA), `cuda`, `cpu` |
+| `--device` | `auto` | `auto`(CUDA → MPS → CPU 순), `cuda`, `mps`, `cpu`. MPS가 지원하지 않는 연산은 CPU로 처리 |
 | `--dtype` | `auto` | `auto`, `bfloat16`, `float16`, `float32` |
 | `--threads` | | CPU 추론 스레드 수 |
 | `--port` | `0` | 0이면 OS가 빈 포트를 고르고 stdout 첫 줄로 알린다 |
@@ -49,6 +49,7 @@ $env:VOXT_TOKEN = "<긴 무작위 문자열>"
   "server": { "url": "http://<서버 주소>:8765", "token": "<같은 토큰>", ... }
   ```
 - 평문 HTTP다. 집 LAN이나 Tailscale 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다
+- **Mac에 상시 서버로 설치**: [`deploy/macos/README.md`](deploy/macos/README.md) (launchd 서비스, 측정, Tailscale)
 
 ## API
 
