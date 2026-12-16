@@ -1,8 +1,7 @@
-# Python
+# 예전 Python 서버의 환경 (지운 뒤 로컬에 남은 것)
 .venv/
 __pycache__/
 .pytest_cache/
-*.pyc
 
 # .NET
 bin/

@@ -305,8 +305,7 @@ voxt/
 ### 7.1 추론 서버를 C#(ONNX Runtime)으로: 남은 일
 서버는 옮겼다 (§4.1, 2026-12-16). 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
 - 확인한 것: Windows 로컬(CPU)과 Mac(WebGPU + CPU)에서 spike 측정과 같은 결과·속도, 가짜 모델로 페어링·인증·받아쓰기·프로세스 수명, Windows mDNS 광고, 모델 첫 내려받기와 이어 받기
-- **Mac 원격 서버를 C# 서버로 바꾸기**: 새 빌드로 `install.sh`를 다시 실행한다 (상태 폴더는 그대로라 다시 페어링하지 않음). 로그인하지 않은 상태(LaunchDaemon)에서 WebGPU(Metal)를 쓰는지 `/health`의 `device`로 확인
-- **Python 서버(`server/voxt_server`, `server/tests`, `pyproject.toml`, `uv.lock`)를 지우는 때**: 위 Mac 확인이 끝난 뒤
+- Mac 원격 서버를 C# 서버로 바꿨다 (2026-12-16, Mac에서 `build.sh`로 빌드 → `install.sh`). LaunchDaemon에서도 WebGPU(Metal)를 쓰고, 이미 페어링한 PC의 기기 토큰이 그대로 통한다. 그래서 Python 서버를 저장소에서 지웠다
 - Windows WebGPU: NuGet 플러그인 문제(셰이더 컴파일러 버전, Agility SDK가 없으면 프로세스 종료)가 풀리거나 WebGPU 내장 빌드를 쓸 방법을 찾으면 켠다. 서버가 별도 프로세스라 GPU 쪽이 죽어도 앱은 살아 있고 CPU로 다시 띄울 수 있다
 - **아직 확인하지 않은 것**: 노트북 CPU 속도, NVIDIA가 아닌 GPU
 

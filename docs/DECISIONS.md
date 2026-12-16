@@ -147,3 +147,7 @@
   - Mac 인코더 WebGPU + 디코더 CPU: 10초 이하 0.12~0.28초, 40초 1.2초, footprint 2.0GB, 로딩 2.3초. spike와 26건 중 22건 같음 (다른 것은 같은 종류)
   - 인코더의 `accuracy_level` 4는 데스크톱 CPU에서 속도·결과 모두 차이가 없었다. Mac CPU(WebGPU를 못 쓸 때)에서 2~3배 빨라서 같이 쓴다
   - 첫 실행 내려받기: 2.0 CPU용 2.29GB를 91초에 받고 로딩까지 끝남. 중간에 서버를 끄고 다시 띄우면 받던 파일에서 이어 받는다
+
+### Python 서버를 지움
+- Mac 원격 서버를 C# 서버로 바꾸고(LaunchDaemon에서 WebGPU, 기존 페어링 그대로) 확인한 뒤 `server/voxt_server`, `server/tests`, `pyproject.toml`, `uv.lock`, `.python-version`을 지웠다. 옛 서버가 필요하면 git 기록에서 꺼낸다
+- 상태 폴더(`server.json`, `devices.json`, `pairing.json`) 형식은 C# 서버가 그대로 읽고 쓰므로, 예전에 페어링한 기기는 다시 페어링하지 않는다
