@@ -444,10 +444,36 @@
 
                         <TextBlock Style="{StaticResource Label}" Text="받아쓰기 단축키" Margin="0,26,0,12" />
                         <DockPanel>
-                            <Button x:Name="HotkeyButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="바꾸기"
+                            <Button Style="{StaticResource InkButton}" DockPanel.Dock="Right"
+                                    Content="{Binding Hotkey.ButtonText}" Command="{Binding Hotkey.ToggleCaptureCommand}"
                                     AutomationProperties.HelpText="받아쓰기 단축키"
                                     MinWidth="80" VerticalAlignment="Center" />
-                            <StackPanel x:Name="HotkeyKeys" Orientation="Horizontal" VerticalAlignment="Center" />
+                            <ui:PlainItems ItemsSource="{Binding Hotkey.Keys}" Opacity="{Binding Hotkey.KeysOpacity}"
+                                           VerticalAlignment="Center">
+                                <ui:PlainItems.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" />
+                                    </ItemsPanelTemplate>
+                                </ui:PlainItems.ItemsPanel>
+                                <ui:PlainItems.Resources>
+                                    <DataTemplate DataType="{x:Type vm:KeyPrompt}">
+                                        <TextBlock Text="{Binding Text}" Style="{StaticResource KeyPrompt}" />
+                                    </DataTemplate>
+                                    <DataTemplate DataType="{x:Type vm:KeyPlus}">
+                                        <TextBlock Text="{Binding Text}" Style="{StaticResource KeyPlus}" />
+                                    </DataTemplate>
+                                    <DataTemplate DataType="{x:Type vm:Keycap}">
+                                        <Border x:Name="Cap" Style="{StaticResource Keycap}">
+                                            <TextBlock Text="{Binding Text}" Style="{StaticResource KeycapText}" />
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsLive}" Value="True">
+                                                <Setter TargetName="Cap" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ui:PlainItems.Resources>
+                            </ui:PlainItems>
                         </DockPanel>
                         <TextBlock x:Name="HotkeyHint" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" FontSize="13" Margin="0,14,0,0" />
 

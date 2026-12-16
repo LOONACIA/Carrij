@@ -86,8 +86,8 @@ public sealed class MicrophoneViewModel(SettingsService settings, DictationServi
         SetProperty(ref _selectedOption, Options.FirstOrDefault(o => o.Device?.Id == id), nameof(SelectedOption));
     }
 
-    public string HintText { get; private set; } = "";
-    public HintTone HintTone { get; private set; }
+    /// <summary>마이크 안내 줄. 보일 때마다 바뀐다고 알린다 (같은 글이어도).</summary>
+    public Hint Hint { get; private set; } = Hint.Empty;
 
     private void ShowMicStatus()
     {
@@ -99,12 +99,8 @@ public sealed class MicrophoneViewModel(SettingsService settings, DictationServi
 
     private void ShowMicHint(string text, bool warning = false)
     {
-        var tone = warning ? HintTone.Warning : HintTone.Normal;
-        bool textChanged = HintText != text, toneChanged = HintTone != tone;
-        HintText = text;
-        HintTone = tone;
-        if (textChanged) OnPropertyChanged(nameof(HintText));
-        if (toneChanged) OnPropertyChanged(nameof(HintTone));
+        Hint = new(text, warning ? HintTone.Warning : HintTone.Normal);
+        OnPropertyChanged(nameof(Hint));
     }
 
     public const int TickCount = 48;
