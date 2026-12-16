@@ -18,7 +18,7 @@ dotnet build -c Release
 
 앱을 빌드하면 추론 서버도 함께 빌드돼 출력 폴더의 `server\voxt-server.exe`에 놓이고, 앱이 그것을 띄운다. 처음 실행할 때는 모델(약 2.3GB)을 `%LOCALAPPDATA%\voxt\models`로 내려받느라 몇 분 걸릴 수 있다.
 
-voxt가 실행 중이면 `bin/`의 exe가 잠겨 빌드가 실패한다. 이때는 `-o <다른 폴더>`로 빌드한다.
+voxt가 실행 중이면 `bin/`의 exe가 잠겨 빌드가 실패한다. 이때는 프로젝트를 지정해 다른 폴더로 빌드한다: `dotnet build Voxt -c Release -o <다른 폴더>` (솔루션 전체에 `-o`를 주면 프로젝트끼리 출력이 겹친다)
 
 서버만 따로 띄우는 방법과 옵션은 [server/README.md](../server/README.md), Mac 상시 서버 설치는 [server/deploy/macos/README.md](../server/deploy/macos/README.md).
 
@@ -38,7 +38,9 @@ dotnet test app                   # 앱과 서버 테스트 (app/voxt.slnx에 �
 - 앱과 서버를 함께 바꿀 때는 가짜 서버로 HTTP 흐름(페어링, 인증, 받아쓰기)을 먼저 돌려 본다:
 
   ```sh
-  dotnet run --project server/VoxtServer -- --model fake --no-auth     # --remote도 된다
+  dotnet run --project server/VoxtServer -- --model fake --no-auth     # 받아쓰기만 (토큰 없이)
+  dotnet run --project server/VoxtServer -- --model fake --remote      # 페어링·기기 토큰 (포트 8765, mDNS로 알림)
+  dotnet run --project server/VoxtServer -- pair                       # 다른 터미널에서: 페어링 코드
   ```
 
   받은 오디오의 길이·언어·방식을 문장으로 돌려준다. 앱이 띄우는 이 PC 서버를 가짜로 하려면 `settings.json`의 `server.model`을 `"fake"`로
