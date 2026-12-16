@@ -234,10 +234,24 @@ internal static class ServerDiscovery
             public nint Context;
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct CancelHandle
+        /// <summary>
+        /// DNS_SERVICE_CANCEL. dnsapi는 이 주소를 질의가 끝나거나 취소될 때까지 붙잡고 쓴다 ("must remain valid").
+        /// 그래서 관리 힙(람다·async가 붙잡은 지역 변수는 GC가 옮길 수 있다)이 아닌 고정 메모리에 둔다.
+        /// 예전에는 ref로 넘긴 지역 변수였고, GC가 그 자리를 옮기면 dnsapi가 옛 주소에 써서 힙이 깨졌다 (0x80131506).
+        /// </summary>
+        private sealed class CancelHandle : IDisposable
         {
-            public nint Reserved;
+            private nint _ptr = Marshal.AllocHGlobal(IntPtr.Size);
+
+            public CancelHandle() => Marshal.WriteIntPtr(_ptr, 0);
+
+            public nint Ptr => _ptr;
+
+            public void Dispose()
+            {
+                var ptr = Interlocked.Exchange(ref _ptr, 0);
+                if (ptr != 0) Marshal.FreeHGlobal(ptr);
+            }
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -257,16 +271,16 @@ internal static class ServerDiscovery
         }
 
         [DllImport("dnsapi.dll", CharSet = CharSet.Unicode)]
-        private static extern int DnsServiceBrowse(ref Request request, ref CancelHandle cancel);
+        private static extern int DnsServiceBrowse(ref Request request, nint cancel);
 
         [DllImport("dnsapi.dll")]
-        private static extern int DnsServiceBrowseCancel(ref CancelHandle cancel);
+        private static extern int DnsServiceBrowseCancel(nint cancel);
 
         [DllImport("dnsapi.dll", CharSet = CharSet.Unicode)]
-        private static extern int DnsServiceResolve(ref Request request, ref CancelHandle cancel);
+        private static extern int DnsServiceResolve(ref Request request, nint cancel);
 
         [DllImport("dnsapi.dll")]
-        private static extern int DnsServiceResolveCancel(ref CancelHandle cancel);
+        private static extern int DnsServiceResolveCancel(nint cancel);
 
         [DllImport("dnsapi.dll")]
         private static extern void DnsServiceFreeInstance(nint instance);
@@ -290,9 +304,10 @@ internal static class ServerDiscovery
                 Context = key,
             };
             var cancel = new CancelHandle();
-            int status = DnsServiceBrowse(ref request, ref cancel);
+            int status = DnsServiceBrowse(ref request, cancel.Ptr);
             if (status != DnsRequestPending)
             {
+                cancel.Dispose();
                 Browsers.TryRemove(key, out _);
                 Log.Warn($"mDNS 찾기를 시작하지 못함 (DnsServiceBrowse {status})");
                 return new Stopper(null);
@@ -300,7 +315,8 @@ internal static class ServerDiscovery
             return new Stopper(() =>
             {
                 Browsers.TryRemove(key, out _);
-                DnsServiceBrowseCancel(ref cancel);
+                DnsServiceBrowseCancel(cancel.Ptr);
+                cancel.Dispose(); // 취소가 끝났으니 더는 쓰지 않는다
             });
         }
 
@@ -317,9 +333,10 @@ internal static class ServerDiscovery
                 Context = key,
             };
             var cancel = new CancelHandle();
-            int status = DnsServiceResolve(ref request, ref cancel);
+            int status = DnsServiceResolve(ref request, cancel.Ptr);
             if (status != DnsRequestPending)
             {
+                cancel.Dispose();
                 Resolvers.TryRemove(key, out _);
                 return null;
             }
@@ -329,9 +346,14 @@ internal static class ServerDiscovery
             }
             catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
             {
-                if (Resolvers.TryRemove(key, out _)) DnsServiceResolveCancel(ref cancel);
+                // 콜백이 아직 안 왔으면 질의를 취소한다. 이미 왔으면(TryRemove 실패) 질의가 끝난 것
+                if (Resolvers.TryRemove(key, out _)) DnsServiceResolveCancel(cancel.Ptr);
                 if (ex is OperationCanceledException) throw;
                 return null;
+            }
+            finally
+            {
+                cancel.Dispose(); // 끝났거나 취소했다
             }
         }
 
