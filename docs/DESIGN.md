@@ -1,13 +1,13 @@
 # voxt 설계안
 
-> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md` · 상태: 1단계 검증 완료, 2·3단계 구현 완료, 4단계(LLM 정리) 보류, 마이크 선택·설정 창 추가 · 수동 검증 중(`docs/VERIFY.md`) · 2026-12-16 원격 서버 구조로 전환 시작(§6.6)
+> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md` · 상태: 1단계 검증 완료, 2·3단계 구현 완료, 4단계(LLM 정리) 보류, 마이크 선택·설정 창 추가 · 수동 검증 중(`docs/VERIFY.md`) · 2026-12-16 원격 서버 구조로 전환 시작(§6.6) · 추론 서버를 C#(ONNX Runtime)으로 바꾸는 계획(§7.1)
 
 ## 1. 목적
 
 AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 위한 Windows 받아쓰기 앱.
 말하면 Cohere Transcribe 모델이 텍스트로 바꿔 지금 포커스된 입력창에 붙여넣는다.
 
-- 사용자: 개인용으로 시작, 나중에 GitHub 공개 (설치 파일은 만들지 않음)
+- 사용자: 개인용으로 시작, GitHub 공개. 배포는 GitHub Release의 zip (설치 프로그램 없음, §7)
 - 발화 특성: 한국어 + 영어 기술 용어 혼용 (예: "이 함수 refactor해서 useEffect 의존성 정리해줘"), 5~60초
 - 출력: 기본은 **모델 출력을 그대로** 넣는다. 받는 쪽이 LLM이라 사소한 오류에 관대함. 한국어 군더더기("음", "어", "그")도 그대로 둔다 (`clean` 모드가 한국어 군더더기는 지우지 않음, 1단계 검증)
 - 로컬 LLM 정리(한글로 적힌 영어 용어 되돌리기, §4.3)는 **보류**
@@ -290,6 +290,30 @@ voxt/
 - 실제 기기 (2026-12-16, Mac에 시험 서버를 따로 띄워 확인): Windows가 mDNS로 Mac 서버를 찾음(LAN IP만), 페어링 코드로 기기 토큰 받기 → 그 토큰으로 `/health`, 틀린 토큰 401, Mac의 pair 명령이 "연결됨"을 보여 주고 끝남. 남은 것은 `docs/VERIFY.md`
 
 ## 7. 해야 할 일
+
+### 7.1 추론 서버를 C#(ONNX Runtime)으로
+지금의 Python 서버(`server/`, FastAPI + PyTorch)를 C# 서버로 바꾼다. 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
+- **모델**: `onnx-community/cohere-transcribe-2.0-ONNX`(Hugging Face). 인코더는 q4f16(WebGPU) 또는 q4(CPU), 디코더는 q4. 첫 실행 때 받는다 (약 2.3GB). 같은 형식의 `cohere-transcribe-2.0-nano-ONNX`도 있다
+  - 4비트 행렬곱의 `accuracy_level`을 4로 바꾼 그래프(`.onnx`, 수 MB)를 쓴다. 가중치(`.onnx_data`)는 받은 그대로. 바꾼 그래프를 어떻게 내려줄지(릴리스에 넣기 또는 받은 뒤 고쳐 쓰기)는 구현 때 정한다
+- **실행 장치**: 인코더 WebGPU, 디코더 CPU(int8). WebGPU를 쓸 수 없으면 둘 다 CPU
+  - Mac: WebGPU(Metal). CoreML은 쓰지 않는다
+  - Windows: 기본은 CPU. WebGPU는 NuGet 플러그인 문제(셰이더 컴파일러 버전, Agility SDK가 없으면 프로세스 종료)가 풀리거나 WebGPU 내장 빌드를 쓸 방법을 찾으면 켠다. 서버가 별도 프로세스라 GPU 쪽이 죽어도 앱은 살아 있고 CPU로 다시 띄울 수 있다
+  - CUDA·DirectML은 쓰지 않는다 (CUDA는 DLL이 1GB 이상, DirectML은 느림)
+- **추론 과정**: 지금 서버와 같은 계산을 옮긴다. log-mel 특징(디더·프리엠퍼시스·512 FFT·128 멜·프레임별 정규화), 35초를 넘으면 끝 5초 안의 가장 조용한 0.1초에서 자르기, 언어·방식 프롬프트 토큰, 탐욕 디코딩(캐시를 다음 호출로), BPE 토큰 복원(`▁` → 공백, `<0xNN>` 바이트)
+  - `InferenceSession.Run`에 넘기는 `RunOptions`는 필드로 붙잡아 둔다 (호출마다 새로 만들면 네이티브 호출 중에 GC가 정리할 수 있다)
+- **구조**: 서버는 지금처럼 별도 프로세스. 로컬 모드는 앱이 자식 프로세스로 띄우고, 원격 모드는 Mac에서 launchd로 띄운다. HTTP API(§6.7, OpenAI 호환 받아쓰기·`/health`·`/v1/pair`), 페어링·기기 토큰, 상태 폴더, mDNS 광고(Mac `dns-sd`, Windows `DnsServiceRegister`), `pair` 명령은 그대로 옮긴다. 옛 앱과의 호환도 그대로
+  - 서버 테스트(페어링 코드, 기기 토큰, 상태 파일)도 C#으로 옮긴다
+- **Python 서버를 지우는 때**: C# 서버가 Mac 원격 모드와 Windows 로컬 모드에서 위 측정과 같은 정확도·속도로 돌고, 페어링·인증 흐름이 가짜 모델로 확인된 뒤
+- **아직 확인하지 않은 것**: LaunchDaemon(로그인하지 않은 상태)에서 WebGPU(Metal)를 쓸 수 있는지, 노트북 CPU 속도, NVIDIA가 아닌 GPU
+
+### 7.2 배포 파일 (GitHub Release zip)
+압축을 풀고 `voxt.exe`를 실행하면 끝나도록 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` 2026-12-16).
+- **Windows zip**: `voxt.exe`와 서버(둘 다 .NET 런타임 포함, win-x64), ONNX Runtime 네이티브 파일, 라이선스(`LICENSE`, 글꼴 OFL, ONNX Runtime)
+- **Mac 서버**: osx-arm64 빌드(.NET 런타임 포함)와 launchd 설치 스크립트
+- **모델**: 첫 실행 때 Hugging Face에서 `%LOCALAPPDATA%\voxt\`(Mac은 서버 상태 폴더 옆) 아래로 받는다. 다 받은 뒤에만 쓰고, 끊기면 이어 받는다
+- **첫 실행**: 설정 창을 열어 진행 상황(모델 받는 중 → 준비됨)과 단축키 안내를 보여 준다. 사용자가 방금 exe를 실행한 직후라 포커스를 가져가도 된다. 트레이도 로딩(파랑)
+- **릴리스 스크립트**: `dotnet publish`(self-contained) → 라이선스 복사 → zip. 올리기는 손으로
+- **문서**: README 설치를 "zip 받기 → 실행"으로, 저장소 루트 `LICENSE`(MIT), 모델 라이선스(Apache 2.0) 안내
 
 
 ## 8. 범위 밖 (MVP 이후)

@@ -97,3 +97,38 @@
 - 이전: launchd가 비정상 종료만 다시 띄우는데(KeepAlive `SuccessfulExit=false`), uvicorn이 정상 종료를 마친 뒤 SIGTERM을 다시 일으켜 신호로 죽기 때문에(종료 코드 143) `kill`로 끈 서버도 10초 뒤 다시 떴다. 끄려면 sudo로 `launchctl bootout`해야 했다
 - 지금: 서버가 SIGTERM 처리기를 종료 코드 0으로 끝내게 둔다. uvicorn은 다시 일으키는 신호를 이 처리기로 보내므로, 정상 종료(mDNS 광고 정리 포함) 뒤 0으로 끝난다. plist는 그대로
 - 이유: SIGTERM은 사람이나 시스템이 일부러 끈 것이다. 오류(0이 아닌 코드)나 SIGKILL로 죽으면 그대로 다시 띄워지므로 장애 복구는 잃지 않는다. 실수로 `kill`하면 재부팅이나 `bootstrap` 전까지 꺼져 있는 것은 받아들임 (사용자 결정)
+
+### 배포: 설치 파일 없음 → GitHub Release zip
+- 이전: 공개는 하되 배포 파일은 만들지 않고 소스에서 빌드 (.NET SDK와 uv 필요)
+- 바꾼 것: 압축만 풀면 되는 zip을 낸다. 설치 프로그램은 여전히 만들지 않는다 (DESIGN §7.2)
+- .NET 런타임을 포함한다(self-contained). zip은 커지지만 사용자가 런타임을 따로 설치하지 않아도 된다
+- 서버의 Python 환경(torch 등 수 GB)은 GitHub Release의 파일 크기 제한(2GB)을 넘어 zip에 넣을 수 없다. 처음에는 `uv.exe`를 넣어 첫 실행 때 환경을 받기로 했다가(임베디드 Python + pip, PyInstaller로 굳히기도 검토), 아래 측정 뒤 서버를 C#(ONNX Runtime)으로 바꾸기로 해 Python 환경 자체가 필요 없어졌다
+- 첫 실행 때 설정 창을 열어 진행 상황을 보여 준다. 트레이만으로는 몇 분 걸리는 준비가 보이지 않는다
+- 저장소 라이선스: MIT
+
+### 추론 서버: Python(PyTorch) → C#(ONNX Runtime)
+- 이유: 배포에서 Python·torch(수 GB)를 없애고, 메모리를 줄이고(Mac 서버 5.0~5.5GB → 2.1GB), 앱과 서버를 한 언어로 맞춘다. HTTP API를 바꿀 때 C#과 Python을 함께 고치지 않아도 된다
+- 커뮤니티의 Cohere Transcribe 2.0 변환본 넷을 같은 13개 녹음으로 비교했다 (기준: PyTorch 2.0, 데스크톱 CUDA·Mac MPS bf16)
+  - whisperian ONNX(인코더 8비트·디코더 fp32): 결과가 글자까지 같고 GPU(CUDA)에서 3배 빠르지만, CPU에서 PyTorch보다 3배 느리고 DirectML에서 돌지 않음
+  - sherpa-onnx int8: CPU에서 빠르고 정확도도 같지만 언어 `auto`가 빈 결과를 내고 clean·verbatim 구분이 없음
+  - llama.cpp GGUF Q8: 가장 빠르지만(CUDA·Vulkan 0.1초 안팎) verbatim만 되고 35초가 넘는 녹음을 거절하며 기준과 다른 결과가 많음 (지원이 들어간 지 며칠 된 때)
+  - **onnx-community(transformers.js용 표준 변환, q4·q4f16)**: 언어 `auto`·clean·verbatim·35초 분할 모두 됨. 이것으로 정했다. 같은 형식의 2.0-nano도 있다
+- onnx-community 변환본을 쓸 때 알아낸 것
+  - 4비트 행렬곱(`MatMulNBits`)이 모두 `accuracy_level=0`이라 가중치를 fp32로 풀어 계산한다. 4(int8 연산)로 바꾸면 Mac CPU에서 2~3배 빠르다. 그래프 파일의 속성만 바꾸고 가중치 파일은 그대로 쓴다
+  - Mac: CPU만으로는 MPS보다 5~7배 느렸다(성능 코어가 적다). CoreML은 4비트 연산과 빈 캐시(길이 0)를 받지 못해 쓸 수 없다. WebGPU(Metal)는 인코더를 빠르게 돌리지만, 디코더는 토큰마다 GPU를 오가는 비용 때문에 CPU(int8)가 더 빠르다 → 인코더 WebGPU, 디코더 CPU
+  - Windows: DirectML은 NVIDIA GPU에서도 느리다(10초 이하 2.3초). CPU(int8)만으로도 지금의 PyTorch CUDA보다 빠르다
+  - Windows WebGPU 플러그인(NuGet `Microsoft.ML.OnnxRuntime.EP.WebGpu` 0.6.0): 함께 든 셰이더 컴파일러(DXC 1.8)가 함께 든 D3D12 Agility SDK와 맞지 않아 실패하고(DXC 1.9와 `dxil.dll`로 바꾸면 됨), Agility SDK가 켜지지 않는 PC(개발자 모드가 아닌 대부분의 PC)에서는 프로세스가 바로 끝난다. Python 패키지 `onnxruntime-webgpu` 1.27(WebGPU 내장 빌드)은 Agility SDK 없이 돈다
+- C#으로 옮긴 시험 프로그램(특징 추출·분할·디코딩·토큰 복원)으로 잰 결과 (13개 녹음, clean, 40초 클립을 뺀 12개 평균)
+
+  | 장치·방식 | 10초 이하 평균 | 40초 클립 | 메모리 |
+  |---|---|---|---|
+  | 데스크톱 PyTorch CUDA (기준) | 1.10초 | 5.1초 | VRAM 4.2GB |
+  | 데스크톱 C# CPU | 0.66초 | 4.2초 | 3.2GB |
+  | 데스크톱 C# 인코더 WebGPU + 디코더 CPU | 0.23초 | 1.4초 | RAM 0.8GB (VRAM은 재지 않음) |
+  | Mac PyTorch MPS (기준) | 0.21~0.37초 | 1.6~2.2초 | 5.0~5.5GB |
+  | Mac C# 인코더 WebGPU + 디코더 CPU | 0.32~0.34초 | 1.9초 | 2.1GB |
+
+  - 정확도: 평균 CER 29.2% → 28.9~29.8%, 영어 용어(18/36)와 필수 표현(5/5)은 같다. 기준과 다른 결과는 12개 중 1~4개로 띄어쓰기·조사("리드미의/리드미에")·음차 차이("Refact/리팩트")이고, 나아진 것도 있다("리팩터에서 → 리팩터해서", "테스트 API → 페스트 API"(FastAPI))
+  - C#에서 `InferenceSession.Run`에 넘기는 `RunOptions`를 호출마다 새로 만들어 넘기면 네이티브 호출 중에 GC가 정리해 프로세스가 죽었다. 붙잡아 두면 된다
+- 측정 스크립트·C# 시험 프로그램은 저장소에 넣지 않았다 (로컬 `spike/`, .gitignore)
+- 노트북 CPU와 NVIDIA가 아닌 GPU는 재지 않았다
