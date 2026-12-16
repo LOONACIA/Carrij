@@ -35,7 +35,8 @@ internal sealed class DictationController : IDisposable
     private byte[]? _lastWav;
     private double _lastDuration;
     private bool _readyAnnounced;
-    private string _recordingTitle = "녹음 중";
+    /// <summary>녹음 중 오버레이 문구. 평소에는 비워 그림(숨 쉬는 빨간 점)만 보인다.</summary>
+    private string _recordingTitle = "";
 
     public DictationController(SettingsService settingsService, HotkeyStateMachine machine, Hotkey hotkey, ServerHost server,
         TranscriptionClient client, AudioRecorder recorder, ClipboardPaster paster, OverlayWindow overlay, TrayIcon tray,
@@ -117,11 +118,11 @@ internal sealed class DictationController : IDisposable
         _toggleMode = false;
         _recordingStartedAt = Environment.TickCount64;
         _tick.Start();
-        _recordingTitle = "녹음 중";
+        _recordingTitle = "";
         if (_recorder.FellBackToDefault)
         {
             Log.Warn($"설정한 마이크({_settings.Microphone.Name})를 찾지 못해 기본 장치로 녹음: {_recorder.DeviceName}");
-            _recordingTitle = "녹음 중 · 기본 마이크";
+            _recordingTitle = "기본 마이크로 녹음 중";
         }
         _tray.SetState(TrayState.Recording, "녹음 중");
         _overlay.ShowStatus(OverlayKind.Recording, _recordingTitle, "0:00");
@@ -193,7 +194,7 @@ internal sealed class DictationController : IDisposable
         }
 
         _tray.SetState(TrayState.Working, "변환 중");
-        _overlay.ShowStatus(OverlayKind.Working, "변환 중");
+        _overlay.ShowStatus(OverlayKind.Working, ""); // 써 내려가는 잉크 줄
         byte[] wav = await Task.Run(() => AudioConvert.ToWav16kMono(audio.Samples, audio.SampleRate));
         _lastWav = wav;
         _lastDuration = audio.DurationSeconds;
@@ -273,7 +274,8 @@ internal sealed class DictationController : IDisposable
             PasteOutcome.CopiedOnly => (OverlayKind.Warning, 3.0),
             _ => (OverlayKind.Error, 4.0),
         };
-        _overlay.ShowStatus(kind, result.Message, autoHide: TimeSpan.FromSeconds(seconds));
+        // 붙여넣음은 빨간 펜 체크만, 나머지는 무슨 일인지 문구로 알린다
+        _overlay.ShowStatus(kind, result.Outcome == PasteOutcome.Pasted ? "" : result.Message, autoHide: TimeSpan.FromSeconds(seconds));
     }
 
     private void AddHistory(string text)
