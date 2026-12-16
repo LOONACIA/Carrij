@@ -489,6 +489,34 @@ internal partial class SettingsWindow : Window
         _litTicks = lit;
     }
 
+    /// <summary>켬/끔 칸을 누르면 체크를 긋거나 지우고 칸을 살짝 튀게 한다. 끝나면 템플릿 트리거 값으로 돌아간다.</summary>
+    private void OnSwitchClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox box || box.Template.FindName("Check", box) is not System.Windows.Shapes.Path check
+            || box.Template.FindName("Box", box) is not Border square)
+            return;
+        // 템플릿에서 만든 변환은 고정돼 있어 움직일 수 없으므로 처음 한 번 새것으로 바꾼다
+        if (square.RenderTransform is not System.Windows.Media.ScaleTransform { IsFrozen: false } scale)
+            square.RenderTransform = scale = new System.Windows.Media.ScaleTransform();
+        bool on = box.IsChecked == true;
+        var stroke = new System.Windows.Media.Animation.DoubleAnimation(on ? 11 : 0, on ? 0 : 11, TimeSpan.FromSeconds(on ? 0.26 : 0.14))
+        {
+            EasingFunction = new System.Windows.Media.Animation.QuadraticEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+            FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,
+        };
+        check.BeginAnimation(Shape.StrokeDashOffsetProperty, stroke);
+        // 끌 때는 트리거가 곧바로 투명하게 하므로, 지우는 동안만 보이게 붙잡아 둔다
+        check.BeginAnimation(OpacityProperty, on ? null
+            : new System.Windows.Media.Animation.DoubleAnimation(1, 1, stroke.Duration) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+        var pop = new System.Windows.Media.Animation.DoubleAnimation(on ? 0.82 : 0.88, 1, TimeSpan.FromSeconds(0.22))
+        {
+            EasingFunction = new System.Windows.Media.Animation.BackEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut, Amplitude = 0.6 },
+            FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop,
+        };
+        scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, pop);
+        scale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, pop);
+    }
+
     /// <summary>종이 색을 입힌다. 미리보기 도구가 테마를 정해 부르기도 한다.</summary>
     internal void ApplyPaper(bool dark)
     {

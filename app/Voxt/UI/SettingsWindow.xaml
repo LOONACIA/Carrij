@@ -234,8 +234,11 @@
         </Style>
 
         <!-- ───────── 켬/끔: 투표용지 네모 칸에 빨간 체크 ───────── -->
+        <!-- 누르면 빨간 펜으로 긋고, 끄면 거꾸로 지운다. 칸은 눌린 듯 살짝 튄다 (OnSwitchClick).
+             창을 열 때나 다른 곳에서 바뀔 때는 애니메이션 없이 현재 상태로 보인다 -->
         <Style x:Key="Switch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand" />
+            <EventSetter Event="Click" Handler="OnSwitchClick" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
@@ -244,10 +247,13 @@
                                        FontFamily="{StaticResource Typewriter}" FontSize="13" Foreground="{DynamicResource InkFaint}" />
                             <Grid Width="22" Height="22" VerticalAlignment="Center">
                                 <Border x:Name="Box" CornerRadius="2" BorderThickness="1.5" Margin="2"
-                                        Background="{DynamicResource KeyFace}" BorderBrush="{DynamicResource InkSoft}" />
-                                <!-- 손으로 그은 체크: 칸 밖으로 살짝 삐져나온다 -->
+                                        Background="{DynamicResource KeyFace}" BorderBrush="{DynamicResource InkSoft}"
+                                        RenderTransformOrigin="0.5,0.5" />
+                                <!-- 손으로 그은 체크: 칸 밖으로 살짝 삐져나온다. 대시 오프셋 0이면 다 그어진 상태.
+                                     꺼지면 투명하게 둔다 (길이 0인 선도 둥근 끝이 점으로 남으므로) -->
                                 <Path x:Name="Check" Data="M 4,11 L 9,16.5 L 21,2.5" Stroke="{DynamicResource Ribbon}" StrokeThickness="2.6"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Hidden" />
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                      StrokeDashArray="11 11" StrokeDashOffset="11" Opacity="0" />
                             </Grid>
                         </StackPanel>
                         <ControlTemplate.Triggers>
@@ -257,7 +263,8 @@
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="StateText" Property="Text" Value="켬" />
                                 <Setter TargetName="StateText" Property="Foreground" Value="{DynamicResource Ink}" />
-                                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Check" Property="StrokeDashOffset" Value="0" />
+                                <Setter TargetName="Check" Property="Opacity" Value="1" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
