@@ -35,7 +35,7 @@ internal sealed partial class ServerHost : IDisposable
     /// <summary>상태가 바뀔 때. 스레드 풀에서 불린다.</summary>
     public event Action<ServerStatus>? StatusChanged;
 
-    /// <summary>짝지은 원격 서버를 새 주소에서 찾았을 때 (설정에 저장하라고). 스레드 풀에서 불린다.</summary>
+    /// <summary>페어링한 원격 서버를 새 주소에서 찾았을 때 (설정에 저장하라고). 스레드 풀에서 불린다.</summary>
     public event Action<string>? ExternalAddressChanged;
 
     public ServerStatus Status { get; private set; } = new(ServerState.Starting, "서버 시작 중");
@@ -230,7 +230,7 @@ internal sealed partial class ServerHost : IDisposable
 
     /// <summary>
     /// 설정의 외부 서버에 연결한다. 응답이 끊기면 상태만 바꾸고 계속 확인한다.
-    /// 짝지은 서버(<see cref="ServerSettings.Id"/>)에 연결이 안 되면 mDNS로 같은 ID를 찾아 새 주소로 옮긴다 (IP가 바뀐 경우).
+    /// 페어링한 서버(<see cref="ServerSettings.Id"/>)에 연결이 안 되면 mDNS로 같은 ID를 찾아 새 주소로 옮긴다 (IP가 바뀐 경우).
     /// </summary>
     private async Task<bool> RunExternalAsync(CancellationToken ct)
     {
@@ -268,7 +268,7 @@ internal sealed partial class ServerHost : IDisposable
             {
                 var status = new ServerStatus(ServerState.Error, string.IsNullOrEmpty(_settings.Id)
                     ? $"{label}가 토큰을 받지 않습니다: {ex.Message}"
-                    : $"{label}와의 연결이 해제됐습니다. 설정 창의 '서버 연결'에서 다시 짝지어 주세요.");
+                    : $"{label}와의 연결이 해제됐습니다. 설정 창의 '음성 인식 서버'에서 다시 페어링해 주세요.");
                 if (status != Status) SetStatus(ct, status);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)

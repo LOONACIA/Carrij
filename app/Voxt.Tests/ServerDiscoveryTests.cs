@@ -80,7 +80,7 @@ public class ServerDiscoveryTests
     }
 
     /// <summary>
-    /// 서버 컴퓨터에서 pair 명령으로 받은 코드로 실제 짝짓기:
+    /// 서버 컴퓨터에서 pair 명령으로 받은 코드로 실제 페어링:
     /// <c>$env:VOXT_PAIR_CODE='123456'; dotnet test --filter Pairs_with_lan_server</c>
     /// </summary>
     [Fact]
@@ -102,7 +102,7 @@ public class ServerDiscoveryTests
     }
 
     /// <summary>
-    /// 짝지은 서버의 주소가 바뀐 경우: 닿지 않는 주소에서 시작해 mDNS로 같은 ID를 찾아 옮기는지.
+    /// 페어링한 서버의 주소가 바뀐 경우: 닿지 않는 주소에서 시작해 mDNS로 같은 ID를 찾아 옮기는지.
     /// <c>$env:VOXT_MDNS_TEST='1'; $env:VOXT_PAIR_TOKEN='...'; dotnet test --filter Rediscovers_moved_server</c>
     /// </summary>
     [Fact]

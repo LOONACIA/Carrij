@@ -353,7 +353,7 @@ internal sealed class DictationController : IDisposable
     public string? ServerLockReason() =>
         _recording || _machine.Phase != HotkeyPhase.Idle ? "녹음·변환 중에는 바꿀 수 없음" : null;
 
-    /// <summary>원격 서버에 짝짓기 코드를 보내 이 기기 토큰을 받는다 (설계 §6.7).</summary>
+    /// <summary>원격 서버에 페어링 코드를 보내 이 기기 토큰을 받는다 (설계 §6.7).</summary>
     public Task<PairResult> PairAsync(Uri baseUri, string code, CancellationToken ct) =>
         _client.PairAsync(baseUri, code, Environment.MachineName, ct);
 
@@ -372,7 +372,7 @@ internal sealed class DictationController : IDisposable
         _server.Restart();
     }
 
-    /// <summary>짝지은 서버를 새 주소에서 찾았을 때 저장한다 (<see cref="ServerHost.ExternalAddressChanged"/>).</summary>
+    /// <summary>페어링한 서버를 새 주소에서 찾았을 때 저장한다 (<see cref="ServerHost.ExternalAddressChanged"/>).</summary>
     public void OnExternalAddressChanged(string url)
     {
         if (string.IsNullOrWhiteSpace(_settings.Server.Url)) return; // 그사이 로컬로 바꿨으면 무시

@@ -462,13 +462,13 @@
                         </DockPanel>
                         <StackPanel x:Name="ServerList" />
 
-                        <!-- 짝짓기: 서버 컴퓨터의 pair 명령이 보여 주는 6자리를 타자기 키로 친다 -->
+                        <!-- 페어링: 서버 컴퓨터의 pair 명령이 보여 주는 6자리를 타자기 키로 친다 -->
                         <Border x:Name="PairPanel" Visibility="Collapsed" Padding="52,14,18,18"
                                 BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1">
                             <StackPanel>
                                 <TextBlock x:Name="PairTitle" FontFamily="{StaticResource Serif}" FontSize="16" />
                                 <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                                           Text="서버 컴퓨터의 터미널에서 짝짓기 명령을 실행하면 나오는 숫자 6자리를 입력하세요." />
+                                           Text="서버 컴퓨터의 터미널에서 페어링 명령을 실행하면 나오는 숫자 6자리를 입력하세요." />
                                 <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" FontFamily="{StaticResource Typewriter}"
                                            Text="Mac: sh ~/voxt/server/deploy/macos/pair.sh" />
                                 <Grid Margin="0,16,0,0" HorizontalAlignment="Left">

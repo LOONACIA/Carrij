@@ -8,7 +8,7 @@ namespace Voxt.UI;
 
 /// <summary>
 /// 설정 창의 "음성 인식 서버" (설계 §6.7): 같은 네트워크의 원격 서버를 mDNS로 찾아 보여 주고,
-/// 고르면 서버 컴퓨터의 pair 명령이 보여 주는 6자리 코드로 짝지어 이 기기 전용 토큰을 받는다.
+/// 고르면 서버 컴퓨터의 pair 명령이 보여 주는 6자리 코드로 페어링해 이 기기 전용 토큰을 받는다.
 /// </summary>
 internal partial class SettingsWindow
 {
@@ -153,7 +153,7 @@ internal partial class SettingsWindow
             var button = new Button
             {
                 Style = Res("InkButton"),
-                Content = current ? "다시 짝짓기" : "연결",
+                Content = current ? "다시 페어링" : "연결",
                 MinWidth = 70,
             };
             button.Click += (_, _) => BeginPairing(server.BaseUri, server.Name);
@@ -210,7 +210,7 @@ internal partial class SettingsWindow
     {
         _pairCts?.Cancel();
         _pairTarget = (baseUri, name);
-        PairTitle.Text = $"짝짓기 · {name}";
+        PairTitle.Text = $"페어링 · {name}";
         PairPanel.Visibility = Visibility.Visible;
         ShowPairHint("");
         _normalizingCode = true;
@@ -261,12 +261,12 @@ internal partial class SettingsWindow
         var cts = _pairCts = new CancellationTokenSource();
         _pairing = true;
         CodeInput.IsReadOnly = true;
-        ShowPairHint("짝짓는 중…");
+        ShowPairHint("페어링하는 중…");
         try
         {
             var result = await _controller.PairAsync(target.BaseUri, code, cts.Token);
             if (cts.IsCancellationRequested) return;
-            Log.Info($"짝짓기 완료: {result.ServerName ?? target.Name} ({target.BaseUri})");
+            Log.Info($"페어링 완료: {result.ServerName ?? target.Name} ({target.BaseUri})");
             _controller.UseServer(target.BaseUri.GetLeftPart(UriPartial.Authority), result.Token, result.ServerId,
                 result.ServerName ?? target.Name);
             ServerPickButton.IsChecked = false;
@@ -277,7 +277,7 @@ internal partial class SettingsWindow
         catch (Exception ex)
         {
             if (cts.IsCancellationRequested) return;
-            Log.Warn($"짝짓기 실패: {ex.Message}");
+            Log.Warn($"페어링 실패: {ex.Message}");
             ShowPairHint(ex is ServerRejectedException ? WithoutStatus(ex.Message) : TranscriptionClient.DescribeError(ex), error: true);
             _normalizingCode = true;
             CodeInput.Text = "";
@@ -336,7 +336,7 @@ internal partial class SettingsWindow
         }
     }
 
-    /// <summary>Esc: 짝짓기 → 서버 목록 → 창 순서로 닫는다.</summary>
+    /// <summary>Esc: 페어링 → 서버 목록 → 창 순서로 닫는다.</summary>
     private bool HandleServerEscape()
     {
         if (PairPanel.Visibility == Visibility.Visible)
