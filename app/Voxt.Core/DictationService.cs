@@ -1,10 +1,8 @@
 using System.Text.Json.Nodes;
-using System.Windows.Threading;
 using Voxt.Audio;
 using Voxt.Input;
 using Voxt.Output;
 using Voxt.Server;
-using Voxt.UI;
 
 namespace Voxt;
 
@@ -12,7 +10,7 @@ namespace Voxt;
 /// 단축키 → 녹음 → 서버 변환 → 붙여넣기 흐름. 모든 메서드는 UI 스레드에서 불린다.
 /// 녹음·변환은 한 번에 한 건만 처리한다 (상태 머신의 Busy).
 /// </summary>
-internal sealed class DictationController : IDisposable
+public sealed class DictationService : IDisposable
 {
     private readonly SettingsService _settingsService;
     private readonly AppSettings _settings;
@@ -21,12 +19,15 @@ internal sealed class DictationController : IDisposable
     private readonly ServerHost _server;
     private readonly ServerDiscovery _discovery;
     private readonly TranscriptionClient _client;
-    private readonly AudioRecorder _recorder;
-    private readonly ClipboardPaster _paster;
-    private readonly OverlayWindow _overlay;
-    private readonly TrayIcon _tray;
-    private readonly Dispatcher _dispatcher;
-    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly IAudioRecorder _recorder;
+    private readonly IMicrophones _microphones;
+    private readonly ITextOutput _output;
+    private readonly IOverlay _overlay;
+    private readonly ITrayStatus _tray;
+    private readonly IUiDispatcher _dispatcher;
+    private readonly TimeProvider _time;
+    private readonly ITimer _tick;
+    private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(200);
 
     private bool _recording;
     private bool _toggleMode;
@@ -36,9 +37,9 @@ internal sealed class DictationController : IDisposable
     /// <summary>녹음 중 오버레이 문구. 평소에는 비워 그림(숨 쉬는 빨간 점)만 보인다.</summary>
     private string _recordingTitle = "";
 
-    public DictationController(SettingsService settingsService, HotkeyStateMachine machine, Hotkey hotkey, ServerHost server,
-        ServerDiscovery discovery, TranscriptionClient client, AudioRecorder recorder, ClipboardPaster paster, OverlayWindow overlay, TrayIcon tray,
-        Dispatcher dispatcher)
+    public DictationService(SettingsService settingsService, HotkeyStateMachine machine, Hotkey hotkey, ServerHost server,
+        ServerDiscovery discovery, TranscriptionClient client, IAudioRecorder recorder, IMicrophones microphones, ITextOutput output,
+        IOverlay overlay, ITrayStatus tray, IUiDispatcher dispatcher, TimeProvider? time = null)
     {
         _settingsService = settingsService;
         _settings = settingsService.Current;
@@ -48,14 +49,16 @@ internal sealed class DictationController : IDisposable
         _discovery = discovery;
         _client = client;
         _recorder = recorder;
-        _paster = paster;
+        _microphones = microphones;
+        _output = output;
         _overlay = overlay;
         _tray = tray;
         _dispatcher = dispatcher;
 
-        _tick.Tick += (_, _) => OnTick();
-        _recorder.Level += level => _dispatcher.BeginInvoke(() => { if (_recording) _overlay.SetLevel(level); });
-        _recorder.Failed += message => _dispatcher.BeginInvoke(() => OnRecorderFailed(message));
+        _time = time ?? TimeProvider.System;
+        _tick = _time.CreateTimer(_ => _dispatcher.Post(OnTick), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _recorder.Level += level => _dispatcher.Post(() => { if (_recording) _overlay.SetLevel(level); });
+        _recorder.Failed += message => _dispatcher.Post(() => OnRecorderFailed(message));
     }
 
     public ServerDiscovery Discovery => _discovery;
@@ -120,8 +123,8 @@ internal sealed class DictationController : IDisposable
         }
         _recording = true;
         _toggleMode = false;
-        _recordingStartedAt = Environment.TickCount64;
-        _tick.Start();
+        _recordingStartedAt = _time.GetTimestamp();
+        _tick.Change(TickInterval, TickInterval);
         _recordingTitle = "";
         if (_recorder.FellBackToDefault)
         {
@@ -135,7 +138,7 @@ internal sealed class DictationController : IDisposable
     private void OnTick()
     {
         if (!_recording) return;
-        double elapsed = (Environment.TickCount64 - _recordingStartedAt) / 1000.0;
+        double elapsed = _time.GetElapsedTime(_recordingStartedAt).TotalSeconds;
         double remaining = _settings.MaxRecordingSeconds - elapsed;
         if (remaining <= 0)
         {
@@ -241,7 +244,7 @@ internal sealed class DictationController : IDisposable
                 _overlay.ShowStatus(OverlayKind.Info, "인식된 말이 없음", autoHide: TimeSpan.FromSeconds(1.5));
                 return;
             }
-            ShowPasteResult(await _paster.PasteAsync(text, _settings.Paste));
+            ShowPasteResult(await _output.PasteAsync(text, _settings.Paste));
         }
         catch (Exception ex)
         {
@@ -278,17 +281,17 @@ internal sealed class DictationController : IDisposable
     private void StopTimers()
     {
         _recording = false;
-        _tick.Stop();
+        _tick.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }
 
     public Hotkey Hotkey => _hotkey;
 
     /// <summary>녹음 장치 목록. 실패하면 빈 목록 (메뉴·설정 창이 열리지 않는 일이 없게).</summary>
-    public static IReadOnlyList<AudioDevice> SafeListMicrophones()
+    public IReadOnlyList<AudioDevice> SafeListMicrophones()
     {
         try
         {
-            return AudioDevices.ListCapture();
+            return _microphones.ListCapture();
         }
         catch (Exception ex)
         {
@@ -666,10 +669,10 @@ internal sealed class DictationController : IDisposable
 
     public void Dispose()
     {
-        _tick.Stop();
+        _tick.Dispose();
         Invite?.Cancel();
         _recorder.Dispose();
     }
 }
 
-internal enum UnpairOutcome { Removed, Outdated, Unreachable }
+public enum UnpairOutcome { Removed, Outdated, Unreachable }

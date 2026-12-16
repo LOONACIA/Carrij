@@ -16,5 +16,5 @@ public class MicrophoneResolveTests
     [InlineData("old-id", "USB Mic", "id-a")]
     [InlineData("gone", "Gone Mic", null)]
     public void Saved_microphone_resolves_by_id_then_name(string? id, string? name, string? expected) =>
-        Assert.Equal(expected, AudioDevices.Resolve(new MicrophoneSettings { Id = id, Name = name }, Active)?.Id);
+        Assert.Equal(expected, AudioDeviceResolver.Resolve(new MicrophoneSettings { Id = id, Name = name }, Active)?.Id);
 }

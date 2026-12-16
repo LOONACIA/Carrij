@@ -8,7 +8,7 @@ using Forms = System.Windows.Forms;
 namespace Voxt.UI;
 
 /// <summary>트레이 아이콘과 그 메뉴(UI/TrayFlyout: 설정·종료).</summary>
-internal sealed class TrayIcon : IDisposable
+internal sealed class TrayIcon : IDisposable, ITrayStatus
 {
     private readonly Forms.NotifyIcon _icon = new();
     private readonly TrayFlyout _flyout;

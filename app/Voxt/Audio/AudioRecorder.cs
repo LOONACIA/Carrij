@@ -4,19 +4,12 @@ using NAudio.Wave;
 
 namespace Voxt.Audio;
 
-internal sealed class RecorderException(string message, Exception? inner = null) : Exception(message, inner);
-
-internal sealed record RecordedAudio(float[] Samples, int SampleRate)
-{
-    public double DurationSeconds => SampleRate == 0 ? 0 : (double)Samples.Length / SampleRate;
-}
-
 /// <summary>
 /// 설정한 마이크(없으면 Windows 기본 입력 장치)를 녹음할 때마다 새로 연다 (WASAPI 공유 모드).
 /// 캡처 형식 그대로 mono float로 모으고, 16kHz 변환은 녹음이 끝난 뒤에 한다.
 /// </summary>
 /// <param name="keepSamples">false면 음량만 알리고 소리는 모으지 않는다 (설정 창의 마이크 테스트).</param>
-internal sealed class AudioRecorder(bool keepSamples = true) : IDisposable
+internal sealed class AudioRecorder(bool keepSamples = true) : IAudioRecorder
 {
     private const int LevelIntervalMs = 50;
 

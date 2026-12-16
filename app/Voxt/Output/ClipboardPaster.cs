@@ -6,16 +6,12 @@ using Voxt.Native;
 
 namespace Voxt.Output;
 
-internal enum PasteOutcome { Pasted, CopiedOnly, Failed }
-
-internal sealed record PasteResult(PasteOutcome Outcome, string Message);
-
 /// <summary>
 /// 클립보드를 거쳐 지금 포커스된 창에 붙여넣는다.
 /// 원래 클립보드(텍스트·이미지·파일 목록)를 백업했다가, 그사이 아무도 클립보드를 바꾸지 않았을 때만 되돌린다.
 /// 넣는 텍스트는 Win+V 기록과 클라우드 동기화에서 제외한다. UI 스레드에서 쓴다.
 /// </summary>
-internal sealed class ClipboardPaster : IDisposable
+internal sealed class ClipboardPaster : IDisposable, ITextOutput
 {
     private const int OpenRetries = 10;
     private const int OpenRetryDelayMs = 20;

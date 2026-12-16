@@ -8,7 +8,7 @@ namespace Voxt.Input;
 /// 저수준 키보드 훅. 전용 스레드의 메시지 루프에서 돌고, 콜백은 상태 머신만 갱신한 뒤 동작을 넘긴다.
 /// 콜백이 늦으면 Windows가 훅을 알리지 않고 제거하므로(Windows 7 이후), 주기적으로·절전 복귀 때 다시 등록한다.
 /// </summary>
-internal sealed class KeyboardHook : IDisposable
+internal sealed class KeyboardHook : IHotkeySource
 {
     private const uint WM_APP_SEND_MASK = Win32.WM_APP + 1;
     private const uint WM_APP_REINSTALL = Win32.WM_APP + 2;

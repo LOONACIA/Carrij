@@ -2,8 +2,6 @@ using NAudio.CoreAudioApi;
 
 namespace Voxt.Audio;
 
-internal sealed record AudioDevice(string Id, string Name);
-
 /// <summary>녹음 장치 목록과 선택한 장치 열기.</summary>
 internal static class AudioDevices
 {
@@ -27,17 +25,6 @@ internal static class AudioDevices
         using var enumerator = new MMDeviceEnumerator();
         if (!enumerator.TryGetDefaultAudioEndpoint(DataFlow.Capture, Role.Console, out var device) || device is null) return null;
         using (device) return new AudioDevice(device.ID, device.FriendlyName);
-    }
-
-    /// <summary>
-    /// 설정한 장치가 <paramref name="active"/> 중 어느 장치로 열리는지. <see cref="Open"/>과 같은 규칙(ID, 없으면 같은 이름)이다.
-    /// 기본 장치로 대신 녹음하게 되거나 기본 장치를 골랐으면 null.
-    /// </summary>
-    public static AudioDevice? Resolve(MicrophoneSettings? choice, IReadOnlyList<AudioDevice> active)
-    {
-        if (choice is not { Id: { Length: > 0 } id }) return null;
-        return active.FirstOrDefault(d => d.Id == id)
-            ?? (choice.Name is { Length: > 0 } name ? active.FirstOrDefault(d => string.Equals(d.Name, name, StringComparison.Ordinal)) : null);
     }
 
     /// <summary>

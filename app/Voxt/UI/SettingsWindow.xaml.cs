@@ -23,8 +23,8 @@ internal partial class SettingsWindow : Window
     private const string NoHookHint = "단축키가 등록되지 않아 받아쓸 수 없습니다 · '다시 등록'을 눌러 보세요";
 
     private readonly SettingsService _service;
-    private readonly DictationController _controller;
-    private readonly Func<KeyboardHook?> _hook;
+    private readonly DictationService _controller;
+    private readonly Func<IHotkeySource?> _hook;
     private readonly Func<string?> _retryHook;
     private readonly Autostart _autostart;
     private readonly Action<bool> _setAutostart;
@@ -44,7 +44,7 @@ internal partial class SettingsWindow : Window
 
     /// <param name="hook">지금의 키보드 훅. 등록에 실패했으면 null.</param>
     /// <param name="retryHook">훅을 다시 건다. 성공하면 null, 실패하면 이유.</param>
-    public SettingsWindow(SettingsService service, DictationController controller, Func<KeyboardHook?> hook, Func<string?> retryHook,
+    public SettingsWindow(SettingsService service, DictationService controller, Func<IHotkeySource?> hook, Func<string?> retryHook,
         Autostart autostart, Action<bool> setAutostart, Action openSettingsFile, Action restartServer, Action openLogs, BitmapSource? icon,
         Updater? updater = null, Action? applyUpdate = null, Action? checkUpdate = null)
     {
@@ -181,7 +181,7 @@ internal partial class SettingsWindow : Window
     private void OnSettingsChanged() => Dispatcher.BeginInvoke(() =>
     {
         RefreshValues();
-        if (!MicContains(Settings.Microphone.Id) && AudioDevices.Resolve(Settings.Microphone, _activeMics) is null) RefreshMicrophones();
+        if (!MicContains(Settings.Microphone.Id) && AudioDeviceResolver.Resolve(Settings.Microphone, _activeMics) is null) RefreshMicrophones();
         else SelectMicrophone();
         if (_micTest is null) ShowMicStatus();
     });
@@ -622,7 +622,7 @@ internal partial class SettingsWindow : Window
         _loading = true;
         try
         {
-            var devices = _activeMics = DictationController.SafeListMicrophones();
+            var devices = _activeMics = _controller.SafeListMicrophones();
             string? defaultName = null;
             try
             {
@@ -640,7 +640,7 @@ internal partial class SettingsWindow : Window
             });
             foreach (var device in devices) MicCombo.Items.Add(new ComboBoxItem { Content = device.Name, Tag = device });
             var chosen = Settings.Microphone;
-            if (chosen.Id is not null && AudioDevices.Resolve(chosen, devices) is null)
+            if (chosen.Id is not null && AudioDeviceResolver.Resolve(chosen, devices) is null)
             {
                 // 연결이 끊긴 장치는 그대로 선택해 두되 표시만 한다 (녹음은 기본 장치로, 아래 안내에 적는다)
                 MicCombo.Items.Add(new ComboBoxItem
@@ -665,7 +665,7 @@ internal partial class SettingsWindow : Window
         try
         {
             // 녹음기와 같은 규칙으로 고른다: USB 포트를 바꿔 ID만 달라진 장치는 같은 이름의 장치로 보인다
-            var id = AudioDevices.Resolve(Settings.Microphone, _activeMics)?.Id ?? Settings.Microphone.Id;
+            var id = AudioDeviceResolver.Resolve(Settings.Microphone, _activeMics)?.Id ?? Settings.Microphone.Id;
             MicCombo.SelectedItem = MicCombo.Items.OfType<ComboBoxItem>()
                 .FirstOrDefault(i => id is null ? i.Tag is null : (i.Tag as AudioDevice)?.Id == id);
         }
@@ -691,7 +691,7 @@ internal partial class SettingsWindow : Window
     private void ShowMicStatus()
     {
         var chosen = Settings.Microphone;
-        bool fallback = chosen.Id is not null && AudioDevices.Resolve(chosen, _activeMics) is null;
+        bool fallback = chosen.Id is not null && AudioDeviceResolver.Resolve(chosen, _activeMics) is null;
         ShowMicHint(fallback ? $"고른 마이크({chosen.Name ?? "알 수 없는 장치"})가 연결돼 있지 않아 기본 마이크로 녹음합니다" : "",
             warning: fallback);
     }

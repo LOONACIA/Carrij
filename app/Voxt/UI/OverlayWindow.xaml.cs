@@ -8,13 +8,11 @@ using Voxt.Native;
 
 namespace Voxt.UI;
 
-internal enum OverlayKind { Recording, Working, Success, Info, Warning, Error }
-
 /// <summary>
 /// 포커스된 창이 있는 모니터의 하단 중앙에 뜨는 상태 표시. 포커스를 뺏지 않고 클릭도 아래 창으로 통과시킨다.
 /// 문구 없이 부르면 그림으로 보인다: 녹음은 숨 쉬는 빨간 점, 변환은 써 내려가는 잉크 줄, 성공은 빨간 펜 체크.
 /// </summary>
-internal partial class OverlayWindow : Window
+internal partial class OverlayWindow : Window, IOverlay
 {
     // 종이 위 잉크 색 (설정 창의 밝은 종이 색과 같음, UI/Paper.cs)
     private static readonly Brush Red = Frozen(Paper.RibbonRed.R, Paper.RibbonRed.G, Paper.RibbonRed.B);

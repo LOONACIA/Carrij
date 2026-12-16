@@ -172,8 +172,8 @@ public static class Program
                         Snap(page, File());
                         // "명령 복사"를 누른 뒤: 기다리기는 돌리지 않고(실제 서버에 보내지 않게) 명령과 남은 시간만 보인다
                         var f = BindingFlags.NonPublic | BindingFlags.Instance;
-                        var controller = (DictationController)typeof(SettingsWindow).GetField("_controller", f)!.GetValue(w)!;
-                        typeof(DictationController).GetField("<Invite>k__BackingField", f)!
+                        var controller = (DictationService)typeof(SettingsWindow).GetField("_controller", f)!.GetValue(w)!;
+                        typeof(DictationService).GetField("<Invite>k__BackingField", f)!
                             .SetValue(controller, new ServerInvite((_, _, _) => throw new InvalidOperationException(),
                                 _ => Task.FromResult<IReadOnlyList<DiscoveredServer>>([])));
                         typeof(SettingsWindow).GetField("_inviteOpen", f)!.SetValue(w, true);
@@ -306,8 +306,8 @@ public static class Program
         var server = new ServerHost(settings.Server, client, new JobObjectLauncher(), discovery);
         var hotkey = Hotkey.Parse(settings.Hotkey);
         var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs);
-        var controller = new DictationController(service, machine, hotkey, server, discovery, client, new AudioRecorder(), new ClipboardPaster(),
-            new OverlayWindow(), HiddenTray(), Dispatcher.CurrentDispatcher);
+        var controller = new DictationService(service, machine, hotkey, server, discovery, client, new AudioRecorder(), new WasapiMicrophones(), new ClipboardPaster(),
+            new OverlayWindow(), HiddenTray(), new WpfDispatcher(Dispatcher.CurrentDispatcher));
         // 단축키 훅은 걸지 않는다 (미리보기에서 키보드를 가로채지 않게): 맨 위 카드는 "등록되지 않음" 안내를 보인다
         var w = new SettingsWindow(service, controller, () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
             new Autostart(@"C:\voxt-preview\voxt.exe", @"Software\voxt-preview"),
@@ -368,7 +368,7 @@ public static class Program
     private static void SetServerStatus(SettingsWindow w, ServerStatus status)
     {
         var controller = typeof(SettingsWindow).GetField("_controller", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(w)!;
-        var server = (ServerHost)typeof(DictationController).GetField("_server", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(controller)!;
+        var server = (ServerHost)typeof(DictationService).GetField("_server", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(controller)!;
         typeof(ServerHost).GetProperty(nameof(ServerHost.Status))!.SetValue(server, status);
         w.RefreshModelLock();
     }
