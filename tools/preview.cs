@@ -9,6 +9,7 @@
 //   local    설정 창, 이 PC 서버. 세부 조정을 펼쳐 맨 아래까지
 //   remote   설정 창, 원격 서버에 연결해 둔 상태. 서버 카드를 펼친 모습
 //   pending  "원격 서버"를 골랐지만 아직 페어링하지 않은 상태
+//   status   설정 창 맨 위 카드의 서버 상태: 이 PC 서버가 모델을 받는 중, 준비됨, 오류
 //   caption  제목 표시줄 단추의 올림·누름 (닫기 포함)
 //   tray     트레이 메뉴
 //   overlay  오버레이의 상태들 (녹음·받아쓰는 중·붙여넣음·안내·주의·오류). 테마와 관계없이 한 색이라 테마 이름이 붙지 않는다
@@ -50,7 +51,7 @@ namespace Voxt;
 
 public static class Program
 {
-    private static readonly string[] AllScenes = ["local", "remote", "pending", "caption", "tray", "overlay", "a11y"];
+    private static readonly string[] AllScenes = ["local", "remote", "pending", "status", "caption", "tray", "overlay", "a11y"];
     private static readonly string[] Themes = ["Light", "Dark"];
 
     [STAThread]
@@ -132,6 +133,21 @@ public static class Program
                         await Settle();
                         Snap(page, File());
                         break;
+                    case "status":
+                        // 서버를 띄우지 않고 ServerHost가 알리는 상태를 그대로 흉내 낸다 (앱의 StatusChanged 처리와 같은 순서)
+                        (string Step, ServerStatus Status)[] steps =
+                        [
+                            ("download", new(ServerState.Loading, "모델 받는 중 (1.2/2.3GB, 52%)")),
+                            ("ready", new(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "cpu")),
+                            ("error", new(ServerState.Error, "서버가 종료됐습니다 (코드 1). 모델 파일을 받지 못했습니다: 네트워크에 연결할 수 없음")),
+                        ];
+                        foreach (var (step, status) in steps)
+                        {
+                            SetServerStatus(w, status);
+                            await Settle();
+                            Snap(page, File(step));
+                        }
+                        break;
                     case "caption":
                         Caption(w, outDir, theme);
                         break;
@@ -182,6 +198,15 @@ public static class Program
         w.Show();
         await Settle(500);
         return w;
+    }
+
+    /// <summary>ServerHost의 상태를 바꾸고(이벤트는 받는 쪽이 없다) 설정 창을 새로 그린다.</summary>
+    private static void SetServerStatus(SettingsWindow w, ServerStatus status)
+    {
+        var controller = typeof(SettingsWindow).GetField("_controller", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(w)!;
+        var server = (ServerHost)typeof(DictationController).GetField("_server", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(controller)!;
+        typeof(ServerHost).GetProperty(nameof(ServerHost.Status))!.SetValue(server, status);
+        w.RefreshModelLock();
     }
 
     /// <summary>트레이 아이콘을 알림 영역에 띄우지 않는다 (메뉴 창만 필요).</summary>
