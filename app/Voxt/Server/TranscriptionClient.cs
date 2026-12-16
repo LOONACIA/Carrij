@@ -24,6 +24,10 @@ internal sealed class TranscriptionClient : IDisposable
     {
         UseProxy = false, // 127.0.0.1에 시스템 프록시를 쓰지 않는다
         ConnectTimeout = TimeSpan.FromSeconds(5),
+        // 서버가 닫은 연결을 다시 쓰면 요청이 실패한다 (변환 요청은 POST라 자동 재시도도 없음).
+        // 서버(uvicorn)가 쉬는 연결을 닫는 시간보다 짧게 잡아, 그 전에 이쪽에서 먼저 버린다.
+        // uvicorn 기본값은 5초, voxt 서버는 30초. 다른 OpenAI 호환 서버도 고려해 기본값보다 짧게.
+        PooledConnectionIdleTimeout = TimeSpan.FromSeconds(2),
     })
     {
         Timeout = Timeout.InfiniteTimeSpan, // 요청마다 CancellationToken으로 제한
