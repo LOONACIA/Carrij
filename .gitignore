@@ -13,3 +13,6 @@ obj/
 # 개인 음성 녹음과 그 인식 결과는 커밋하지 않음
 spike/samples/
 spike/results/
+
+# macOS
+.DS_Store
