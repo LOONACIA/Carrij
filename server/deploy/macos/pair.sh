@@ -5,4 +5,5 @@
 #   sh pair.sh --remove 이름  그 기기의 연결 끊기
 set -eu
 SERVER_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$SERVER_DIR"  # voxt_server는 설치된 패키지가 아니라 이 폴더에서 찾는다 (uv package = false)
 exec "$SERVER_DIR/.venv/bin/python" -m voxt_server pair "$@"
