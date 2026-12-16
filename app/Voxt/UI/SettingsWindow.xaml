@@ -276,8 +276,12 @@
                                 <Setter TargetName="Check" Property="StrokeDashOffset" Value="0" />
                                 <Setter TargetName="Check" Property="Opacity" Value="1" />
                             </Trigger>
+                            <!-- 다른 설정 때문에 쓰이지 않으면 켬/끔 대신 빈 칸과 '—': 저장된 값은 줄 설명이 알려 준다 -->
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.45" />
+                                <Setter TargetName="StateText" Property="Text" Value="—" />
+                                <Setter TargetName="StateText" Property="Foreground" Value="{DynamicResource InkFaint}" />
+                                <Setter TargetName="Check" Property="Opacity" Value="0" />
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource InkFaint}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -584,11 +588,10 @@
                                     Description="이보다 짧으면 실수로 누른 것으로 보고 버립니다">
                         <ui:Stepper x:Name="MinStepper" Minimum="0.2" Maximum="2" SmallChange="0.1" />
                     </ui:SettingCard>
-                    <ui:SettingCard Style="{StaticResource InnerRow}" Header="짧은 녹음 기준"
-                                    Description="언어가 '자동'일 때 이보다 짧으면 아래 언어로 받아씁니다">
+                    <ui:SettingCard x:Name="ShortCard" Style="{StaticResource InnerRow}" Header="짧은 녹음 기준">
                         <ui:Stepper x:Name="ShortStepper" Minimum="0" Maximum="10" SmallChange="0.5" />
                     </ui:SettingCard>
-                    <ui:SettingCard Style="{StaticResource InnerRow}" Header="짧은 녹음 언어">
+                    <ui:SettingCard x:Name="ShortLanguageCard" Style="{StaticResource InnerRow}" Header="짧은 녹음 언어">
                         <Border Style="{StaticResource SegmentGroup}">
                             <StackPanel x:Name="ShortLanguageSegments" Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource Segment}" Tag="ko" Content="한국어" />
@@ -596,8 +599,7 @@
                             </StackPanel>
                         </Border>
                     </ui:SettingCard>
-                    <ui:SettingCard Style="{StaticResource InnerRow}" Header="클립보드 되돌리기 전 대기"
-                                    Description="원래 클립보드 내용이 대신 붙여넣어지면 늘리세요">
+                    <ui:SettingCard x:Name="RestoreDelayCard" Style="{StaticResource InnerRow}" Header="클립보드 되돌리기 전 대기">
                         <ui:Stepper x:Name="RestoreStepper" Minimum="200" Maximum="3000" SmallChange="100" />
                     </ui:SettingCard>
                     <ui:SettingCard Style="{StaticResource InnerRow}" Header="나머지 설정"

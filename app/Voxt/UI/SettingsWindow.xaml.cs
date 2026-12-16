@@ -173,14 +173,7 @@ internal partial class SettingsWindow : Window
             SetStepper(ShortStepper, Settings.ShortClipSeconds);
             Select(ShortLanguageSegments, Settings.ShortClipLanguage);
             SetStepper(RestoreStepper, Settings.Paste.RestoreDelayMs);
-            // 바로 붙여넣기를 끄면 받아쓴 내용을 클립보드에 남겨 두므로 되돌리기는 쓰이지 않는다 (값은 그대로 둔다)
-            bool autoPaste = Settings.Paste.AutoPaste;
-            RestoreCard.IsEnabled = autoPaste;
-            RestoreCard.Opacity = autoPaste ? 1 : 0.5;
-            RestoreCard.Description = autoPaste
-                ? "붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다"
-                : "바로 붙여넣기를 켜야 쓸 수 있습니다";
-            RestoreStepper.IsEnabled = autoPaste && Settings.Paste.RestoreClipboard;
+            RefreshDependentRows();
         }
         finally
         {
@@ -195,6 +188,41 @@ internal partial class SettingsWindow : Window
         };
         RefreshModelLock();
         RefreshAutostart();
+    }
+
+    /// <summary>
+    /// 다른 설정 때문에 쓰이지 않는 줄은 흐리게 하고 설명에 그 이유를 쓴다. 값은 그대로 두어 다시 쓰이게 되면 원래대로.
+    /// </summary>
+    private void RefreshDependentRows()
+    {
+        // 바로 붙여넣기를 끄면 받아쓴 내용을 클립보드에 남겨 두므로 되돌리기는 쓰이지 않는다
+        bool autoPaste = Settings.Paste.AutoPaste;
+        bool restore = Settings.Paste.RestoreClipboard;
+        SetRow(RestoreCard, autoPaste ? null
+                : restore ? "바로 붙여넣기를 켜야 쓰입니다 · 켜면 다시 되돌립니다" : "바로 붙여넣기를 켜야 쓸 수 있습니다",
+            "붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다");
+        SetRow(RestoreDelayCard, !autoPaste ? "바로 붙여넣기를 켜야 쓰입니다" : !restore ? "원래 클립보드 되돌리기를 켜야 쓰입니다" : null,
+            "원래 클립보드 내용이 대신 붙여넣어지면 늘리세요");
+
+        // 짧은 녹음 설정은 언어가 '자동'일 때만, 언어는 기준이 '끔'이 아니고 최소 녹음 길이보다 길 때만 쓰인다
+        bool auto = string.Equals(Settings.Language, "auto", StringComparison.OrdinalIgnoreCase);
+        double shortClip = Settings.ShortClipSeconds;
+        SetRow(ShortCard, auto ? null : "언어가 '자동'일 때만 쓰입니다",
+            "언어가 '자동'일 때 이보다 짧으면 아래 언어로 받아씁니다");
+        SetRow(ShortLanguageCard,
+            !auto ? "언어가 '자동'일 때만 쓰입니다"
+            : shortClip <= 0 ? "짧은 녹음 기준이 '끔'이라 쓰이지 않습니다"
+            : shortClip <= Settings.MinRecordingSeconds ? "짧은 녹음 기준이 최소 녹음 길이보다 짧아 쓰이지 않습니다"
+            : null,
+            "");
+    }
+
+    /// <param name="disabledReason">쓰이지 않는 이유. null이면 쓰인다.</param>
+    private static void SetRow(SettingCard row, string? disabledReason, string description)
+    {
+        row.IsEnabled = disabledReason is null;
+        row.Opacity = disabledReason is null ? 1 : 0.5;
+        row.Description = disabledReason ?? description;
     }
 
     private string LanguageDescription() => Settings.Language.ToLowerInvariant() switch
