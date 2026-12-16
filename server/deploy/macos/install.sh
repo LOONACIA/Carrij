@@ -73,6 +73,14 @@ plutil -lint "$TMP" >/dev/null
 sudo install -m 644 -o root -g wheel "$TMP" "$PLIST"
 rm -f "$TMP"
 sudo launchctl bootout "system/$LABEL" 2>/dev/null || true
+# bootout은 서비스가 다 내려가기 전에 돌아온다. 그 사이에 bootstrap하면 "5: Input/output error"로 실패한다.
+# launchd는 SIGTERM 뒤 20초 기다렸다 SIGKILL하므로 넉넉히 30초까지 기다린다
+i=0
+while launchctl print "system/$LABEL" >/dev/null 2>&1; do
+  i=$((i + 1))
+  [ "$i" -le 30 ] || { echo "이전 서비스가 30초 안에 내려가지 않았습니다. 잠시 뒤 다시 실행하세요." >&2; exit 1; }
+  sleep 1
+done
 sudo launchctl bootstrap system "$PLIST"
 
 echo "== 4/4 잠자기 끄기 (sudo pmset): 잠자기·디스크 잠자기 끔, 정전 후 자동 켜짐"
