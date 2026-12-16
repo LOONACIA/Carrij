@@ -230,6 +230,7 @@ internal sealed class DictationController : IDisposable
             long id = ++_requestCounter;
 
             TranscriptionResult result;
+            var roundTrip = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 result = await _client.TranscribeAsync(endpoint, wav, language, _settings.TranscriptMode, id.ToString(), timeout, CancellationToken.None);
@@ -243,7 +244,7 @@ internal sealed class DictationController : IDisposable
             }
             if (id != _requestCounter) return; // 만료된 요청의 응답은 버린다
 
-            Log.Info($"변환 완료 (요청 {id}): 오디오 {duration:0.0}초, 처리 {result.ProcessingMs}ms, language={language}, {result.Text.Length}자");
+            Log.Info($"변환 완료 (요청 {id}): 오디오 {duration:0.0}초, 처리 {result.ProcessingMs}ms, 왕복 {roundTrip.ElapsedMilliseconds}ms, WAV {wav.Length / 1024}KB, language={language}, {result.Text.Length}자");
             var text = result.Text.Trim();
             if (text.Length == 0)
             {
