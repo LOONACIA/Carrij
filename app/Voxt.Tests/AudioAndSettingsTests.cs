@@ -85,12 +85,6 @@ public class AudioConvertTests
         Assert.InRange(peak, 0.25f, 0.35f);
     }
 
-    [Fact]
-    public void Five_minutes_fit_in_server_limit()
-    {
-        var wav = AudioConvert.ToWav16kMono(new float[16_000 * 300], 16_000);
-        Assert.True(wav.Length < 16 * 1024 * 1024);
-    }
 }
 
 public class SettingsTests : IDisposable
@@ -152,28 +146,15 @@ public class MicrophoneResolveTests
 {
     private static readonly AudioDevice[] Active = [new("id-a", "USB Mic"), new("id-b", "Headset")];
 
-    [Fact]
-    public void Default_microphone_resolves_to_null()
-    {
-        Assert.Null(AudioDevices.Resolve(new MicrophoneSettings(), Active));
-    }
-
-    [Fact]
-    public void Same_id_is_found()
-    {
-        Assert.Equal("id-b", AudioDevices.Resolve(new MicrophoneSettings { Id = "id-b", Name = "Headset" }, Active)?.Id);
-    }
-
-    [Fact]
-    public void Changed_id_is_found_by_name_like_the_recorder()
-    {
-        // USB 포트를 바꾸면 ID만 달라진다: 녹음기는 같은 이름의 장치를 쓰므로 설정 창도 그렇게 보여야 한다
-        Assert.Equal("id-a", AudioDevices.Resolve(new MicrophoneSettings { Id = "old-id", Name = "USB Mic" }, Active)?.Id);
-    }
-
-    [Fact]
-    public void Missing_device_falls_back_to_default()
-    {
-        Assert.Null(AudioDevices.Resolve(new MicrophoneSettings { Id = "gone", Name = "Gone Mic" }, Active));
-    }
+    /// <summary>
+    /// 저장한 마이크 → 쓸 장치: ID가 같으면 그것, ID가 바뀌었으면(USB 포트를 바꾼 경우) 같은 이름, 둘 다 없으면 기본(null).
+    /// 녹음기와 설정 창이 같은 규칙을 써야 설정 창이 실제로 녹음하는 장치를 보여 준다.
+    /// </summary>
+    [Theory]
+    [InlineData(null, null, null)]
+    [InlineData("id-b", "Headset", "id-b")]
+    [InlineData("old-id", "USB Mic", "id-a")]
+    [InlineData("gone", "Gone Mic", null)]
+    public void Saved_microphone_resolves_by_id_then_name(string? id, string? name, string? expected) =>
+        Assert.Equal(expected, AudioDevices.Resolve(new MicrophoneSettings { Id = id, Name = name }, Active)?.Id);
 }

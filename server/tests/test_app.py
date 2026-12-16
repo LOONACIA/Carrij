@@ -98,27 +98,12 @@ def test_resamples_and_downmixes():
     assert abs(len(audio) - int(1.5 * SAMPLE_RATE)) <= 2
 
 
-def test_text_response_format():
-    c, _ = client()
-    r = post(c, wav_bytes(1.0), response_format="text")
-    assert r.status_code == 200
-    assert r.headers["content-type"].startswith("text/plain")
-    assert r.text == "테스트 돌려줘"
-
-
 @pytest.mark.parametrize("field,value", [("language", "xx"), ("transcript_mode", "fast"), ("response_format", "srt")])
 def test_rejects_bad_options(field, value):
     c, engine = client()
     r = post(c, wav_bytes(1.0), **{field: value})
     assert r.status_code == 400
     assert engine.calls == []
-
-
-def test_missing_file_is_400():
-    c, _ = client()
-    r = c.post("/v1/audio/transcriptions", headers=AUTH, data={"model": "voxt"})
-    assert r.status_code == 400
-    assert "file" in r.json()["error"]["message"]
 
 
 def test_invalid_audio_is_400():

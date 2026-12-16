@@ -21,10 +21,11 @@ uv run python -m voxt_server --model fake --no-auth   # 모델 없이 1초 만�
 ```powershell
 dotnet test app                                              # 앱 테스트
 dotnet build app/Voxt -c Release                             # 실행 파일: app/Voxt/bin/Release/net10.0-windows/voxt.exe
-$env:VOXT_E2E='1'; dotnet test app --filter ServerIntegration  # 실제 모델로 서버 시작·변환·종료 (느림)
+$env:VOXT_E2E_MODEL='2.0'; $env:VOXT_E2E_WAV='<말소리.wav>'; dotnet test app --filter ServerIntegration  # 서버 시작·종료를 실제 모델로 (기본은 가짜 모델, 느림)
 dotnet run tools/preview.cs -- <출력 폴더> [장면...]           # 화면 미리보기 PNG (장면은 파일 머리말)
 ```
 
+- 앱 테스트는 서버 프로세스를 실제로 띄우므로 `server/.venv`가 있어야 한다 (`server/`에서 `uv sync`)
 - 사용자가 voxt를 실행해 두었으면 `bin/`의 exe가 잠겨 빌드가 실패한다. 테스트는 `-o <임시 폴더>`로 다른 곳에 빌드하고, 사용자의 voxt를 함부로 끄지 않는다
 
 ## 검증
@@ -42,6 +43,7 @@ dotnet run tools/preview.cs -- <출력 폴더> [장면...]           # 화면 �
   - 저장과 데이터 손실: 설정 저장, 서버 상태 폴더(`devices.json` 등)
   - 상태 머신 불변식: 단축키 상태 머신, 녹음 중 바꾸기 막기
   - 운영체제별 경로: 서버 상태 폴더(Windows·macOS)
+  - 프로세스 수명: 앱이 끝나거나 서버를 다시 시작하면 서버 프로세스 트리가 남지 않는다 (가짜 모델로)
 - 테스트는 실제 코드를 부르고 가짜(mock)는 최소로, 기대값은 직접 적고, 고친 것을 되돌리면 실패해야 한다. 예시 여러 개보다 불변식 하나
 - UI 동작("이 단추를 누르면 …"), 이벤트 연결, 가짜 호출 확인, 문구, 상수, 시간 간격은 테스트하지 않는다. 손대는 김에 이런 테스트를 만나면 고치지 말고 지운다
 

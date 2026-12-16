@@ -1,127 +1,128 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using Voxt.Audio;
 using Voxt.Server;
 using Xunit.Abstractions;
 
 namespace Voxt.Tests;
 
 /// <summary>
-/// 실제 모델로 서버를 띄우는 통합 테스트. 오래 걸리므로 VOXT_E2E=1일 때만 실행한다.
-/// 모델: VOXT_E2E_MODEL (기본 2.0)
+/// 실제 서버 프로세스를 띄워, 앱이 끝나거나 다시 시작할 때 서버 프로세스 트리가 남지 않는지 본다
+/// (남으면 모델이 GPU 메모리를 계속 쥐고 있다). server/.venv가 필요하다 (`uv sync`).
+/// 모델은 VOXT_E2E_MODEL, 기본은 곧바로 뜨는 가짜(fake). 실제 모델로: <c>$env:VOXT_E2E_MODEL='2.0'; $env:VOXT_E2E_WAV='말소리.wav'</c>
 /// </summary>
 public class ServerIntegrationTests(ITestOutputHelper output)
 {
-    private static readonly bool Enabled = Environment.GetEnvironmentVariable("VOXT_E2E") == "1";
+    private static readonly string Model = Environment.GetEnvironmentVariable("VOXT_E2E_MODEL") ?? "fake";
 
     [Fact]
     public async Task Server_starts_transcribes_and_dies_with_its_job()
     {
-        if (!Enabled) return;
-
-        var serverDir = ServerHost.FindServerDirectory(null);
-        Assert.NotNull(serverDir);
-        var sample = Path.Combine(Path.GetDirectoryName(serverDir)!, "spike", "samples", "negation.wav");
-        Assert.True(File.Exists(sample), sample);
-
-        var settings = new ServerSettings { Model = Environment.GetEnvironmentVariable("VOXT_E2E_MODEL") ?? "2.0" };
+        var settings = new ServerSettings { Model = Model, Directory = ServerDir() };
         using var client = new TranscriptionClient();
         var host = new ServerHost(settings, client);
-        var ready = new TaskCompletionSource<ServerStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
-        host.StatusChanged += s =>
-        {
-            if (s.State is ServerState.Ready or ServerState.Error) ready.TrySetResult(s);
-        };
         var sw = Stopwatch.StartNew();
-        host.Start();
-        var status = await ready.Task.WaitAsync(TimeSpan.FromMinutes(5));
+        var status = await StartAsync(host, () => host.Start());
         Assert.True(status.State == ServerState.Ready, status.Message);
-        var startup = sw.Elapsed;
-
         var pids = host.ProcessIds;
         Assert.NotEmpty(pids);
         var endpoint = host.Endpoint!;
 
-        // 토큰이 없으면 거부
+        // 실행별 토큰이 없으면 거부
         using (var raw = new HttpClient())
         {
             var r = await raw.GetAsync(new Uri(endpoint.BaseUri, "health"));
             Assert.Equal(System.Net.HttpStatusCode.Unauthorized, r.StatusCode);
         }
 
-        var wav = await File.ReadAllBytesAsync(sample);
-        var result = await client.TranscribeAsync(endpoint, wav, "auto", "clean", "e2e", TimeSpan.FromSeconds(60), CancellationToken.None);
-        Assert.Contains("하지 마", result.Text);
-        output.WriteLine($"시작 {startup.TotalSeconds:0.0}초, 프로세스 {string.Join(",", pids)}, 결과: {result.Text} ({result.ProcessingMs}ms)");
+        var result = await client.TranscribeAsync(endpoint, await SampleAsync(), "auto", "clean", "e2e",
+            TimeSpan.FromSeconds(60), CancellationToken.None);
+        Assert.NotEmpty(result.Text);
+        output.WriteLine($"{Model}: 준비 {sw.Elapsed.TotalSeconds:0.0}초, 프로세스 {string.Join(",", pids)}, 결과: {result.Text}");
 
         host.Dispose();
-        await Task.Delay(3000);
-        foreach (var pid in pids)
-        {
-            bool alive;
-            try
-            {
-                using var p = Process.GetProcessById(pid);
-                alive = !p.HasExited;
-            }
-            catch (ArgumentException)
-            {
-                alive = false;
-            }
-            Assert.False(alive, $"PID {pid}가 남아 있음");
-        }
+        await AssertAllExitedAsync(pids);
         await Assert.ThrowsAnyAsync<HttpRequestException>(() => client.GetHealthAsync(endpoint, CancellationToken.None));
     }
 
-    /// <summary>트레이의 모델 전환과 같은 경로: 설정을 바꾸고 Restart → 새 모델로 준비, 옛 프로세스는 종료.</summary>
+    /// <summary>모델을 바꿀 때의 경로: Restart → 새 프로세스가 준비되고 옛 프로세스 트리는 종료.</summary>
     [Fact]
-    public async Task Model_switch_restarts_with_new_model_and_kills_old_tree()
+    public async Task Restart_replaces_the_process_tree()
     {
-        if (!Enabled) return;
-
-        var settings = new ServerSettings { Model = "2.0" };
+        var settings = new ServerSettings { Model = Model, Directory = ServerDir() };
         using var client = new TranscriptionClient();
         using var host = new ServerHost(settings, client);
-        var states = new List<ServerStatus>();
-        TaskCompletionSource<ServerStatus> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        host.StatusChanged += s =>
-        {
-            lock (states) states.Add(s);
-            if (s.State is ServerState.Ready or ServerState.Error) ready.TrySetResult(s);
-        };
-        host.Start();
-        var first = await ready.Task.WaitAsync(TimeSpan.FromMinutes(5));
+        var first = await StartAsync(host, () => host.Start());
         Assert.True(first.State == ServerState.Ready, first.Message);
-        Assert.EndsWith("2.0", first.Model);
         var oldPids = host.ProcessIds;
 
-        ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sw = Stopwatch.StartNew();
-        settings.Model = "nano";
-        host.Restart();
-        var second = await ready.Task.WaitAsync(TimeSpan.FromMinutes(5));
+        var second = await StartAsync(host, () => host.Restart());
         Assert.True(second.State == ServerState.Ready, second.Message);
-        Assert.EndsWith("nano", second.Model);
-        output.WriteLine($"전환 {sw.Elapsed.TotalSeconds:0.0}초, {first.Model} → {second.Model} ({second.Device})");
-
-        foreach (var pid in oldPids)
-        {
-            bool alive;
-            try
-            {
-                using var p = Process.GetProcessById(pid);
-                alive = !p.HasExited;
-            }
-            catch (ArgumentException)
-            {
-                alive = false;
-            }
-            Assert.False(alive, $"옛 서버 PID {pid}가 남아 있음");
-        }
         Assert.DoesNotContain(host.ProcessIds, oldPids.Contains);
+        await AssertAllExitedAsync(oldPids);
 
-        var sample = Path.Combine(Path.GetDirectoryName(ServerHost.FindServerDirectory(null))!, "spike", "samples", "short_git.wav");
-        var result = await client.TranscribeAsync(host.Endpoint!, await File.ReadAllBytesAsync(sample), "ko", "clean", "e2e-switch",
+        var result = await client.TranscribeAsync(host.Endpoint!, await SampleAsync(), "ko", "clean", "e2e-restart",
             TimeSpan.FromSeconds(60), CancellationToken.None);
-        output.WriteLine($"nano 결과: {result.Text}");
         Assert.NotEmpty(result.Text);
+    }
+
+    private static async Task<ServerStatus> StartAsync(ServerHost host, Action start)
+    {
+        var ready = new TaskCompletionSource<ServerStatus>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnStatus(ServerStatus s)
+        {
+            if (s.State is ServerState.Ready or ServerState.Error) ready.TrySetResult(s);
+        }
+        host.StatusChanged += OnStatus;
+        try
+        {
+            start();
+            return await ready.Task.WaitAsync(TimeSpan.FromMinutes(5));
+        }
+        finally
+        {
+            host.StatusChanged -= OnStatus;
+        }
+    }
+
+    /// <summary>저장소의 server 폴더 (테스트를 다른 폴더에 빌드해도(-o) 찾도록 이 소스 파일 위치에서).</summary>
+    private static string ServerDir([CallerFilePath] string source = "") =>
+        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "server"));
+
+    /// <summary>
+    /// 가짜 모델은 2초짜리 소리를 만들어 보낸다. 실제 모델은 말소리가 필요해 VOXT_E2E_WAV에 녹음 파일 경로를 준다.
+    /// </summary>
+    private static async Task<byte[]> SampleAsync()
+    {
+        if (Model == "fake")
+            return AudioConvert.ToWav16kMono([.. Enumerable.Range(0, 32_000).Select(i => 0.2f * MathF.Sin(i * 0.17f))], 16_000);
+        var wav = Environment.GetEnvironmentVariable("VOXT_E2E_WAV");
+        Assert.True(File.Exists(wav), "실제 모델로 돌릴 때는 VOXT_E2E_WAV에 말소리 WAV 경로를 준다");
+        return await File.ReadAllBytesAsync(wav!);
+    }
+
+    private static async Task AssertAllExitedAsync(IReadOnlyCollection<int> pids)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        var alive = pids.Where(IsAlive).ToList();
+        while (alive.Count > 0 && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(200);
+            alive = alive.Where(IsAlive).ToList();
+        }
+        Assert.True(alive.Count == 0, $"남아 있는 서버 프로세스: {string.Join(",", alive)}");
+    }
+
+    private static bool IsAlive(int pid)
+    {
+        try
+        {
+            using var p = Process.GetProcessById(pid);
+            return !p.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 }

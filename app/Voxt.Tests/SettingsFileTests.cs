@@ -94,7 +94,7 @@ public class JsonValuePatcherTests
     }
 }
 
-public class TraySettingsTests : IDisposable
+public class SettingsSaveTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "voxt-tests-" + Guid.NewGuid().ToString("N"));
 

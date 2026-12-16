@@ -134,20 +134,16 @@ public class SettingsServiceTests : IDisposable
     private string FilePath => Path.Combine(_dir, "settings.json");
 
     [Fact]
-    public void Set_applies_saves_and_notifies()
+    public void Set_applies_and_saves_keeping_comments()
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(FilePath, "{\n  // 메모\n  \"hotkey\": [\"Ctrl\", \"Win\"],\n  \"paste\": { \"restoreDelayMs\": 500 }\n}");
         var service = new SettingsService(SettingsStore.Load(FilePath, out _), FilePath, TimeSpan.Zero);
-        int changed = 0;
-        service.Changed += () => changed++;
-
         service.Set(["paste", "restoreDelayMs"], 900, s => s.Paste.RestoreDelayMs = 900);
         service.Set(["hotkey"], new JsonArray("Ctrl", "Alt"), s => s.Hotkey = ["Ctrl", "Alt"]);
         service.Set(["microphone"], new JsonObject { ["id"] = "{0.0.1}.{abc}", ["name"] = "USB 마이크" },
             s => s.Microphone = new MicrophoneSettings { Id = "{0.0.1}.{abc}", Name = "USB 마이크" });
 
-        Assert.Equal(3, changed);
         Assert.Equal(900, service.Current.Paste.RestoreDelayMs);
         var reloaded = SettingsStore.Load(FilePath, out var error);
         Assert.Null(error);
