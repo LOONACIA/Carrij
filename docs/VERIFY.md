@@ -121,3 +121,20 @@
 
 - [x] **버그 수정: 서버가 멀쩡한데 앱 상태가 20초쯤마다 오류↔준비됨을 오감** ("서버가 연결을 끊었습니다", 데스크톱 로그에서 발견). uvicorn이 5초 쉰 연결을 닫는데 앱의 상태 확인 주기도 5초라, 서버가 막 닫은 연결을 다시 썼다. 변환 요청(POST, 자동 재시도 없음)도 같은 이유로 실패할 수 있었음. 같은 연결을 5.05초 뒤 다시 쓰면 실패하는 것을 재현 → 서버 `timeout_keep_alive=30`, 앱은 2초 넘게 쉰 연결을 버림(`PooledConnectionIdleTimeout`). 수정 후 5~25초 뒤 재사용 모두 성공
 - [ ] 수정한 앱으로 몇 분 동안 상태가 오가지 않는지 (데스크톱·노트북 로그의 "서버 상태" 줄)
+
+## Mac 서버 (설계 §6.6.2~6.6.3)
+
+자동 확인 (2026-12-16, Windows에서):
+- [x] `uv.lock`에 macOS arm64용 PyPI torch가 들어가고, Windows는 그대로 CUDA 빌드 (`uv sync --locked` 후 `torch 2.15.0+cu132`, CUDA 사용 가능)
+- [x] 장치 고르기: auto는 CUDA → MPS → CPU, 지정한 장치가 없으면 오류 (`server/tests/test_device.py`)
+- [x] 앱 상태 표시에서 `mps` 장치를 GPU로 표시
+- [x] `compare_results.py`: 데스크톱 CUDA·CPU 기존 결과로 비교 표 생성
+- [x] 셸 스크립트 문법 검사(`sh -n`), 실행 권한·LF 줄 끝 고정(`.gitattributes`)
+
+Mac에서 확인할 항목:
+- [ ] `uv sync --locked`로 설치, `torch.backends.mps.is_available()`이 True
+- [ ] `spike/mac_benchmark.sh`: 네 조합 모두 끝까지 도는지(MPS에서 지원하지 않는 연산), 기준과 다른 결과·지연 비교 → 장치·dtype 결정
+- [ ] `install.sh` → 재부팅 → 로그인하지 않은 상태에서 `/health`가 ready, `device`가 고른 장치(LaunchDaemon에서 MPS 사용 가능 여부)
+- [ ] 서버 프로세스를 강제 종료하면 launchd가 10초 안에 다시 실행
+- [ ] Windows(데스크톱·노트북)에서 Tailscale 이름으로 접속해 받아쓰기, 왕복 − 처리 시간 기록
+- [ ] 잠자기 꺼짐 확인 (`pmset -g`), 몇 시간 방치 후에도 바로 응답

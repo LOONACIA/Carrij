@@ -233,10 +233,12 @@ voxt/
 - 녹음 → 원격 변환 → 붙여넣기 전체 흐름, 긴 녹음(5분, 약 9.6MB) 전송
 - 변환 중 네트워크가 끊길 때: 시간 초과 후 대기 상태로 돌아가고 "마지막 녹음 다시 변환"으로 재시도되는지
 
-#### 6.6.2 맥 준비 (맥 없이 미리)
+#### 6.6.2 맥 준비 (맥 없이 미리) — 2026-12-16 완료, Mac에서는 미검증
 - 서버 `--device mps` 추가 (지원 안 되는 연산은 `PYTORCH_ENABLE_MPS_FALLBACK=1`로 CPU 처리)
 - `pyproject.toml`: macOS에서는 CUDA 빌드 대신 PyPI torch를 받도록 플랫폼 조건
 - launchd 설정 파일, Mac 설치 안내, MPS·CPU 비교 측정 스크립트
+- 구현 메모: `auto`는 CUDA → MPS → CPU 순. LaunchDaemon(로그인 없이 부팅 때 시작, `UserName`으로 일반 사용자 권한)이 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작. 안내는 `server/deploy/macos/README.md`, 측정은 `spike/mac_benchmark.sh` + `spike/compare_results.py`
+- 확인할 위험: LaunchDaemon(로그인 세션 밖)에서 MPS를 쓸 수 있는지, FileVault가 켜져 있으면 재부팅 뒤 잠금 해제 전까지 서버가 시작되지 않음
 
 #### 6.6.3 Mac에서 측정
 - 기존 13개 샘플로 MPS와 CPU 각각의 속도·정확도 비교 → 장치 결정
