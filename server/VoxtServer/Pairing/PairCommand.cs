@@ -1,0 +1,114 @@
+namespace VoxtServer.Pairing;
+
+/// <summary>
+/// <c>voxt-server pair</c>: 원격 서버에 기기를 페어링하는 코드를 보여 준다 (설계 §6.7).
+/// 실행 중인 서버와 직접 통신하지 않는다. 상태 폴더에 코드를 쓰고, 서버가 그 코드로 페어링하면 남기는 표시를 기다린다.
+/// </summary>
+internal static class PairCommand
+{
+    public const string Usage = """
+        voxt-server pair [--state-dir 폴더] [--list | --remove 이름]
+
+          (옵션 없음)       페어링 코드를 받는다. 5분 동안 유효하고, 연결되면 끝난다
+          --list            페어링한 기기 목록
+          --remove 이름     이 기기의 연결을 끊는다 (이름 또는 ID)
+          --state-dir 폴더  서버의 --state-dir과 같게
+        """;
+
+    public static int Run(string[] args)
+    {
+        string? stateDir = null, remove = null;
+        bool list = false;
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--state-dir" when i + 1 < args.Length: stateDir = args[++i]; break;
+                case "--remove" when i + 1 < args.Length: remove = args[++i]; break;
+                case "--list": list = true; break;
+                case "-h" or "--help":
+                    Console.WriteLine(Usage);
+                    return 0;
+                default:
+                    Console.Error.WriteLine($"알 수 없는 옵션: {args[i]}\n\n{Usage}");
+                    return 2;
+            }
+        }
+        var state = new StateDir(stateDir ?? StateDir.DefaultPath());
+        try
+        {
+            return Run(state, list, remove);
+        }
+        catch (StateFileException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 1;
+        }
+    }
+
+    private static string When(double? ts) =>
+        ts is { } t and > 0 ? DateTimeOffset.FromUnixTimeMilliseconds((long)(t * 1000)).ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "-";
+
+    private static int Run(StateDir state, bool list, string? remove)
+    {
+        if (list)
+        {
+            var devices = state.Devices();
+            if (devices.Count == 0) Console.WriteLine("페어링한 기기가 없습니다.");
+            foreach (var d in devices)
+                Console.WriteLine($"{d.Name}  (ID {d.Id}, 페어링 {When(d.PairedAt)}, 마지막 사용 {When(d.LastSeen)})");
+            return 0;
+        }
+
+        if (remove is not null)
+        {
+            var removed = state.RemoveDevice(remove);
+            if (removed.Count == 0)
+            {
+                Console.WriteLine($"'{remove}' 기기가 없습니다. --list로 확인하세요.");
+                return 1;
+            }
+            foreach (var d in removed) Console.WriteLine($"연결을 끊었습니다: {d.Name} (ID {d.Id})");
+            return 0;
+        }
+
+        var code = state.OpenPairing();
+        var spaced = string.Join(' ', code[..3].ToCharArray()) + "   " + string.Join(' ', code[3..].ToCharArray());
+        Console.WriteLine();
+        Console.WriteLine($"    {spaced}");
+        Console.WriteLine();
+        Console.WriteLine($"voxt 설정 창의 '음성 인식 서버'를 '원격 서버'로 바꾸고 '찾기'에서 이 서버를 골라 위 코드를 입력하세요. ({StateDir.CodeTtl.TotalMinutes:0}분 동안 유효)");
+        Console.WriteLine("서버가 실행 중이어야 합니다. 그만두려면 Ctrl+C.");
+
+        using var cancelled = new ManualResetEventSlim();
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            cancelled.Set();
+        };
+        while (!cancelled.Wait(500))
+        {
+            var current = state.PairingState();
+            if (current is null)
+            {
+                Console.WriteLine("코드가 여러 번 틀렸거나 만료돼 폐기됐습니다. 다시 실행하세요.");
+                return 1;
+            }
+            if (current["used_by"]?.GetValue<string>() is { Length: > 0 } usedBy)
+            {
+                state.ClosePairing();
+                Console.WriteLine($"연결됨: {usedBy}");
+                return 0;
+            }
+            if (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0 > (current["expires"]?.GetValue<double>() ?? 0))
+            {
+                state.ClosePairing();
+                Console.WriteLine("코드가 만료됐습니다. 다시 실행하세요.");
+                return 1;
+            }
+        }
+        state.ClosePairing();
+        Console.WriteLine("\n페어링을 닫았습니다.");
+        return 130;
+    }
+}

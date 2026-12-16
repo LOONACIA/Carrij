@@ -1,0 +1,187 @@
+using System.Text;
+using VoxtServer;
+using VoxtServer.Advertise;
+using VoxtServer.Asr;
+using VoxtServer.Http;
+using VoxtServer.Pairing;
+
+// voxt 추론 서버: Cohere Transcribe 2.0(ONNX)으로 음성을 받아쓰는 OpenAI 호환 HTTP 서버 (설계 §6.7, §7.1).
+// stdout 첫 줄로 `VOXT_LISTENING port=<포트>`를 알린다. 로그는 stderr.
+
+Console.OutputEncoding = new UTF8Encoding(false);
+if (args is ["pair", ..]) return PairCommand.Run(args[1..]);
+
+ServerOptions opt;
+try
+{
+    opt = ServerOptions.Parse(args);
+}
+catch (ArgumentException e)
+{
+    Console.Error.WriteLine($"{e.Message}\n\n{ServerOptions.Usage}");
+    return 2;
+}
+if (opt.Help)
+{
+    Console.WriteLine(ServerOptions.Usage);
+    return 0;
+}
+if (opt.ShowVersion)
+{
+    Console.WriteLine(ServerApp.Version);
+    return 0;
+}
+
+var token = Environment.GetEnvironmentVariable("VOXT_TOKEN") is { Length: > 0 } t ? t : null;
+if (token is null && !opt.NoAuth && !opt.Remote)
+{
+    Console.Error.WriteLine("VOXT_TOKEN 환경 변수가 필요합니다 (수동 테스트는 --no-auth).");
+    return 1;
+}
+
+StateDir? state = null;
+string? name = null;
+if (opt.Remote && !opt.NoAuth)
+{
+    state = new StateDir(opt.StateDir ?? StateDir.DefaultPath());
+    name = string.IsNullOrWhiteSpace(opt.Name) ? Advertiser.DefaultServerName() : opt.Name.Trim();
+}
+
+IAsrEngine engine = opt.Model == FakeAsrEngine.Name
+    ? new FakeAsrEngine()
+    : new OnnxAsrEngine(opt.Model, opt.Device, opt.Threads, new ModelStore(opt.ModelsDir ?? ModelStore.DefaultRoot()));
+
+Microsoft.AspNetCore.Builder.WebApplication app;
+int port;
+try
+{
+    (app, port) = await ServerApp.StartAsync(engine, new HttpOptions(opt.Host, opt.Port, opt.NoAuth ? null : token, opt.MaxBodyMb * 1024L * 1024, state, name));
+}
+catch (Exception e) when (e is IOException or StateFileException or FormatException)
+{
+    Console.Error.WriteLine($"서버를 시작하지 못했습니다: {e.Message}");
+    return 1;
+}
+Console.Out.WriteLine($"VOXT_LISTENING port={port}");
+Console.Out.Flush();
+Log.Info($"voxt 서버 {ServerApp.Version}: {opt.Host}:{port}, 모델 {opt.Model}");
+
+Advertiser? advertiser = null;
+if (state is not null)
+{
+    try
+    {
+        advertiser = Advertiser.Create(name!, state.ServerId(), port, opt.Host,
+            new Dictionary<string, string> { ["v"] = ServerApp.Version, ["model"] = opt.Model });
+        advertiser?.Start();
+    }
+    catch (Exception e)
+    {
+        // 광고가 안 돼도 주소를 직접 입력하면 쓸 수 있으므로 서버는 계속 띄운다
+        Log.Error("mDNS 광고 실패", e);
+        advertiser?.Dispose();
+        advertiser = null;
+    }
+}
+
+engine.StartLoading();
+try
+{
+    await app.WaitForShutdownAsync();
+}
+finally
+{
+    advertiser?.Dispose();
+}
+return 0;
+
+/// <summary>명령줄 옵션. 예전 Python 서버의 옵션을 그대로 받는다 (--dtype는 받기만 한다).</summary>
+internal sealed record ServerOptions
+{
+    public const string Usage = """
+        voxt-server [옵션]          음성 인식 서버를 띄운다 (stdout 첫 줄: VOXT_LISTENING port=N)
+        voxt-server pair [...]      원격 서버에 기기를 페어링하는 코드 받기 (pair --help)
+
+          --model 2.0|nano|fake|폴더  기본값 2.0. 처음 쓰면 Hugging Face에서 받는다. fake: 모델 없는 가짜 엔진 (확인용)
+          --device auto|webgpu|cpu    인코더를 돌릴 곳. auto: Mac은 WebGPU, 그 밖은 CPU. 디코더는 늘 CPU
+          --threads N                 CPU 추론 스레드 수 (기본값: 코어 수, 최대 8)
+          --remote                    원격 서버로 실행: mDNS로 LAN에 알리고 페어링한 기기의 토큰을 받는다
+                                      (--host 기본값 0.0.0.0, --port 기본값 8765)
+          --name 이름                 원격 서버 이름 (기본값: 컴퓨터 이름)
+          --state-dir 폴더            원격 서버의 서버 ID·기기 목록 폴더
+          --models-dir 폴더           모델 파일을 받아 둘 폴더
+          --host 주소                 기본값 127.0.0.1 (--remote면 0.0.0.0)
+          --port N                    0이면 OS가 빈 포트를 고른다. 기본값 0 (--remote면 8765)
+          --max-body-mb N             요청 크기 제한 (기본값 16)
+          --no-auth                   토큰 확인을 끈다 (수동 테스트용)
+          --version
+
+        환경 변수: VOXT_TOKEN(실행별 토큰, --remote가 아니면 필요), HF_ENDPOINT(Hugging Face 미러)
+        """;
+
+    public string Model { get; init; } = "2.0";
+    public string Device { get; init; } = "auto";
+    public int Threads { get; init; } = Math.Clamp(Environment.ProcessorCount, 1, 8);
+    public bool Remote { get; init; }
+    public string? Name { get; init; }
+    public string? StateDir { get; init; }
+    public string? ModelsDir { get; init; }
+    public string Host { get; init; } = "127.0.0.1";
+    public int Port { get; init; }
+    public int MaxBodyMb { get; init; } = 16;
+    public bool NoAuth { get; init; }
+    public bool Help { get; init; }
+    public bool ShowVersion { get; init; }
+
+    public static ServerOptions Parse(string[] args)
+    {
+        var o = new ServerOptions();
+        string? host = null;
+        int? port = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            var a = args[i];
+            string? inline = null;
+            if (a.StartsWith("--", StringComparison.Ordinal) && a.IndexOf('=') is var eq and > 0)
+            {
+                inline = a[(eq + 1)..];
+                a = a[..eq];
+            }
+            string Value() => inline ?? (i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{a}에 값이 필요합니다."));
+            int Int() => int.TryParse(Value(), out var n) ? n : throw new ArgumentException($"{a}는 정수여야 합니다.");
+            switch (a)
+            {
+                case "--model": o = o with { Model = Value() }; break;
+                case "--device":
+                    var device = Value().ToLowerInvariant();
+                    if (device is "cuda" or "mps")
+                    {
+                        // 예전 Python 서버의 값. 설정 파일에 남아 있을 수 있어 받는다
+                        Log.Warn($"--device {device}는 더 쓰지 않습니다. auto로 돌립니다.");
+                        device = "auto";
+                    }
+                    if (device is not ("auto" or "webgpu" or "cpu")) throw new ArgumentException($"--device는 auto, webgpu, cpu 중 하나: {device}");
+                    o = o with { Device = device };
+                    break;
+                case "--dtype": Value(); break; // 예전 Python 서버의 옵션 (Mac 서비스 스크립트 호환). 정밀도는 장치에 따라 정해진다
+                case "--threads": o = o with { Threads = Math.Max(1, Int()) }; break;
+                case "--remote": o = o with { Remote = true }; break;
+                case "--name": o = o with { Name = Value() }; break;
+                case "--state-dir": o = o with { StateDir = Value() }; break;
+                case "--models-dir": o = o with { ModelsDir = Value() }; break;
+                case "--host": host = Value(); break;
+                case "--port": port = Int(); break;
+                case "--max-body-mb": o = o with { MaxBodyMb = Math.Max(1, Int()) }; break;
+                case "--no-auth": o = o with { NoAuth = true }; break;
+                case "-h" or "--help": o = o with { Help = true }; break;
+                case "--version": o = o with { ShowVersion = true }; break;
+                default: throw new ArgumentException($"알 수 없는 옵션: {args[i]}");
+            }
+        }
+        return o with
+        {
+            Host = string.IsNullOrEmpty(host) ? (o.Remote ? "0.0.0.0" : "127.0.0.1") : host,
+            Port = port ?? (o.Remote ? 8765 : 0),
+        };
+    }
+}

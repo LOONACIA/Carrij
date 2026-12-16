@@ -1,0 +1,198 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace VoxtServer.Asr;
+
+/// <summary>받을 파일 하나. <see cref="Sha256"/>이 없으면 git blob SHA-1(<see cref="GitSha1"/>)로 확인한다.</summary>
+internal sealed record ModelFile(string Path, long Size, string? Sha256 = null, string? GitSha1 = null);
+
+/// <summary>모델 하나의 ONNX 변환본 (Hugging Face 저장소의 고정 리비전).</summary>
+internal sealed record ModelSpec(string Alias, string Name, string Repo, string Revision, IReadOnlyList<ModelFile> Files)
+{
+    public IEnumerable<ModelFile> FilesFor(string variant) =>
+        Files.Where(f => !f.Path.StartsWith("onnx/", StringComparison.Ordinal) || f.Path.Contains($"_{variant}.onnx", StringComparison.Ordinal));
+}
+
+/// <summary>
+/// 모델 파일을 Hugging Face에서 받아 둔다 (설계 §7.1). 리비전을 고정하고 크기·해시를 확인한 파일만 쓴다.
+/// 받는 중에는 <c>.part</c>로 두고, 끊기면 이어서 받는다. 위치는 <see cref="DefaultRoot"/> 아래 <c>저장소/리비전/</c>.
+/// </summary>
+internal sealed class ModelStore(string root)
+{
+    private const string Tokenizer = "16371a71ddd4380f565fff11ee3faed9a746fc43"; // 2.0·nano 같은 tokenizer.json
+
+    public static readonly IReadOnlyList<ModelSpec> Catalog =
+    [
+        new("2.0", "CohereLabs/cohere-transcribe-2.0", "onnx-community/cohere-transcribe-2.0-ONNX", "03597dd031704c6ca168d70cfe7026176dd952b5",
+        [
+            new("tokenizer.json", 1816684, GitSha1: Tokenizer),
+            new("onnx/encoder_model_q4.onnx", 2067265, "34dbbc4dff74a1cf1e419f65494bad993953e125fa385cf9f32cf12a008773bf"),
+            new("onnx/encoder_model_q4.onnx_data", 1073694164, "6e94aa110c11a693595ddbd338454807fb67af1b7c7d4f3113008b278bd3422f"),
+            new("onnx/encoder_model_q4.onnx_data_1", 1047756800, "8b083a54bbb5f4acdb043a2465b09b1c3a9fa11807f6bf5d629ba82eeb06f5e7"),
+            new("onnx/encoder_model_q4f16.onnx", 3301187, "2a0e972336883731f0caab78be198de2b63b7ddb54dba9b17bf23024ddd4e418"),
+            new("onnx/encoder_model_q4f16.onnx_data", 1073306346, "437bacdd3352dca85ccd84d16e767fda236d92aa23f9688eae7cad3f2ee9c28b"),
+            new("onnx/encoder_model_q4f16.onnx_data_1", 421171200, "a00ed04a556a708989e4c345e0f7288605c4e0a33db6516b3b0f63540bab7dca"),
+            new("onnx/decoder_model_merged_q4.onnx", 455346, "3feaf38843453f8d214ebfa74fe71fae1f2e34bdbc1a42a4568f53ff6599fb7d"),
+            new("onnx/decoder_model_merged_q4.onnx_data", 161583104, "02df5f34e56c9df9731cb07df306f28893d20eeb0f6a605296be9084b0792e3c"),
+        ]),
+        new("nano", "CohereLabs/cohere-transcribe-2.0-nano", "onnx-community/cohere-transcribe-2.0-nano-ONNX", "772ddbc4c50b683b944afd58dc48e1bbc9040797",
+        [
+            new("tokenizer.json", 1816684, GitSha1: Tokenizer),
+            new("onnx/encoder_model_q4.onnx", 963817, "785079b9d128be0c60875457f9d532d54a3877f9872a508618951c5806341030"),
+            new("onnx/encoder_model_q4.onnx_data", 423022036, "455bd3e0856f847048a851f46bdbd1ae1b4e270ba2b1f0e9268bfc94a5e4cfaa"),
+            new("onnx/encoder_model_q4f16.onnx", 1393159, "2ba39f89770b172014a910b8e4f13fc628ed9f054121652abb12ef208b48c798"),
+            new("onnx/encoder_model_q4f16.onnx_data", 290239210, "1b842e5a9edefae5767f213df14843905eb82339597979017364449dfe1120a9"),
+            new("onnx/decoder_model_merged_q4.onnx", 231730, "4cfefda868de8c21a6dc61f1b02866fa9a6a2a6adc665f3fa2ed7d7d4aae2a87"),
+            new("onnx/decoder_model_merged_q4.onnx_data", 119590912, "f16753ba8f7be5743b85430768d2f956aee6cf88bd16ca858e2234488a385a67"),
+        ]),
+    ];
+
+    public static ModelSpec? Find(string alias) =>
+        Catalog.FirstOrDefault(m => string.Equals(m.Alias, alias, StringComparison.OrdinalIgnoreCase)
+                                    || string.Equals(m.Name, alias, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Windows <c>%LOCALAPPDATA%\voxt\models</c>, 그 밖 <c>~/.cache/voxt/models</c> (XDG_CACHE_HOME이 있으면 그 아래).</summary>
+    public static string DefaultRoot()
+    {
+        if (OperatingSystem.IsWindows())
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "voxt", "models");
+        var cache = Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
+        if (string.IsNullOrEmpty(cache)) cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cache");
+        return Path.Combine(cache, "voxt", "models");
+    }
+
+    public string Root { get; } = root;
+
+    /// <summary>받는 중이면 (받은 바이트, 전체 바이트). 아니면 null.</summary>
+    public (long Done, long Total)? Progress { get; private set; }
+
+    public string DirectoryFor(ModelSpec spec) => Path.Combine(Root, spec.Repo.Replace('/', '_'), spec.Revision);
+
+    /// <summary>필요한 파일이 모두 있으면 곧바로, 아니면 받은 뒤 모델 폴더를 돌려준다.</summary>
+    public async Task<string> EnsureAsync(ModelSpec spec, string variant, CancellationToken ct)
+    {
+        var dir = DirectoryFor(spec);
+        var files = spec.FilesFor(variant).Concat(spec.FilesFor("q4").Where(f => f.Path.Contains("decoder", StringComparison.Ordinal))).Distinct().ToList();
+        var missing = files.Where(f => !IsComplete(dir, f)).ToList();
+        if (missing.Count == 0) return dir;
+
+        long total = missing.Sum(f => f.Size);
+        long done = 0;
+        Log.Info($"모델 파일을 내려받습니다: {spec.Repo} ({missing.Count}개, {total / 1e9:0.00}GB) → {dir}");
+        Progress = (0, total);
+        using var http = new HttpClient(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.None })
+        {
+            Timeout = Timeout.InfiniteTimeSpan,
+        };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("voxt-server");
+        var endpoint = (Environment.GetEnvironmentVariable("HF_ENDPOINT") ?? "https://huggingface.co").TrimEnd('/');
+        try
+        {
+            foreach (var file in missing)
+            {
+                var url = $"{endpoint}/{spec.Repo}/resolve/{spec.Revision}/{file.Path}";
+                long before = done;
+                await DownloadAsync(http, url, Path.Combine(dir, file.Path), file, n => Progress = (before + n, total), ct);
+                done += file.Size;
+                Progress = (done, total);
+            }
+        }
+        finally
+        {
+            Progress = null;
+        }
+        Log.Info("모델 파일을 다 받았습니다");
+        return dir;
+    }
+
+    /// <summary>다 받은 파일만 그 이름으로 있다 (받는 중에는 .part). 크기만 본다: 해시는 받을 때 확인했다.</summary>
+    private static bool IsComplete(string dir, ModelFile f)
+    {
+        var info = new FileInfo(Path.Combine(dir, f.Path));
+        return info.Exists && info.Length == f.Size;
+    }
+
+    private static async Task DownloadAsync(HttpClient http, string url, string path, ModelFile file, Action<long> progress, CancellationToken ct)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var part = path + ".part";
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await DownloadOnceAsync(http, url, part, file, progress, ct);
+                File.Move(part, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException && !ct.IsCancellationRequested && attempt < 5)
+            {
+                Log.Warn($"{file.Path} 받기 실패 ({attempt}/5), 이어서 다시 받습니다: {ex.Message}");
+                await Task.Delay(TimeSpan.FromSeconds(2 * attempt), ct);
+            }
+        }
+    }
+
+    private static async Task DownloadOnceAsync(HttpClient http, string url, string part, ModelFile file, Action<long> progress, CancellationToken ct)
+    {
+        using var hash = file.Sha256 is not null ? IncrementalHash.CreateHash(HashAlgorithmName.SHA256) : IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
+        if (file.Sha256 is null) hash.AppendData(Encoding.ASCII.GetBytes($"blob {file.Size}\0"));
+
+        long have = File.Exists(part) ? new FileInfo(part).Length : 0;
+        if (have > file.Size) have = 0;
+        if (have > 0)
+        {
+            await using var existing = File.OpenRead(part);
+            var buf = new byte[1 << 20];
+            long left = have;
+            int n;
+            while (left > 0 && (n = await existing.ReadAsync(buf.AsMemory(0, (int)Math.Min(buf.Length, left)), ct)) > 0)
+            {
+                hash.AppendData(buf, 0, n);
+                left -= n;
+            }
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (have > 0) request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(have, null);
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (have > 0 && response.StatusCode == HttpStatusCode.OK)
+        {
+            // 서버가 이어받기를 받지 않았다: 처음부터
+            File.Delete(part);
+            throw new IOException("이어받기를 받지 않아 처음부터 다시 받습니다");
+        }
+        if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+        {
+            File.Delete(part);
+            throw new IOException("받던 파일이 맞지 않아 처음부터 다시 받습니다");
+        }
+        response.EnsureSuccessStatusCode();
+
+        await using (var output = new FileStream(part, have > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
+        await using (var input = await response.Content.ReadAsStreamAsync(ct))
+        {
+            var buf = new byte[1 << 20];
+            long got = have;
+            int n;
+            while ((n = await input.ReadAsync(buf, ct)) > 0)
+            {
+                await output.WriteAsync(buf.AsMemory(0, n), ct);
+                hash.AppendData(buf, 0, n);
+                got += n;
+                progress(got);
+                if (got > file.Size) break;
+            }
+        }
+
+        long size = new FileInfo(part).Length;
+        if (size < file.Size) throw new IOException($"연결이 중간에 끊겼습니다 ({size}/{file.Size}바이트)"); // .part를 두고 이어 받는다
+        var digest = Convert.ToHexStringLower(hash.GetHashAndReset());
+        var expected = file.Sha256 ?? file.GitSha1!;
+        if (size != file.Size || digest != expected)
+        {
+            File.Delete(part);
+            throw new InvalidDataException($"{file.Path}의 크기나 해시가 맞지 않습니다 ({size}바이트). 다시 시도하세요.");
+        }
+    }
+}
