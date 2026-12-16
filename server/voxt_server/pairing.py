@@ -17,6 +17,7 @@ import os
 import secrets
 import sys
 import threading
+import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +27,8 @@ CODE_TTL_S = 5 * 60
 MAX_ATTEMPTS = 5
 LAST_SEEN_INTERVAL_S = 60 * 60  # last_seen은 이 간격보다 자주 파일에 쓰지 않는다
 MAX_DEVICE_NAME = 64
+
+log = logging.getLogger("voxt.pairing")
 
 
 def default_state_dir() -> Path:
@@ -39,13 +42,25 @@ def _hash(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def _read_json(path: Path) -> dict | None:
+class StateFileError(Exception):
+    """상태 파일이 있는데 읽을 수 없다. 덮어쓰면 기기 목록·서버 ID를 잃으므로 쓰지 않고 멈춘다."""
+
+
+def _read_json(path: Path, broken_ok: bool = False) -> dict | None:
+    """없으면 None. 깨졌으면 StateFileError (`broken_ok`면 None: 잃어도 되는 pairing.json용)."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
-    except (OSError, ValueError):
-        return None
+    except (OSError, ValueError) as e:
+        if broken_ok:
+            return None
+        raise StateFileError(f"{path}을(를) 읽을 수 없습니다 ({e}). 고치거나 지운 뒤 다시 시도하세요.") from e
+    if not isinstance(data, dict):
+        if broken_ok:
+            return None
+        raise StateFileError(f"{path}의 형식이 잘못됐습니다. 고치거나 지운 뒤 다시 시도하세요.")
+    return data
 
 
 def _write_json(path: Path, data: dict) -> None:
@@ -124,8 +139,12 @@ class StateDir:
         if mtime == self._devices_mtime:
             return
         self._devices_mtime = mtime
-        self._hashes = {d["token_hash"]: d.get("id", "") for d in self._load_devices()
-                        if isinstance(d.get("token_hash"), str)}
+        try:
+            devices = self._load_devices()
+        except StateFileError as e:
+            log.error("기기 토큰을 받지 않습니다: %s", e)  # 고쳐서 파일이 바뀌면 다시 읽는다
+            devices = []
+        self._hashes = {d["token_hash"]: d.get("id", "") for d in devices if isinstance(d.get("token_hash"), str)}
 
     def verify(self, token: str) -> str | None:
         """기기 토큰이면 기기 ID를 돌려준다."""
@@ -147,22 +166,26 @@ class StateDir:
         if now - self._seen_written.get(device_id, 0) < LAST_SEEN_INTERVAL_S:
             return
         self._seen_written[device_id] = now
-        devices = self._load_devices()
-        for d in devices:
-            if d.get("id") == device_id:
-                d["last_seen"] = now
         try:
+            devices = self._load_devices()
+            for d in devices:
+                if d.get("id") == device_id:
+                    d["last_seen"] = now
             _write_json(self.devices_file, {"devices": devices})
-        except OSError:
+        except (OSError, StateFileError):
             pass  # last_seen은 참고용이라 실패해도 인증에는 영향 없음
 
-    def add_device(self, name: str) -> tuple[str, Device]:
+    def add_device(self, name: str, replace_id: str | None = None) -> tuple[str, Device]:
+        """새 토큰을 만든다. `replace_id`가 목록에 있으면 그 항목을 같은 ID로 바꾸고(이전 토큰은 끊김), 없으면 더한다."""
         token = secrets.token_urlsafe(32)
         now = self.clock()
-        device = {"id": secrets.token_hex(6), "name": name, "token_hash": _hash(token),
+        devices = self._load_devices()
+        old = next((d for d in devices if replace_id and d.get("id") == replace_id), None)
+        device = {"id": old["id"] if old else secrets.token_hex(6), "name": name, "token_hash": _hash(token),
                   "paired_at": now, "last_seen": now}
-        devices = self._load_devices() + [device]
+        devices = [device if d is old else d for d in devices] if old else devices + [device]
         _write_json(self.devices_file, {"devices": devices})
+        self._devices_mtime = None  # 같은 시각 단위 안에 다시 써도 이전 토큰이 남지 않게 다음 확인에서 다시 읽는다
         self._seen_written[device["id"]] = now
         return token, Device(device["id"], name, now, now)
 
@@ -183,7 +206,7 @@ class StateDir:
         return code
 
     def pairing_state(self) -> dict | None:
-        return _read_json(self.pairing_file)
+        return _read_json(self.pairing_file, broken_ok=True)
 
     def close_pairing(self) -> None:
         try:
@@ -191,11 +214,12 @@ class StateDir:
         except FileNotFoundError:
             pass
 
-    def pair(self, code: str, device_name: str) -> tuple[str, Device]:
+    def pair(self, code: str, device_name: str, previous_id: str | None = None) -> tuple[str, Device]:
+        """코드가 맞으면 기기 토큰을 준다. `previous_id`: 이 기기가 전에 받은 기기 ID (다시 페어링하면 그 항목을 바꾼다)."""
         name = " ".join(str(device_name or "").split())[:MAX_DEVICE_NAME] or "이름 없는 기기"
         code = "".join(str(code or "").split())
         with self._lock:
-            state = _read_json(self.pairing_file)
+            state = _read_json(self.pairing_file, broken_ok=True)
             if not state or "code_hash" not in state:
                 raise PairingError(403, "pairing_closed",
                                    "페어링이 열려 있지 않습니다. 서버 컴퓨터에서 pair 명령으로 코드를 받으세요.")
@@ -210,6 +234,10 @@ class StateDir:
                                        "코드가 여러 번 틀려 폐기했습니다. pair 명령을 다시 실행하세요.")
                 _write_json(self.pairing_file, {**state, "attempts": attempts})
                 raise PairingError(403, "pairing_wrong_code", f"코드가 틀렸습니다 ({MAX_ATTEMPTS - attempts}번 남음).")
-            token, device = self.add_device(name)
+            try:
+                token, device = self.add_device(name, replace_id=str(previous_id or "").strip() or None)
+            except StateFileError as e:
+                log.error("페어링 실패: %s", e)
+                raise PairingError(500, "state_broken", "서버의 기기 목록 파일이 깨져 있습니다. 서버 로그를 확인하세요.") from e
             _write_json(self.pairing_file, {"used_by": device.name, "used_at": self.clock()})
             return token, device

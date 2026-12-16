@@ -6,11 +6,12 @@
 from __future__ import annotations
 
 import argparse
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
-from .pairing import CODE_TTL_S, StateDir, default_state_dir
+from .pairing import CODE_TTL_S, StateDir, StateFileError, default_state_dir
 
 
 def _when(ts: float | None) -> str:
@@ -25,7 +26,14 @@ def main(argv: list[str]) -> int:
     p.add_argument("--remove", metavar="이름", help="이 기기의 연결을 끊는다 (이름 또는 ID)")
     args = p.parse_args(argv)
     state = StateDir(args.state_dir or default_state_dir())
+    try:
+        return _run(state, args)
+    except StateFileError as e:
+        print(e, file=sys.stderr)
+        return 1
 
+
+def _run(state: StateDir, args: argparse.Namespace) -> int:
     if args.list:
         devices = state.devices()
         if not devices:

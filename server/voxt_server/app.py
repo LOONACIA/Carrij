@@ -102,6 +102,7 @@ class GateMiddleware:
 class PairRequest(BaseModel):
     code: str
     device_name: str = ""
+    previous_device_id: str = ""  # 다시 페어링하는 기기가 전에 받은 device_id. 옛 앱은 보내지 않는다
 
 
 def create_app(engine: Engine, token: str | None, max_body: int = DEFAULT_MAX_BODY,
@@ -136,7 +137,7 @@ def create_app(engine: Engine, token: str | None, max_body: int = DEFAULT_MAX_BO
         @app.post(PAIR_PATH)
         def pair(body: PairRequest):
             try:
-                token_, device = state.pair(body.code, body.device_name)
+                token_, device = state.pair(body.code, body.device_name, body.previous_device_id)
             except PairingError as e:
                 log.warning("페어링 거부: %s", e.type)
                 return JSONResponse(error_body(e.status, str(e), e.type), e.status)

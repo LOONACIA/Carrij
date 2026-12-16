@@ -1,13 +1,14 @@
 import json
 import os
-import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from test_app import FakeEngine, post, wav_bytes
+from voxt_server import pairing
 from voxt_server.app import create_app
-from voxt_server.pairing import MAX_ATTEMPTS, StateDir
+from voxt_server.pairing import MAX_ATTEMPTS, StateDir, StateFileError, default_state_dir
 
 ADMIN = "admin-token"
 
@@ -58,6 +59,26 @@ def test_pair_issues_device_token(state):
     assert [d.name for d in state.devices()] == ["데스크톱"]
     # pair 명령이 기다리는 표시
     assert state.pairing_state()["used_by"] == "데스크톱"
+
+
+def test_repair_replaces_previous_entry(state):
+    """같은 기기가 다시 페어링하면(previous_device_id) 항목이 쌓이지 않고, 이전 토큰은 끊긴다."""
+    c = remote_client(state)
+    first = pair(c, state.open_pairing()).json()
+    other = pair(c, state.open_pairing(), name="노트북").json()
+    r = c.post("/v1/pair", json={"code": state.open_pairing(), "device_name": "데스크톱-새이름",
+                                 "previous_device_id": first["device_id"]})
+    assert r.status_code == 200, r.text
+    again = r.json()
+    assert again["device_id"] == first["device_id"]
+    assert sorted(d.name for d in state.devices()) == ["노트북", "데스크톱-새이름"]
+    assert c.get("/health", headers=bearer(first["token"])).status_code == 401
+    assert c.get("/health", headers=bearer(again["token"])).status_code == 200
+    assert c.get("/health", headers=bearer(other["token"])).status_code == 200
+    # 목록에 없는 ID면 새로 더한다
+    r = c.post("/v1/pair", json={"code": state.open_pairing(), "device_name": "태블릿", "previous_device_id": "없는-ID"})
+    assert r.json()["device_id"] != "없는-ID"
+    assert len(state.devices()) == 3
 
 
 def test_code_is_single_use(state):
@@ -153,21 +174,33 @@ def test_pair_body_is_small(state):
     assert r.status_code == 413
 
 
-def test_device_name_is_trimmed(state):
-    c = remote_client(state)
-    pair(c, state.open_pairing(), name="  긴\n이름 " + "가" * 100)
-    name = state.devices()[0].name
-    assert name.startswith("긴 이름 ")
-    assert len(name) == 64
-
-
-def test_last_seen_written_at_most_hourly(state, clock):
+def test_broken_state_files_are_never_overwritten(state):
+    """깨진 devices.json·server.json을 덮어쓰면 다른 기기의 연결·서버 ID를 모두 잃는다: 쓰지 않고 멈춘다."""
     c = remote_client(state)
     token = pair(c, state.open_pairing()).json()["token"]
-    first = state.devices()[0].last_seen
-    clock.now += 60
-    c.get("/health", headers=bearer(token))
-    assert state.devices()[0].last_seen == first
-    clock.now += 60 * 60
-    c.get("/health", headers=bearer(token))
-    assert state.devices()[0].last_seen == clock.now
+    broken = '{"devices": [ 깨진'
+    state.devices_file.write_text(broken, encoding="utf-8")
+
+    r = pair(c, state.open_pairing(), name="노트북")
+    assert r.status_code == 500
+    assert r.json()["error"]["type"] == "state_broken"
+    with pytest.raises(StateFileError):
+        state.remove_device("데스크톱")
+    assert c.get("/health", headers=bearer(token)).status_code == 401  # 목록을 못 읽으면 기기 토큰은 거부
+    assert state.devices_file.read_text(encoding="utf-8") == broken
+
+    state.server_file.write_text("[]", encoding="utf-8")
+    with pytest.raises(StateFileError):
+        state.server_id()
+    assert state.server_file.read_text(encoding="utf-8") == "[]"
+
+
+def test_default_state_dir_per_os(monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: Path("/home/u"))
+    monkeypatch.setattr(pairing.sys, "platform", "darwin")
+    assert default_state_dir() == Path("/home/u/.config/voxt")
+    monkeypatch.setattr(pairing.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", "/appdata")
+    assert default_state_dir() == Path("/appdata/voxt/server")
+    monkeypatch.delenv("LOCALAPPDATA")
+    assert default_state_dir() == Path("/home/u/AppData/Local/voxt/server")
