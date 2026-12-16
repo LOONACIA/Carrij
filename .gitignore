@@ -10,9 +10,8 @@ obj/
 *.user
 .vs/
 
-# 개인 음성 녹음과 그 인식 결과는 커밋하지 않음
-spike/samples/
-spike/results/
+# 예전 검증용 개인 녹음과 측정 결과 (저장소에서는 지웠고, 로컬에 남은 것도 커밋하지 않음)
+spike/
 
 # macOS
 .DS_Store

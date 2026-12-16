@@ -22,25 +22,9 @@ Windows의 voxt는 녹음을 이 서버로 보내 텍스트를 받는다.
    cd ~/voxt/server && uv sync --locked                # macOS에서는 PyPI torch(MPS 포함)를 받는다
    ```
 
-## 2. 측정: MPS와 CPU 중 고르기
+## 2. 장치
 
-녹음 샘플과 데스크톱 CUDA 기준 결과는 git에 없으니 데스크톱에서 복사한다 (Windows PowerShell, voxt 폴더에서):
-
-```powershell
-scp -r spike\samples <mac-이름>:voxt/spike/
-scp spike\results\<2.0-cuda-...json 파일> <mac-이름>:voxt/spike/results/
-```
-
-Mac에서:
-
-```sh
-cd ~/voxt && sh spike/mac_benchmark.sh
-```
-
-- 처음에는 모델(약 4GB)을 받는다
-- MPS bfloat16·float16·float32, CPU float32를 차례로 재고, 마지막에 데스크톱 결과와 비교한 표를 보여 준다 (`spike/results/compare-*.md`)
-- 고르는 기준: **기준과 다른 결과가 적고**(특히 부정어·숫자의 "필수 표현"), 그중 **10초 이하 클립 지연이 가장 짧은** 조합
-- MPS가 실패하면(지원하지 않는 연산 등) 그 조합만 실패로 표시하고 다음으로 넘어간다
+기본값(`auto`)이면 MPS·bfloat16으로 돈다. Apple Silicon에서 재 보니 데스크톱 GPU보다 빠르고 결과도 같아서 바꿀 필요가 없다 (`docs/DECISIONS.md` 2026-12-16). 다른 장치로 바꾸려면 설치 뒤 `~/.config/voxt/server.env`의 `VOXT_DEVICE`·`VOXT_DTYPE`을 고친다.
 
 ## 3. 서비스 설치
 

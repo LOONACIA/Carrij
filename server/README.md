@@ -20,7 +20,7 @@ uv sync
 cd server
 .venv\Scripts\python.exe -m voxt_server --model nano --device cpu --no-auth
 # stdout 첫 줄: VOXT_LISTENING port=54321
-curl.exe -F file=@..\spike\samples\negation.wav -F model=voxt http://127.0.0.1:54321/v1/audio/transcriptions
+curl.exe -F file=@<녹음.wav> -F model=voxt http://127.0.0.1:54321/v1/audio/transcriptions
 ```
 
 | 옵션 | 기본값 | |

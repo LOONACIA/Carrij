@@ -11,7 +11,7 @@
 - [x] 단축키 상태 머신: 홀드/탭, 좌우 Ctrl·Win과 누르는 순서, 자동 반복, Win·Ctrl 단독, 다른 키로 취소, Ctrl+Shift+Win 무시, Esc 소비(down~up·자동 반복), 변환 중 단축키, 놓친 key up 정리 (`app/Voxt.Tests`, 32개 중 대부분)
 - [x] 오디오 변환: float·PCM16·PCM24·Extensible 형식, 16kHz WAV 헤더, 5분이 16MB 안에 들어감
 - [x] 설정 파일: 없으면 생성, 일부만 적어도 나머지는 기본값, 주석·끝 쉼표 허용, 형식 오류면 파일을 덮어쓰지 않음
-- [x] 서버 프로세스: Job Object 안에서 시작 → 포트 알림 → health ready → 실제 전사("하지 마" 유지) → 종료 시 프로세스 3개(venv 런처, python, conhost) 모두 종료 (`VOXT_E2E=1`, 13초)
+- [x] 서버 프로세스: Job Object 안에서 시작 → 포트 알림 → health ready → 실제 전사("하지 마" 유지) → 종료 시 프로세스 3개(venv 런처, python, conhost) 모두 종료 (실제 모델로 13초. 지금은 `ServerIntegrationTests`가 가짜 모델로 매번 확인)
 - [x] **UI 강제 종료**: voxt.exe 실행 9초 뒤 준비 완료 → `Stop-Process -Force` → 자식 프로세스 0개, VRAM 7.0GB → 2.6GB로 해제
 
 ## 직접 확인할 항목
@@ -59,7 +59,7 @@
 - [x] 설정 저장: 값이 있으면 그 자리만 바꾸고, 없으면 같은 들여쓰기로 끼워 넣음. 주석·CRLF·배열 안의 같은 이름 키 보존, 깨진 파일은 덮어쓰지 않음
 - [x] 언어 규칙: 자동 감지일 때만 4초 미만을 한국어로, 고정 언어는 짧은 녹음에도 그대로
 - [x] 자동 실행: 켜기·끄기, 다른 경로 등록 감지 후 교체, 작업 관리자 "사용 안 함" 감지 후 켜면 해제 (임시 레지스트리 키로 테스트)
-- [x] 모델 전환: 2.0 → nano 재시작 5.8초, 옛 서버 프로세스 모두 종료, nano로 변환 (`VOXT_E2E=1`)
+- [x] 모델 전환: 2.0 → nano 재시작 5.8초, 옛 서버 프로세스 모두 종료, nano로 변환 (`VOXT_E2E_MODEL`로 실제 모델 확인)
 
 직접 확인할 항목:
 - [ ] 트레이 아이콘을 누르면(왼쪽·오른쪽) 작업 표시줄 바로 위에 설정·종료 두 줄짜리 종이 메뉴가 뜸. 위아래 화살표·Enter로도 고름
@@ -116,7 +116,7 @@
 - [x] 노트북 voxt에 `server.url`·`server.token` 설정 → 트레이에 "대기 중 (2.0, GPU, 외부 서버)", 설정 창에 "준비됨 · 2.0, GPU, 외부 서버" (처음에는 둘 다 외부 서버 표시가 없어 추가함)
 - [x] 노트북에서 받아쓰기 → 붙여넣기. 로그의 왕복 − 처리 시간이 Wi-Fi 네트워크 부담 (0.9~2.1초 녹음 3건, 27~66KB, 부담 89~111ms)
 - [x] 1분 이상 긴 녹음 전송 (위 자동 확인의 합성 음성 110초·294초 전송으로 갈음)
-- [x] 데스크톱 서버를 끄면 노트북 상태가 오류로, 다시 켜면 로딩 중 → 준비됨으로 돌아옴 (로딩 중 → 준비됨 5.5초). 오류 문구가 "외부 서버에 연결할 수 없습니다: A task was canceled."로 나옴 (health 시간 초과의 .NET 예외 메시지 그대로) → 고침: 시간 초과·연결 거부·주소 없음·네트워크 없음을 한국어로 설명 (`TranscriptionClient.DescribeError`, `ConnectionErrorTests`). 다시 확인할 것: 서버를 끄면 노트북 상태가 "응답이 없습니다 (시간 초과)…"로 나오는지
+- [x] 데스크톱 서버를 끄면 노트북 상태가 오류로, 다시 켜면 로딩 중 → 준비됨으로 돌아옴 (로딩 중 → 준비됨 5.5초). 오류 문구가 "외부 서버에 연결할 수 없습니다: A task was canceled."로 나옴 (health 시간 초과의 .NET 예외 메시지 그대로) → 고침: 시간 초과·연결 거부·주소 없음·네트워크 없음을 한국어로 설명 (`TranscriptionClient.DescribeError`). 다시 확인할 것: 서버를 끄면 노트북 상태가 "응답이 없습니다 (시간 초과)…"로 나오는지
 - [x] 녹음 중 서버를 끄고 로딩 중에 녹음을 마침 → 변환하지 않고 대기 상태, 준비된 뒤 "마지막 녹음 다시 변환" 2회 성공 (18.9초 녹음, 591KB, 왕복 1.3초)
 - [x] 변환 중 서버를 끄면 시간 초과 또는 실패 표시 후 대기 상태
 - [x] 데스크톱 voxt도 같은 서버(`http://127.0.0.1:8765`)에 연결 → 시작 0.6초 뒤 "준비됨 (외부 서버)", 자식 프로세스 0개로 로컬 서버를 따로 띄우지 않음(VRAM 한 벌)
@@ -130,12 +130,11 @@
 - [x] `uv.lock`에 macOS arm64용 PyPI torch가 들어가고, Windows는 그대로 CUDA 빌드 (`uv sync --locked` 후 `torch 2.15.0+cu132`, CUDA 사용 가능)
 - [x] 장치 고르기: auto는 CUDA → MPS → CPU, 지정한 장치가 없으면 오류 (`server/tests/test_device.py`)
 - [x] 앱 상태 표시에서 `mps` 장치를 GPU로 표시
-- [x] `compare_results.py`: 데스크톱 CUDA·CPU 기존 결과로 비교 표 생성
 - [x] 셸 스크립트 문법 검사(`sh -n`), 실행 권한·LF 줄 끝 고정(`.gitattributes`)
 
 Mac에서 확인할 항목:
-- [ ] `uv sync --locked`로 설치, `torch.backends.mps.is_available()`이 True
-- [ ] `spike/mac_benchmark.sh`: 네 조합 모두 끝까지 도는지(MPS에서 지원하지 않는 연산), 기준과 다른 결과·지연 비교 → 장치·dtype 결정
+- [x] `uv sync --locked`로 설치, MPS 사용 가능 (서버 로그 `mps:0, bfloat16`)
+- [x] MPS bf16·fp16·fp32, CPU fp32 측정: 네 조합 모두 끝까지 돎, 데스크톱 기준과 다른 결과 4~6/52건(띄어쓰기 수준) → 기본값(`auto` = MPS·bfloat16) 유지 (`docs/DECISIONS.md` 2026-12-16)
 - [ ] `install.sh` → 재부팅 → 로그인하지 않은 상태에서 `/health`가 ready, `device`가 고른 장치(LaunchDaemon에서 MPS 사용 가능 여부)
 - [ ] 서버 프로세스를 강제 종료하면 launchd가 10초 안에 다시 실행
 - [ ] Windows(데스크톱·노트북)에서 Mac의 LAN IP로 접속해 받아쓰기, 왕복 − 처리 시간 기록
@@ -161,16 +160,16 @@ Mac에서 확인할 항목:
 ## 연결 편의: 서버 찾기·페어링 (설계 §6.7)
 
 자동 확인 (2026-12-16):
-- [x] 서버: 페어링 코드 발급·한 번만 사용·5분 만료·5번 틀리면 폐기, 띄어 쓴 코드 허용, 기기 이름 정리 (`test_pairing.py`)
+- [x] 서버: 페어링 코드 발급·한 번만 사용·5분 만료·5번 틀리면 폐기, 띄어 쓴 코드 허용, 깨진 상태 파일은 덮어쓰지 않음 (`test_pairing.py`)
 - [x] 서버: 기기 토큰으로 `/health`·변환, 토큰 원문은 저장하지 않음, `pair --remove`가 재시작 없이 반영, `VOXT_TOKEN` 하위 호환, `VOXT_TOKEN` 없이 `--remote`, `/v1/pair`는 `--remote`에서만, 본문 4KB 제한
 - [x] 서버: 광고 주소는 사설 LAN 우선(VPN 주소 제외), `dns-sd -R` 명령 (`test_advertise.py`)
 - [x] 앱: mDNS 인스턴스 이름 해석, TXT, 주소 고르기, "주소 직접 입력" 형식 (`ServerDiscoveryTests`)
 - [x] 설정 창 미리보기(밝게·어둡게): 서버 카드, 펼친 목록, 페어링 칸
 
 직접 확인 (2026-12-16, 데스크톱 + Mac에 따로 띄운 시험 서버):
-- [x] Windows `DnsServiceBrowse`로 Mac 서버를 찾음, 주소는 LAN IP (`VOXT_MDNS_TEST=1`)
+- [x] Windows `DnsServiceBrowse`로 Mac 서버를 찾음, 주소는 LAN IP (수동 확인)
 - [x] Mac에서 Python zeroconf로 광고하면 다른 기기의 질의를 받지 못함 → macOS는 `dns-sd`로 바꾼 뒤 반복해서 찾아짐
-- [x] Mac의 pair 명령 코드로 페어링 → 기기 토큰으로 `/health` ready, 틀린 토큰 401, pair 명령이 "연결됨: <기기>"를 보여 주고 끝남 (`VOXT_PAIR_CODE`)
+- [x] Mac의 pair 명령 코드로 페어링 → 기기 토큰으로 `/health` ready, 틀린 토큰 401, pair 명령이 "연결됨: <기기>"를 보여 주고 끝남 (수동 확인)
 
 직접 확인할 항목:
 - [ ] Mac 서비스(`install.sh` 이후 LaunchDaemon)에서 `dns-sd` 광고가 뜨고 Windows가 찾는지 (`ps aux | grep dns-sd`)
@@ -180,3 +179,5 @@ Mac에서 확인할 항목:
 - [ ] `pair.sh --remove <PC 이름>` → 앱에 "연결이 해제됐습니다, 다시 페어링해 주세요" → 다시 페어링으로 복구
 - [ ] Mac IP가 바뀐 뒤(공유기에서 다른 IP 배정, 또는 유선↔Wi-Fi) 앱이 30초 안팎에 새 주소로 다시 붙고 settings.json의 url이 바뀜
 - [ ] 노트북(다른 PC)에서도 같은 서버를 찾아 페어링, 두 기기가 `pair.sh --list`에 따로 보임
+- [x] 같은 PC가 다시 페어링하면 `pair --list`의 항목이 하나로 유지되고 이전 토큰은 401 (앱의 페어링 요청으로 가짜 서버에 세 번, `test_pairing.py`)
+- [ ] 실제 앱: 설정 창에서 같은 서버에 다시 페어링 → `settings.json`에 `server.deviceId`, Mac의 `pair.sh --list`에 PC가 한 줄

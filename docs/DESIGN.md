@@ -1,6 +1,6 @@
 # voxt 설계안
 
-> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md` · 상태: 1단계 검증 완료(`spike/FINDINGS.md`), 2·3단계 구현 완료, 4단계(LLM 정리) 보류, 마이크 선택·설정 창 추가 · 수동 검증 중(`docs/VERIFY.md`) · 2026-12-16 원격 서버 구조로 전환 시작(§6.6)
+> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md` · 상태: 1단계 검증 완료, 2·3단계 구현 완료, 4단계(LLM 정리) 보류, 마이크 선택·설정 창 추가 · 수동 검증 중(`docs/VERIFY.md`) · 2026-12-16 원격 서버 구조로 전환 시작(§6.6)
 
 ## 1. 목적
 
@@ -137,17 +137,17 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ### 4.3 로컬 LLM 정리 (보류)
 
-> 보류 (이유는 `docs/DECISIONS.md` 2026-12-09). 다시 시작할 때는 아래 설계와 `spike/llm_cleanup.py`, 비교 결과(`spike/FINDINGS.md`)에서.
+> 보류 (이유는 `docs/DECISIONS.md` 2026-12-09). 다시 시작할 때는 아래 설계와 후보 비교 결과(`docs/DECISIONS.md`), 이전 시험 코드(git 기록의 `spike/llm_cleanup.py`)에서.
 
 - **목적**: 한국어 발음으로 말해 한글로 적힌 영어 기술 용어를 영어 표기로 되돌리고("유스 이펙트" → useEffect, "리드미" → README), 문맥상 명백한 인식 오류만 고친다. 말투·어순·조사·군더더기는 바꾸지 않고, 요약하거나 재구성하지 않는다
 - **실행**: Ollama (`127.0.0.1:11434`). 추론 서버가 음성 인식 직후 Ollama `/api/chat`을 호출한다. temperature 0, thinking 끔
   - 요청 확장 필드 `cleanup: true|false`. 응답의 `text`는 최종 텍스트, 확장 필드 `raw_text`(원문)와 `cleanup_status`(`applied`/`skipped`/`failed`/`rejected`)
-- **모델**: `gemma4:e4b` (설정에서 바꿀 수 있음). 후보 5개 비교에서 가장 정확하고(CER 29% → 6%, 영어 용어 19/47 → 40/47) 가장 빠름(평균 0.19초, 40초 클립 0.58초). VRAM 약 4.6GB (음성 인식과 합쳐 약 9GB). 비교 결과는 `spike/FINDINGS.md`
+- **모델**: `gemma4:e4b` (설정에서 바꿀 수 있음). 후보 5개 비교에서 가장 정확하고(CER 29% → 6%, 영어 용어 19/47 → 40/47) 가장 빠름(평균 0.19초, 40초 클립 0.58초). VRAM 약 4.6GB (음성 인식과 합쳐 약 9GB)
 - **결과 검사**: 작은 모델이 교정 대신 지시를 실행하거나(exaone) 문장을 지우는(qwen3.5:4b) 경우가 비교에서 실제로 나왔다. 다음 중 하나면 정리 결과를 버리고 원문을 쓴다 (`cleanup_status: rejected`)
   - 길이가 원문의 0.7배 미만이거나 1.5배 초과
   - 원문에 없던 줄바꿈이나 코드 블록(```)이 생김
   - 결과가 비어 있음
-- **프롬프트**: 시스템 프롬프트 + 예시 3쌍 (`spike/llm_cleanup.py`의 것을 시작점으로 사용)
+- **프롬프트**: 시스템 프롬프트 + 예시 3쌍 (git 기록의 `spike/llm_cleanup.py`를 시작점으로 사용)
 - **켜기/끄기**: 설정 창, 기본 꺼짐. 켜면 모델을 VRAM에 올려 두고(`keep_alive` 무기한), 끄면 내린다(`keep_alive: 0`). 게임 등으로 VRAM이 필요할 때 끄면 됨
 - **노트북**: 쓰지 않는다. 기기별 설정 파일에서 끄고 설정 창 항목을 비활성화
 - **실패 처리**: Ollama 미실행, 모델 없음, 시간 초과(기본 5초, 설정 가능) → 원문을 그대로 붙여넣고 오버레이에 "LLM 정리 실패, 원문 입력" 표시
@@ -162,7 +162,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 voxt/
 ├── server/     # Python (uv 프로젝트, uv.lock)
 ├── app/        # C# WPF
-├── spike/      # 검증 스크립트
+├── tools/      # 화면 미리보기
 ├── docs/
 └── README.md
 ```
@@ -237,17 +237,15 @@ voxt/
 - 녹음 → 원격 변환 → 붙여넣기 전체 흐름, 긴 녹음(5분, 약 9.6MB) 전송
 - 받아쓰는 중 네트워크가 끊길 때: 시간 초과 후 대기 상태로 돌아가고 다시 말하면 받아써지는지
 
-#### 6.6.2 맥 준비 (맥 없이 미리) — 2026-12-16 완료, Mac에서는 미검증
+#### 6.6.2 맥 준비 (맥 없이 미리) — 2026-12-16 완료
 - 서버 `--device mps` 추가 (지원 안 되는 연산은 `PYTORCH_ENABLE_MPS_FALLBACK=1`로 CPU 처리)
 - `pyproject.toml`: macOS에서는 CUDA 빌드 대신 PyPI torch를 받도록 플랫폼 조건
-- launchd 설정 파일, Mac 설치 안내, MPS·CPU 비교 측정 스크립트
-- 구현 메모: `auto`는 CUDA → MPS → CPU 순. LaunchDaemon(로그인 없이 부팅 때 시작, `UserName`으로 일반 사용자 권한)이 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작. 안내는 `server/deploy/macos/README.md`, 측정은 `spike/mac_benchmark.sh` + `spike/compare_results.py`
+- launchd 설정 파일, Mac 설치 안내
+- 구현 메모: `auto`는 CUDA → MPS → CPU 순. LaunchDaemon(로그인 없이 부팅 때 시작, `UserName`으로 일반 사용자 권한)이 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작. 안내는 `server/deploy/macos/README.md`
 - 확인할 위험: LaunchDaemon(로그인 세션 밖)에서 MPS를 쓸 수 있는지, FileVault가 켜져 있으면 재부팅 뒤 잠금 해제 전까지 서버가 시작되지 않음
 
-#### 6.6.3 Mac에서 측정
-- 기존 13개 샘플로 MPS와 CPU 각각의 속도·정확도 비교 → 장치 결정
-- 예상(스펙 기준): 메모리 약 5GB. 속도는 데스크톱 CPU 측정치(3~9초 클립 0.5~1.5초, 40초 클립 7초) 수준. 이 모델은 디코딩 루프의 Python 오버헤드 때문에 GPU 이득이 작아서(§1단계 결과) MPS가 CPU보다 빠르다고 장담할 수 없다
-- 확인할 위험: MPS에서 지원하지 않는 연산, float16·bfloat16에서 인식 결과가 달라지는지
+#### 6.6.3 Mac에서 측정 — 2026-12-16 완료
+- Mac 서버는 기본값(`auto`)대로 MPS·bfloat16을 쓴다. 측정 결과와 이유는 `docs/DECISIONS.md` 2026-12-16
 
 ### 6.7 연결 편의 (공개 배포 준비)
 
@@ -262,9 +260,11 @@ voxt/
   - 그 밖(Windows·Linux 서버): Python `zeroconf`. 호스트 이름은 `voxt-<서버 ID>.local`. 30초마다 주소를 확인해 바뀌면 다시 알린다. Windows 서버에서는 아직 실제로 확인하지 않음
 - **페어링 코드**: 서버 컴퓨터의 터미널에서 `python -m voxt_server pair` (Mac은 `sh server/deploy/macos/pair.sh`로 감쌈)
   - 6자리 숫자를 만들어 해시와 만료 시각(5분)을 상태 폴더에 쓰고, 코드를 크게 보여 준 뒤 기기가 페어링될 때까지 기다린다(연결된 기기 이름을 보여 주고 끝남). 실행 중인 서버와 따로 통신하지 않고 파일로만 주고받는다. 상태 폴더에 쓸 수 있는 사람(서버 컴퓨터의 그 사용자)만 페어링을 열 수 있다는 점이 보안의 근거
-  - `POST /v1/pair` `{code, device_name}` → `{token, server_id, server_name}`. 토큰 없이 부를 수 있는 유일한 엔드포인트. 코드는 한 번 쓰면 끝, 틀리면 5번까지(넘으면 그 코드 폐기), 만료되면 거부
+  - `POST /v1/pair` `{code, device_name, previous_device_id?}` → `{token, device_id, server_id, server_name}`. 토큰 없이 부를 수 있는 유일한 엔드포인트. 코드는 한 번 쓰면 끝, 틀리면 5번까지(넘으면 그 코드 폐기), 만료되면 거부
   - 기기별 토큰: 무작위 32바이트. 서버는 SHA-256 해시만 저장. 기기 목록 `{id, name, token_hash, paired_at, last_seen}`
+  - 다시 페어링: 앱은 받은 `device_id`를 `settings.json`의 `server.deviceId`에 두었다가 다음 페어링에 `previous_device_id`로 보낸다. 서버는 그 ID가 목록에 있으면 같은 ID의 항목을 새 이름·토큰으로 바꾸고(이전 토큰은 끊김), 없으면 새로 더한다. 코드가 맞아야 하므로 남의 항목을 지울 수 없다. 옛 앱은 보내지 않아 항상 더하고, 옛 서버는 이 필드를 무시한다. "이 PC"로 바꿔도 `deviceId`는 지우지 않는다
   - `pair --list`로 기기 목록, `pair --remove <이름>`으로 연결 끊기. 서버는 목록 파일이 바뀌면 다시 읽어 재시작 없이 반영
+  - 상태 파일(`server.json`, `devices.json`)이 깨져 있으면 덮어쓰지 않는다: 페어링·`--remove`는 오류로 멈추고 기기 토큰은 받지 않는다 (덮어쓰면 다른 기기의 연결과 서버 ID를 잃는다). `pairing.json`은 잃어도 되므로 깨지면 닫힌 것으로 본다
 - **인증**: `VOXT_TOKEN`(있으면) 또는 페어링한 기기 토큰 중 하나면 통과. 기존 설정(`server.token`에 `VOXT_TOKEN`)은 그대로 동작한다. `--remote`에서는 `VOXT_TOKEN`이 없어도 된다(페어링한 기기만 받음)
 - 평문 HTTP라 같은 LAN에서 페어링 순간을 엿보면 코드를 가로챌 수 있다. LAN만 쓰는 전제에서 지금의 고정 토큰과 같은 수준으로 보고 받아들인다
 
@@ -291,7 +291,6 @@ voxt/
 
 ## 7. 해야 할 일
 
-- 같은 PC를 다시 페어링하면 서버 기기 목록에 이전 항목이 쌓인다. 앱이 이전 기기 ID를 함께 보내고 서버가 그 항목을 새 것으로 바꾸게 한다 (앱·서버 함께, §6.7)
 
 ## 8. 범위 밖 (MVP 이후)
 

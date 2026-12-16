@@ -28,7 +28,7 @@ VOXT_TOKEN=$(openssl rand -hex 24)
 VOXT_MODEL=2.0
 # 같은 네트워크에 보일 이름. 비우면 컴퓨터 이름
 VOXT_NAME=
-# auto(MPS 있으면 MPS) | mps | cpu. 측정 결과(spike/README.md "Mac 측정")에 따라 정한다
+# auto(MPS 있으면 MPS) | mps | cpu. 측정해 보니 auto(MPS·bfloat16)가 가장 빠르고 결과도 같다 (docs/DECISIONS.md)
 VOXT_DEVICE=auto
 VOXT_DTYPE=auto
 VOXT_HOST=0.0.0.0

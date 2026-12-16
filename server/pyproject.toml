@@ -23,9 +23,6 @@ dev = [
     "httpx>=0.29.0",
     "pytest>=9.2.0",
 ]
-spike = [
-    "sounddevice",
-]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
