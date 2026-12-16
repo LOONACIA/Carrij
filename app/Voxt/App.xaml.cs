@@ -11,7 +11,11 @@ namespace Voxt;
 
 public partial class App : Application
 {
+    private const string ShowSettingsEventName = @"Local\voxt-show-settings";
+
     private Mutex? _singleInstance;
+    private EventWaitHandle? _showSettingsSignal;
+    private RegisteredWaitHandle? _showSettingsWait;
     private TranscriptionClient? _client;
     private ServerHost? _server;
     private KeyboardHook? _hook;
@@ -19,6 +23,9 @@ public partial class App : Application
     private OverlayWindow? _overlay;
     private TrayIcon? _tray;
     private DictationController? _controller;
+    private SettingsService? _settingsService;
+    private SettingsWindow? _settingsWindow;
+    private Autostart? _autostart;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -26,7 +33,16 @@ public partial class App : Application
         _singleInstance = new Mutex(true, @"Local\voxt-single-instance", out bool created);
         if (!created)
         {
-            MessageBox.Show("voxt가 이미 실행 중입니다. 트레이 아이콘을 확인하세요.", "voxt", MessageBoxButton.OK, MessageBoxImage.Information);
+            // 이미 실행 중인 voxt에 설정 창을 열라고 알린다 (voxt.exe를 다시 실행하면 설정 창이 뜬다)
+            try
+            {
+                using var signal = EventWaitHandle.OpenExisting(ShowSettingsEventName);
+                signal.Set();
+            }
+            catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
+            {
+                MessageBox.Show("voxt가 이미 실행 중입니다. 트레이 아이콘을 확인하세요.", "voxt", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
             _singleInstance.Dispose();
             _singleInstance = null;
             Shutdown();
@@ -66,8 +82,11 @@ public partial class App : Application
         _paster = new ClipboardPaster();
         _client = new TranscriptionClient();
         _server = new ServerHost(settings.Server, _client);
+        _settingsService = new SettingsService(settings, SettingsStore.FilePath, TimeSpan.FromMilliseconds(400));
+        _settingsService.SaveFailed += error =>
+            _overlay.ShowStatus(OverlayKind.Warning, "설정을 저장하지 못함 (이번 실행에만 적용)", error, TimeSpan.FromSeconds(6));
         var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs, KeyboardHook.IsPhysicallyDown);
-        _controller = new DictationController(settings, machine, hotkey, _server, _client, new AudioRecorder(), _paster,
+        _controller = new DictationController(_settingsService, machine, hotkey, _server, _client, new AudioRecorder(), _paster,
             _overlay, _tray, Dispatcher);
 
         _tray.ExitRequested += () => Shutdown();
@@ -77,12 +96,19 @@ public partial class App : Application
         _tray.ModelSelected += model => _controller.SwitchModel(model);
         _tray.LanguageSelected += language => _controller.SetLanguage(language);
         _tray.TranscriptModeSelected += mode => _controller.SetTranscriptMode(mode);
+        _tray.MicrophoneSelected += device => _controller.SetMicrophone(device);
         var autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt.exe"));
+        _autostart = autostart;
         _tray.MenuStateProvider = () => _controller.GetMenuState() with { Autostart = SafeAutostartState(autostart) };
         _tray.AutostartToggled += enable => ToggleAutostart(autostart, enable);
+        _tray.SettingsRequested += ShowSettings;
         _tray.SetState(TrayState.Loading, "서버 시작 중");
 
-        _server.StatusChanged += status => Dispatcher.BeginInvoke(() => _controller.OnServerStatus(status));
+        _server.StatusChanged += status => Dispatcher.BeginInvoke(() =>
+        {
+            _controller.OnServerStatus(status);
+            _settingsWindow?.RefreshModelLock();
+        });
         _server.Start();
 
         _hook = new KeyboardHook(machine, (action, reason) => Dispatcher.BeginInvoke(() => _controller.OnHotkey(action, reason)));
@@ -94,10 +120,16 @@ public partial class App : Application
         {
             Log.Error("키보드 훅 설치 실패", ex);
             _overlay.ShowStatus(OverlayKind.Error, "단축키를 등록하지 못함", ex.Message, TimeSpan.FromSeconds(8));
+            _hook.Dispose();
+            _hook = null; // 설정 창의 단축키 입력도 쓸 수 없음을 알린다
         }
 
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
+
+        _showSettingsSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
+        _showSettingsWait = ThreadPool.RegisterWaitForSingleObject(_showSettingsSignal,
+            (_, _) => Dispatcher.BeginInvoke(ShowSettings), null, Timeout.Infinite, executeOnlyOnce: false);
 
         if (settingsError is not null)
             _overlay.ShowStatus(OverlayKind.Warning, "설정 파일 확인 필요", settingsError, TimeSpan.FromSeconds(8));
@@ -131,6 +163,24 @@ public partial class App : Application
     {
         _hook?.Reinstall();
         Dispatcher.BeginInvoke(() => _controller?.OnResumeOrUnlock());
+    }
+
+    /// <summary>설정 창은 하나만 연다. 이미 열려 있으면 앞으로 가져온다.</summary>
+    private void ShowSettings()
+    {
+        if (_settingsWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        if (_settingsService is null || _controller is null || _autostart is null || _tray is null) return;
+        var autostart = _autostart;
+        _settingsWindow = new SettingsWindow(_settingsService, _controller, _hook, autostart,
+            enable => ToggleAutostart(autostart, enable), () => OpenWithShell(SettingsStore.FilePath), _tray.CreateWindowIcon());
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
     }
 
     private static AutostartState SafeAutostartState(Autostart autostart)
@@ -179,6 +229,10 @@ public partial class App : Application
     {
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
+        _showSettingsWait?.Unregister(null);
+        _showSettingsSignal?.Dispose();
+        _settingsWindow?.Close();
+        _settingsService?.Flush();
         _hook?.Dispose();
         _controller?.Dispose();
         _server?.Dispose();

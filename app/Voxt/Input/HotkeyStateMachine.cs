@@ -48,10 +48,10 @@ internal sealed class HotkeyStateMachine
     /// <summary>함께 눌려 있으면 "다른 단축키"로 보는 수정키 (Shift, Ctrl, Alt, Win).</summary>
     private static readonly HashSet<int> ModifierKeys = [0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C];
 
-    private readonly int[][] _groups;
-    private readonly HashSet<int> _comboKeys;
-    private readonly bool _needsMask;
-    private readonly int _holdThresholdMs;
+    private int[][] _groups;
+    private HashSet<int> _comboKeys;
+    private bool _needsMask;
+    private int _holdThresholdMs;
     private readonly Func<int, bool>? _isPhysicallyDown;
     private readonly HashSet<int> _down = [];
     private readonly Lock _gate = new();
@@ -74,6 +74,26 @@ internal sealed class HotkeyStateMachine
     public HotkeyPhase Phase
     {
         get { lock (_gate) return _phase; }
+    }
+
+    /// <summary>이보다 짧게 눌렀다 떼면 탭 모드.</summary>
+    public int HoldThresholdMs
+    {
+        get { lock (_gate) return _holdThresholdMs; }
+        set { lock (_gate) _holdThresholdMs = value; }
+    }
+
+    /// <summary>단축키를 바꾼다. 녹음 중이면 바꾸지 않고 false (끝내는 조합이 바뀌면 안 되므로).</summary>
+    public bool SetHotkey(Hotkey hotkey)
+    {
+        lock (_gate)
+        {
+            if (_phase is HotkeyPhase.Pressed or HotkeyPhase.Toggled) return false;
+            _groups = hotkey.Groups;
+            _comboKeys = [.. _groups.SelectMany(g => g)];
+            _needsMask = hotkey.NeedsMenuMask;
+            return true;
+        }
     }
 
     public KeyResult OnKey(int vk, bool isDown, long nowMs)

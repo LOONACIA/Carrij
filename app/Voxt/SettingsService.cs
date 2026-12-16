@@ -1,0 +1,78 @@
+using System.Text.Json.Nodes;
+using System.Windows.Threading;
+
+namespace Voxt;
+
+/// <summary>
+/// 트레이와 설정 창이 함께 쓰는 설정 변경 창구. 바꾼 값은 메모리에 바로 적용하고,
+/// 파일 저장은 잠깐 모아서 한다 (슬라이더를 끄는 동안 파일을 계속 쓰지 않도록).
+/// UI 스레드에서만 쓴다.
+/// </summary>
+internal sealed class SettingsService
+{
+    private readonly string _path;
+    private readonly DispatcherTimer? _saveTimer;
+    private readonly Dictionary<string, (string[] Path, JsonNode? Value)> _pending = [];
+
+    /// <param name="saveDelay">0이면 바로 저장한다 (테스트).</param>
+    public SettingsService(AppSettings settings, string path, TimeSpan saveDelay)
+    {
+        Current = settings;
+        _path = path;
+        if (saveDelay > TimeSpan.Zero)
+        {
+            _saveTimer = new DispatcherTimer { Interval = saveDelay };
+            _saveTimer.Tick += (_, _) => Flush();
+        }
+    }
+
+    public AppSettings Current { get; }
+
+    /// <summary>값이 바뀌었을 때 (열린 설정 창을 새로 고치는 데 쓴다).</summary>
+    public event Action? Changed;
+
+    /// <summary>설정 파일 저장에 실패했을 때. 값은 이번 실행에만 적용된 채로 남는다.</summary>
+    public event Action<string>? SaveFailed;
+
+    /// <summary>메모리의 설정을 바꾸고 파일 저장을 예약한다.</summary>
+    /// <param name="keyPath">settings.json 안의 경로. 예: ["paste", "restoreDelayMs"]</param>
+    public void Set(string[] keyPath, JsonNode? value, Action<AppSettings> apply)
+    {
+        apply(Current);
+        _pending[string.Join('.', keyPath)] = (keyPath, value);
+        if (_saveTimer is null)
+        {
+            Flush();
+        }
+        else
+        {
+            _saveTimer.Stop();
+            _saveTimer.Start();
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>예약된 저장을 지금 한다 (종료할 때도 부른다).</summary>
+    public void Flush()
+    {
+        _saveTimer?.Stop();
+        if (_pending.Count == 0) return;
+        var items = _pending.Values.ToList();
+        _pending.Clear();
+        string? firstError = null;
+        foreach (var (path, value) in items)
+        {
+            string key = string.Join('.', path);
+            if (SettingsStore.TrySaveValue(_path, path, value?.DeepClone(), out var error))
+            {
+                Log.Info($"설정 저장: {key} = {value?.ToJsonString() ?? "null"}");
+            }
+            else
+            {
+                Log.Warn($"설정 저장 실패 ({key}): {error}");
+                firstError ??= error;
+            }
+        }
+        if (firstError is not null) SaveFailed?.Invoke(firstError);
+    }
+}

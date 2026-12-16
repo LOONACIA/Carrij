@@ -1,0 +1,545 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Voxt.Audio;
+using Voxt.Input;
+using Voxt.Server;
+
+namespace Voxt.UI;
+
+/// <summary>
+/// 설정 창. 바꾸는 즉시 적용·저장한다 (트레이 메뉴와 같은 <see cref="SettingsService"/>를 쓴다).
+/// 맨 위에 단축키와 마이크, 그 아래 자주 바꾸는 설정, 숫자로 조정하는 값은 접힌 "세부 조정" 안에 둔다.
+/// 서버 주소·토큰·시간 제한 같은 고급 설정은 settings.json에서만 바꾼다.
+/// </summary>
+internal partial class SettingsWindow : Window
+{
+    private const string HoldTapHint = "누른 채 말하고 떼면 끝 · 짧게 눌렀다 떼면 다시 누를 때까지 받아쓰기";
+
+    private readonly SettingsService _service;
+    private readonly DictationController _controller;
+    private readonly KeyboardHook? _hook;
+    private readonly Autostart _autostart;
+    private readonly Action<bool> _setAutostart;
+    private readonly DispatcherTimer _captureTimeout = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly DispatcherTimer _hintReset = new() { Interval = TimeSpan.FromSeconds(6) };
+    private readonly DispatcherTimer _micTestTimeout = new() { Interval = TimeSpan.FromSeconds(30) };
+    private AudioRecorder? _micTest;
+    private bool _loading;
+    private bool _capturing;
+
+    private AppSettings Settings => _service.Current;
+
+    public SettingsWindow(SettingsService service, DictationController controller, KeyboardHook? hook, Autostart autostart,
+        Action<bool> setAutostart, Action openSettingsFile, BitmapSource? icon)
+    {
+        _service = service;
+        _controller = controller;
+        _hook = hook;
+        _autostart = autostart;
+        _setAutostart = setAutostart;
+        InitializeComponent();
+        if (icon is not null) Icon = icon;
+        // 접힌 상태가 스크롤 없이 다 보이는 높이로 열되, 작은 화면에서는 화면 안에 들어오게
+        Height = Math.Max(MinHeight, Math.Min(Height, SystemParameters.WorkArea.Height - 40));
+
+        // 단축키
+        HotkeyHint.Text = HoldTapHint;
+        HotkeyButton.Click += (_, _) => ToggleCapture();
+        _captureTimeout.Tick += (_, _) =>
+        {
+            CancelCapture();
+            ShowHotkeyHint("시간이 지나 입력을 취소했습니다.", error: true);
+        };
+        _hintReset.Tick += (_, _) =>
+        {
+            _hintReset.Stop();
+            if (!_capturing) ShowHotkeyHint(HoldTapHint, transient: false);
+        };
+
+        // 받아쓰기
+        OnSegment(ModelSegments, OnModelChanged);
+        ModelSegments.MouseEnter += (_, _) => RefreshModelLock();
+        OnSegment(LanguageSegments, language => _controller.SetLanguage(language, announce: false));
+        OnSegment(ModeSegments, mode => _controller.SetTranscriptMode(mode, announce: false));
+
+        // 동작
+        AutoPasteCheck.Click += (_, _) =>
+        {
+            bool on = AutoPasteCheck.IsChecked == true;
+            _service.Set(["paste", "autoPaste"], on, s => s.Paste.AutoPaste = on);
+        };
+        RestoreCheck.Click += (_, _) =>
+        {
+            bool on = RestoreCheck.IsChecked == true;
+            _service.Set(["paste", "restoreClipboard"], on, s => s.Paste.RestoreClipboard = on);
+        };
+        AutostartCheck.Click += (_, _) =>
+        {
+            _setAutostart(AutostartCheck.IsChecked == true);
+            RefreshAutostart();
+        };
+
+        // 마이크
+        MicCombo.DropDownOpened += (_, _) => RefreshMicrophones();
+        MicCombo.SelectionChanged += (_, _) => OnMicrophoneChanged();
+        MicTestButton.Checked += (_, _) =>
+        {
+            MicTestButton.Content = "중지";
+            StartMicTest();
+        };
+        MicTestButton.Unchecked += (_, _) =>
+        {
+            MicTestButton.Content = "테스트";
+            StopMicTest();
+        };
+        _micTestTimeout.Tick += (_, _) => StopMicTest();
+
+        // 세부 조정
+        OnStepper(HoldStepper, v => $"{v:0}ms", v => _controller.SetHoldThreshold((int)v));
+        OnStepper(MaxStepper, v => $"{v:0}분", v =>
+        {
+            int seconds = (int)v * 60;
+            _service.Set(["maxRecordingSeconds"], seconds, s => s.MaxRecordingSeconds = seconds);
+        });
+        OnStepper(MinStepper, v => $"{v:0.0}초", v =>
+            _service.Set(["minRecordingSeconds"], v, s => s.MinRecordingSeconds = v));
+        OnStepper(ShortStepper, v => v == 0 ? "끔" : $"{v:0.#}초", v =>
+            _service.Set(["shortClipSeconds"], v, s => s.ShortClipSeconds = v));
+        OnSegment(ShortLanguageSegments, language =>
+            _service.Set(["shortClipLanguage"], language, s => s.ShortClipLanguage = language));
+        OnStepper(RestoreStepper, v => $"{v:0}ms", v =>
+        {
+            int ms = (int)v;
+            _service.Set(["paste", "restoreDelayMs"], ms, s => s.Paste.RestoreDelayMs = ms);
+        });
+        OpenFileButton.Click += (_, _) => openSettingsFile();
+
+        Activated += (_, _) =>
+        {
+            RefreshModelLock();
+            RefreshAutostart();
+        };
+        Deactivated += (_, _) => CancelCapture();
+        _service.Changed += OnSettingsChanged;
+
+        RefreshMicrophones();
+        RefreshValues();
+    }
+
+    // ---------------- 값 표시 ----------------
+
+    private void OnSettingsChanged() => Dispatcher.BeginInvoke(() =>
+    {
+        RefreshValues();
+        if (!MicContains(Settings.Microphone.Id)) RefreshMicrophones();
+        else SelectMicrophone();
+    });
+
+    /// <summary>설정 값을 컨트롤에 보여 준다. 그 사이의 변경 이벤트는 무시한다.</summary>
+    private void RefreshValues()
+    {
+        _loading = true;
+        try
+        {
+            if (!_capturing) ShowKeys(_controller.Hotkey.Display.Split('+'));
+
+            Select(ModelSegments, Settings.Server.Model);
+            Select(LanguageSegments, Settings.Language);
+            Select(ModeSegments, Settings.TranscriptMode);
+
+            AutoPasteCheck.IsChecked = Settings.Paste.AutoPaste;
+            RestoreCheck.IsChecked = Settings.Paste.RestoreClipboard;
+
+            SetStepper(HoldStepper, Settings.HoldThresholdMs);
+            SetStepper(MaxStepper, Math.Round(Settings.MaxRecordingSeconds / 60));
+            SetStepper(MinStepper, Settings.MinRecordingSeconds);
+            SetStepper(ShortStepper, Settings.ShortClipSeconds);
+            Select(ShortLanguageSegments, Settings.ShortClipLanguage);
+            SetStepper(RestoreStepper, Settings.Paste.RestoreDelayMs);
+            RestoreStepper.IsEnabled = Settings.Paste.RestoreClipboard;
+        }
+        finally
+        {
+            _loading = false;
+        }
+        LanguageCard.Description = LanguageDescription();
+        ModeCard.Description = Settings.TranscriptMode.ToLowerInvariant() switch
+        {
+            "clean" => "군더더기를 정리해 읽기 좋게 받아씁니다",
+            "verbatim" => "말한 그대로 받아씁니다",
+            _ => $"설정 파일의 값을 씁니다: {Settings.TranscriptMode}",
+        };
+        RefreshModelLock();
+        RefreshAutostart();
+    }
+
+    private string LanguageDescription() => Settings.Language.ToLowerInvariant() switch
+    {
+        "auto" when Settings.ShortClipSeconds > 0 =>
+            $"알아서 감지합니다 · {Settings.ShortClipSeconds:0.#}초 미만은 {TrayIcon.LanguageName(Settings.ShortClipLanguage)}로",
+        "auto" => "말한 언어를 알아서 감지합니다",
+        "ko" => "항상 한국어로 받아씁니다",
+        "en" => "항상 영어로 받아씁니다",
+        _ => $"설정 파일의 값을 씁니다: {Settings.Language}",
+    };
+
+    /// <summary>값이 바뀌면 표시 글자를 갱신하고, 사용자가 바꾼 것이면 적용한다.</summary>
+    private void OnStepper(Stepper stepper, Func<double, string> format, Action<double> apply)
+    {
+        stepper.Text = format(stepper.Value);
+        stepper.ValueChanged += (_, e) =>
+        {
+            stepper.Text = format(e.NewValue);
+            if (!_loading) apply(e.NewValue);
+        };
+    }
+
+    private static void SetStepper(Stepper stepper, double value) =>
+        stepper.Value = Math.Clamp(value, stepper.Minimum, stepper.Maximum);
+
+    /// <summary>선택지 묶음(라디오 버튼)에서 사용자가 고르면 적용한다.</summary>
+    private void OnSegment(Panel segments, Action<string> apply)
+    {
+        foreach (var button in segments.Children.OfType<RadioButton>())
+        {
+            button.Checked += (_, _) =>
+            {
+                if (!_loading && button.Tag is string value) apply(value);
+            };
+        }
+    }
+
+    /// <summary>현재 값의 선택지를 고른다. 설정 파일에만 있는 값이면 아무것도 고르지 않는다 (카드 설명에 값을 보여 준다).</summary>
+    private static void Select(Panel segments, string current)
+    {
+        foreach (var button in segments.Children.OfType<RadioButton>())
+            button.IsChecked = string.Equals(button.Tag as string, current, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // ---------------- 모델·서버 상태·자동 실행 ----------------
+
+    private void OnModelChanged(string model)
+    {
+        if (string.Equals(model, Settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
+        if (_controller.ModelLockReason() is not null)
+        {
+            RefreshValues(); // 원래 값으로 되돌리고 이유를 보여 준다
+            return;
+        }
+        _controller.SwitchModel(model);
+    }
+
+    /// <summary>모델을 바꿀 수 있는지와 서버 상태(로딩 중 등)를 보여 준다. 서버 상태가 바뀔 때도 불린다.</summary>
+    public void RefreshModelLock()
+    {
+        var reason = _controller.ModelLockReason();
+        ModelSegments.IsEnabled = reason is null;
+        ModelCard.Description = reason ?? Settings.Server.Model.ToLowerInvariant() switch
+        {
+            "2.0" => "정확합니다. GPU가 있으면 이쪽",
+            "nano" => "가볍습니다. CPU에서도 빠릅니다",
+            _ => $"설정 파일의 값을 씁니다: {Settings.Server.Model}",
+        };
+
+        var (state, text) = _controller.ServerSummary();
+        ServerStatus.Text = text;
+        ServerDot.SetResourceReference(Shape.FillProperty, state switch
+        {
+            ServerState.Ready => "SystemFillColorSuccessBrush",
+            ServerState.Error => "SystemFillColorCriticalBrush",
+            _ => "SystemFillColorCautionBrush",
+        });
+        if (state == ServerState.Error) ServerStatus.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
+        else ServerStatus.ClearValue(ForegroundProperty);
+    }
+
+    private void RefreshAutostart()
+    {
+        AutostartState state;
+        try
+        {
+            state = _autostart.GetState();
+        }
+        catch (Exception ex)
+        {
+            AutostartCard.Description = $"자동 실행 상태를 읽지 못함: {ex.Message}";
+            return;
+        }
+        AutostartCheck.IsChecked = state == AutostartState.On;
+        AutostartCard.Description = state switch
+        {
+            AutostartState.OtherPath => "다른 위치의 voxt가 등록돼 있습니다. 켜면 지금 실행 중인 voxt로 바꿉니다",
+            AutostartState.DisabledInTaskManager => "작업 관리자의 시작 앱에서 꺼져 있습니다. 켜면 다시 켭니다",
+            _ => "로그인하면 트레이에서 바로 대기합니다",
+        };
+    }
+
+    // ---------------- 단축키 입력 ----------------
+
+    /// <summary>단축키를 키캡 모양으로 보여 준다. 입력 중(<paramref name="live"/>)에는 강조색 테두리, 아직 누른 키가 없으면 안내 문구.</summary>
+    private void ShowKeys(IReadOnlyList<string> names, bool live = false)
+    {
+        HotkeyKeys.Children.Clear();
+        if (names.Count == 0)
+        {
+            HotkeyKeys.Children.Add(new TextBlock { Text = "새 조합을 누르세요", Style = Res("KeyPrompt") });
+            return;
+        }
+        for (int i = 0; i < names.Count; i++)
+        {
+            if (i > 0) HotkeyKeys.Children.Add(new TextBlock { Text = "+", Style = Res("KeyPlus") });
+            var cap = new Border
+            {
+                Style = Res("Keycap"),
+                Child = new TextBlock { Text = names[i].Trim(), Style = Res("KeycapText") },
+            };
+            if (live) cap.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+            HotkeyKeys.Children.Add(cap);
+        }
+    }
+
+    private Style Res(string key) => (Style)FindResource(key);
+
+    private void SetCapturingLook(bool capturing)
+    {
+        Hero.SetResourceReference(Border.BorderBrushProperty, capturing ? "AccentFillColorDefaultBrush" : "CardStrokeColorDefaultBrush");
+        HotkeyButton.Content = capturing ? "취소" : "바꾸기";
+    }
+
+    private void ToggleCapture()
+    {
+        if (_capturing)
+        {
+            CancelCapture();
+            ShowHotkeyHint("취소했습니다.");
+            return;
+        }
+        if (_hook is null)
+        {
+            ShowHotkeyHint("키보드 훅이 없어 단축키를 바꿀 수 없습니다 (로그 확인).", error: true);
+            return;
+        }
+        _capturing = true;
+        SetCapturingLook(true);
+        ShowKeys([]);
+        ShowHotkeyHint("Ctrl·Win·Alt·Shift 중 두 개 이상, 또는 F13~F24를 누르고 떼세요 · Esc 취소", transient: false);
+        _captureTimeout.Start();
+        _hook.BeginCapture(
+            keys => Dispatcher.BeginInvoke(() =>
+            {
+                if (_capturing) ShowKeys(Hotkey.NamesFor(keys), live: true);
+            }),
+            keys => Dispatcher.BeginInvoke(() => OnCaptureDone(keys)));
+    }
+
+    private void OnCaptureDone(IReadOnlyList<int>? keys)
+    {
+        if (!_capturing) return; // 이미 창에서 취소함
+        EndCapture();
+        if (keys is null || keys.Count == 0)
+        {
+            ShowHotkeyHint("취소했습니다.");
+            return;
+        }
+        var names = Hotkey.NamesFor(keys);
+        if (_controller.TrySetHotkey(names, out var error))
+        {
+            ShowKeys(_controller.Hotkey.Display.Split('+'));
+            ShowHotkeyHint("바꿨습니다. 지금부터 이 조합으로 받아쓰기를 시작합니다.");
+        }
+        else
+        {
+            ShowHotkeyHint($"{string.Join(" + ", names)}: {error}", error: true);
+        }
+    }
+
+    private void CancelCapture()
+    {
+        if (!_capturing) return;
+        EndCapture();
+        _hook?.CancelCapture();
+    }
+
+    private void EndCapture()
+    {
+        _capturing = false;
+        _captureTimeout.Stop();
+        SetCapturingLook(false);
+        ShowKeys(_controller.Hotkey.Display.Split('+'));
+    }
+
+    /// <param name="transient">true면 잠시 뒤 기본 안내(누르는 방식)로 돌아간다.</param>
+    private void ShowHotkeyHint(string text, bool error = false, bool transient = true)
+    {
+        HotkeyHint.Text = text;
+        if (error) HotkeyHint.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
+        else HotkeyHint.ClearValue(ForegroundProperty); // 스타일의 테마 색으로
+        _hintReset.Stop();
+        if (transient && text != HoldTapHint) _hintReset.Start();
+    }
+
+    // ---------------- 마이크 ----------------
+
+    private bool MicContains(string? id) =>
+        MicCombo.Items.OfType<ComboBoxItem>().Any(i => (i.Tag as AudioDevice)?.Id == id || (i.Tag is null && id is null));
+
+    /// <summary>장치 목록을 다시 읽는다 (창을 열 때, 목록을 펼칠 때).</summary>
+    private void RefreshMicrophones()
+    {
+        _loading = true;
+        try
+        {
+            var devices = DictationController.SafeListMicrophones();
+            string? defaultName = null;
+            try
+            {
+                defaultName = AudioDevices.GetDefaultCapture()?.Name;
+            }
+            catch (Exception)
+            {
+                // 기본 장치 이름은 표시용
+            }
+            MicCombo.Items.Clear();
+            MicCombo.Items.Add(new ComboBoxItem
+            {
+                Content = defaultName is null ? "Windows 기본 장치" : $"Windows 기본 장치 (지금: {defaultName})",
+                Tag = null,
+            });
+            foreach (var device in devices) MicCombo.Items.Add(new ComboBoxItem { Content = device.Name, Tag = device });
+            var chosen = Settings.Microphone;
+            if (chosen.Id is not null && devices.All(d => d.Id != chosen.Id))
+            {
+                // 연결이 끊긴 장치는 그대로 선택해 두되 표시만 한다 (녹음은 기본 장치로)
+                MicCombo.Items.Add(new ComboBoxItem
+                {
+                    Content = $"{chosen.Name ?? chosen.Id} (연결 안 됨 · 기본 장치로 녹음)",
+                    Tag = new AudioDevice(chosen.Id, chosen.Name ?? chosen.Id),
+                });
+            }
+            SelectMicrophone();
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void SelectMicrophone()
+    {
+        bool wasLoading = _loading;
+        _loading = true;
+        try
+        {
+            var id = Settings.Microphone.Id;
+            MicCombo.SelectedItem = MicCombo.Items.OfType<ComboBoxItem>()
+                .FirstOrDefault(i => id is null ? i.Tag is null : (i.Tag as AudioDevice)?.Id == id);
+        }
+        finally
+        {
+            _loading = wasLoading;
+        }
+    }
+
+    private void OnMicrophoneChanged()
+    {
+        if (_loading || MicCombo.SelectedItem is not ComboBoxItem item) return;
+        var device = item.Tag as AudioDevice;
+        if (device?.Id == Settings.Microphone.Id) return;
+        _controller.SetMicrophone(device, announce: false);
+        if (_micTest is not null) StartMicTest(); // 새 장치로 다시 테스트
+    }
+
+    private void SetMicLevel(double level) => MicLevelFill.Width = Math.Clamp(level, 0, 1) * MicMeter.ActualWidth;
+
+    private void StartMicTest()
+    {
+        StopMicTest(uncheck: false);
+        var recorder = new AudioRecorder(keepSamples: false);
+        recorder.Level += level => Dispatcher.BeginInvoke(() =>
+        {
+            if (_micTest == recorder) SetMicLevel(level);
+        });
+        recorder.Failed += message => Dispatcher.BeginInvoke(() =>
+        {
+            if (_micTest != recorder) return;
+            StopMicTest();
+            MicHint.Text = message;
+        });
+        try
+        {
+            recorder.Start(Settings.Microphone);
+        }
+        catch (RecorderException ex)
+        {
+            recorder.Dispose();
+            MicHint.Text = ex.Message;
+            SetMicTestChecked(false);
+            return;
+        }
+        _micTest = recorder;
+        MicHint.Text = recorder.FellBackToDefault
+            ? $"설정한 마이크가 없어 기본 장치({recorder.DeviceName})로 테스트 중 · 30초 뒤 자동으로 꺼집니다"
+            : $"{recorder.DeviceName}에 대고 말해 보세요 · 30초 뒤 자동으로 꺼집니다";
+        _micTestTimeout.Stop();
+        _micTestTimeout.Start();
+    }
+
+    private void StopMicTest() => StopMicTest(uncheck: true);
+
+    private void StopMicTest(bool uncheck)
+    {
+        _micTestTimeout.Stop();
+        var recorder = _micTest;
+        _micTest = null;
+        if (recorder is not null)
+        {
+            recorder.Cancel();
+            recorder.Dispose();
+            MicHint.Text = "";
+        }
+        SetMicLevel(0);
+        if (uncheck) SetMicTestChecked(false);
+    }
+
+    private void SetMicTestChecked(bool value)
+    {
+        if (MicTestButton.IsChecked == value) return;
+        bool wasLoading = _loading;
+        _loading = true;
+        try
+        {
+            MicTestButton.IsChecked = value; // Unchecked 이벤트가 다시 StopMicTest를 부르지만 이미 멈춘 상태라 아무 일 없음
+        }
+        finally
+        {
+            _loading = wasLoading;
+        }
+    }
+
+    // ---------------- 창 ----------------
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        // 저장 버튼 없이 바로 적용되므로 Esc로 닫는다 (단축키 입력 중의 Esc는 키보드 훅이 가로챈다)
+        if (!e.Handled && e.Key == Key.Escape && !_capturing)
+        {
+            e.Handled = true;
+            Close();
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _service.Changed -= OnSettingsChanged;
+        CancelCapture();
+        StopMicTest(uncheck: false);
+        _hintReset.Stop();
+        _service.Flush();
+        base.OnClosed(e);
+    }
+}

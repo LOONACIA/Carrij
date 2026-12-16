@@ -22,6 +22,9 @@ internal sealed class KeyboardHook : IDisposable
     private uint _threadId;
     private IntPtr _hook;
     private Exception? _startError;
+    private CaptureSession? _capture; // 단축키 입력 중일 때만 (Interlocked로 주고받음)
+
+    private sealed record CaptureSession(HotkeyCapture Capture, Action<IReadOnlyList<int>> OnProgress, Action<IReadOnlyList<int>?> OnDone);
 
     /// <param name="onAction">훅 스레드에서 불린다. 빨리 반환해야 한다(UI 스레드로 넘기기만 할 것).</param>
     public KeyboardHook(HotkeyStateMachine machine, Action<HotkeyAction, string?> onAction)
@@ -36,6 +39,27 @@ internal sealed class KeyboardHook : IDisposable
         _thread.Start();
         _ready.Wait();
         if (_startError is not null) throw _startError;
+    }
+
+    /// <summary>
+    /// 새 단축키 입력을 시작한다. 끝날 때까지 모든 키를 가로채고(시작 메뉴·앱 단축키가 동작하지 않음) voxt 단축키도 멈춘다.
+    /// 콜백은 훅 스레드에서 불리므로 UI 스레드로 넘기기만 해야 한다.
+    /// </summary>
+    /// <param name="onProgress">지금까지 누른 키.</param>
+    /// <param name="onDone">모든 키를 떼면 누른 키, Esc나 <see cref="CancelCapture"/>로 취소되면 null.</param>
+    public void BeginCapture(Action<IReadOnlyList<int>> onProgress, Action<IReadOnlyList<int>?> onDone)
+    {
+        var previous = Interlocked.Exchange(ref _capture, new CaptureSession(new HotkeyCapture(), onProgress, onDone));
+        previous?.OnDone(null);
+    }
+
+    /// <summary>단축키 입력을 취소한다 (설정 창이 비활성화·닫힘·시간 초과).</summary>
+    public void CancelCapture()
+    {
+        var session = Interlocked.Exchange(ref _capture, null);
+        if (session is null) return;
+        _machine.Reset();
+        session.OnDone(null);
     }
 
     /// <summary>훅을 다시 등록한다 (절전 복귀·잠금 해제 때). 아무 스레드에서나 불러도 된다.</summary>
@@ -111,6 +135,11 @@ internal sealed class KeyboardHook : IDisposable
             {
                 int message = (int)wParam;
                 bool isDown = message is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN;
+                if (Volatile.Read(ref _capture) is { } session)
+                {
+                    if (OnCaptureKey(session, (int)kb.vkCode, isDown)) return 1;
+                    return Win32.CallNextHookEx(_hook, nCode, wParam, lParam);
+                }
                 KeyResult result;
                 try
                 {
@@ -129,6 +158,33 @@ internal sealed class KeyboardHook : IDisposable
             }
         }
         return Win32.CallNextHookEx(_hook, nCode, wParam, lParam);
+    }
+
+    /// <returns>키 이벤트를 가로챌지.</returns>
+    private bool OnCaptureKey(CaptureSession session, int vk, bool isDown)
+    {
+        CaptureResult result;
+        try
+        {
+            result = session.Capture.OnKey(vk, isDown);
+        }
+        catch (Exception ex)
+        {
+            ThreadPool.QueueUserWorkItem(_ => Log.Error("단축키 입력 오류", ex));
+            CancelCapture();
+            return false;
+        }
+        if (result.Step == CaptureStep.Progress)
+        {
+            if (result.Swallow) session.OnProgress([.. session.Capture.Combo]);
+        }
+        else if (Interlocked.CompareExchange(ref _capture, null, session) == session)
+        {
+            // 입력하는 동안 상태 머신은 키를 보지 못했으므로 눌린 키 목록을 비운다
+            _machine.Reset();
+            session.OnDone(result.Step == CaptureStep.Completed ? [.. session.Capture.Combo] : null);
+        }
+        return result.Swallow;
     }
 
     public static bool IsPhysicallyDown(int vk) => (Win32.GetAsyncKeyState(vk) & 0x8000) != 0;

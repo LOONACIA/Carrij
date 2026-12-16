@@ -14,7 +14,8 @@
     <Version>0.1.0</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- WFO0003: WinForms용 권고. WPF 앱이라 DPI 인식은 app.manifest로 지정한다 -->
-    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- WPF0001: 설정 창의 Windows 11 스타일(ThemeMode="System", Fluent)이 .NET 10에서도 아직 실험 기능으로 표시됨 -->
+    <NoWarn>$(NoWarn);WFO0003;WPF0001</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

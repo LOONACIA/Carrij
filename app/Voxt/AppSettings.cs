@@ -26,6 +26,9 @@ internal sealed class AppSettings
 
     public int HistorySize { get; set; } = 10;
 
+    /// <summary>녹음 장치. id가 비어 있으면 Windows 기본 입력 장치.</summary>
+    public MicrophoneSettings Microphone { get; set; } = new();
+
     public ServerSettings Server { get; set; } = new();
     public PasteSettings Paste { get; set; } = new();
 
@@ -34,6 +37,15 @@ internal sealed class AppSettings
         string.Equals(Language, "auto", StringComparison.OrdinalIgnoreCase) && durationSeconds < ShortClipSeconds
             ? ShortClipLanguage
             : Language;
+}
+
+internal sealed class MicrophoneSettings
+{
+    /// <summary>Windows 장치 ID. null이면 기본 장치.</summary>
+    public string? Id { get; set; }
+
+    /// <summary>장치 이름. ID로 못 찾을 때(USB 포트를 바꾼 경우 등) 이름으로 다시 찾는다.</summary>
+    public string? Name { get; set; }
 }
 
 internal sealed class ServerSettings
@@ -118,6 +130,8 @@ internal static class SettingsStore
             var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Options) ?? CreateDefaults();
             loaded.Server ??= new ServerSettings();
             loaded.Paste ??= new PasteSettings();
+            loaded.Microphone ??= new MicrophoneSettings();
+            loaded.Hotkey ??= ["Ctrl", "Win"];
             return loaded;
         }
         catch (Exception ex)

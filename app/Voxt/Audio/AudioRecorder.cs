@@ -12,14 +12,16 @@ internal sealed record RecordedAudio(float[] Samples, int SampleRate)
 }
 
 /// <summary>
-/// Windows 기본 입력 장치를 녹음할 때마다 새로 연다 (WASAPI 공유 모드).
+/// 설정한 마이크(없으면 Windows 기본 입력 장치)를 녹음할 때마다 새로 연다 (WASAPI 공유 모드).
 /// 캡처 형식 그대로 mono float로 모으고, 16kHz 변환은 녹음이 끝난 뒤에 한다.
 /// </summary>
-internal sealed class AudioRecorder : IDisposable
+/// <param name="keepSamples">false면 음량만 알리고 소리는 모으지 않는다 (설정 창의 마이크 테스트).</param>
+internal sealed class AudioRecorder(bool keepSamples = true) : IDisposable
 {
     private const int LevelIntervalMs = 50;
 
     private readonly Lock _gate = new();
+    private readonly List<float> _scratch = [];
     private MMDevice? _device;
     private WasapiRecorder? _capture;
     private List<float> _samples = [];
@@ -39,23 +41,23 @@ internal sealed class AudioRecorder : IDisposable
 
     public string? DeviceName { get; private set; }
 
-    public void Start()
+    /// <summary>설정한 마이크를 찾지 못해 Windows 기본 장치로 녹음 중인지.</summary>
+    public bool FellBackToDefault { get; private set; }
+
+    /// <param name="microphone">null이거나 ID가 없으면 Windows 기본 장치.</param>
+    public void Start(MicrophoneSettings? microphone = null)
     {
         if (IsRecording) throw new InvalidOperationException("이미 녹음 중입니다.");
         try
         {
-            using (var enumerator = new MMDeviceEnumerator())
-            {
-                if (!enumerator.TryGetDefaultAudioEndpoint(DataFlow.Capture, Role.Console, out var device) || device is null)
-                    throw new RecorderException("마이크를 찾을 수 없습니다. Windows 소리 설정에서 기본 입력 장치를 확인하세요.");
-                _device = device;
-            }
+            _device = AudioDevices.Open(microphone, out bool fellBack);
+            FellBackToDefault = fellBack;
             DeviceName = _device.FriendlyName;
             _capture = new WasapiRecorderBuilder().WithDevice(_device).WithSharedMode().WithEventSync().WithBufferLength(100).Build();
             var format = _capture.WaveFormat;
             lock (_gate)
             {
-                _samples = new List<float>(format.SampleRate * 30);
+                _samples = keepSamples ? new List<float>(format.SampleRate * 30) : [];
                 _sampleRate = format.SampleRate;
                 _levelPeak = 0;
                 _lastLevelAt = Environment.TickCount64;
@@ -86,14 +88,16 @@ internal sealed class AudioRecorder : IDisposable
         float peak = 0;
         lock (_gate)
         {
-            int before = _samples.Count;
+            var target = keepSamples ? _samples : _scratch;
+            if (!keepSamples) _scratch.Clear();
+            int before = target.Count;
             var format = capture.WaveFormat;
             if ((flags & AudioClientBufferFlags.Silent) != 0)
-                _samples.AddRange(new float[buffer.Length / format.BlockAlign]); // 무음 표시된 버퍼의 내용은 쓰레기일 수 있다
+                target.AddRange(new float[buffer.Length / format.BlockAlign]); // 무음 표시된 버퍼의 내용은 쓰레기일 수 있다
             else
-                AudioConvert.AppendMono(buffer, format, _samples);
-            for (int i = before; i < _samples.Count; i++)
-                peak = Math.Max(peak, Math.Abs(_samples[i]));
+                AudioConvert.AppendMono(buffer, format, target);
+            for (int i = before; i < target.Count; i++)
+                peak = Math.Max(peak, Math.Abs(target[i]));
             _levelPeak = Math.Max(_levelPeak, peak);
             long now = Environment.TickCount64;
             if (now - _lastLevelAt < LevelIntervalMs) return;

@@ -1,6 +1,9 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using Voxt.Audio;
 using Forms = System.Windows.Forms;
 
 namespace Voxt.UI;
@@ -18,7 +21,9 @@ internal sealed record TrayMenuState(
     string Language,
     string AutoLanguageLabel,
     string TranscriptMode,
-    AutostartState Autostart);
+    AutostartState Autostart,
+    string? MicrophoneId,
+    IReadOnlyList<AudioDevice> Microphones);
 
 /// <summary>트레이 아이콘과 메뉴. 아이콘 색: 대기(회색) / 녹음(빨강) / 변환(주황) / 로딩(파랑) / 오류(진한 빨강 + 느낌표).</summary>
 internal sealed class TrayIcon : IDisposable
@@ -31,6 +36,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly Forms.ToolStripMenuItem _modelItem = new("모델");
     private readonly Forms.ToolStripMenuItem _languageItem = new("언어");
     private readonly Forms.ToolStripMenuItem _modeItem = new("받아쓰기 방식");
+    private readonly Forms.ToolStripMenuItem _micItem = new("마이크");
     private readonly Forms.ToolStripMenuItem _autostartItem = new("Windows 시작 시 자동 실행");
     private readonly Dictionary<TrayState, Icon> _icons = [];
     private readonly List<IntPtr> _iconHandles = [];
@@ -44,6 +50,9 @@ internal sealed class TrayIcon : IDisposable
     public event Action<string>? ModelSelected;
     public event Action<string>? LanguageSelected;
     public event Action<string>? TranscriptModeSelected;
+    /// <summary>null이면 Windows 기본 장치.</summary>
+    public event Action<AudioDevice?>? MicrophoneSelected;
+    public event Action? SettingsRequested;
     /// <summary>true면 켜기, false면 끄기.</summary>
     public event Action<bool>? AutostartToggled;
 
@@ -69,6 +78,10 @@ internal sealed class TrayIcon : IDisposable
         _menu.Items.Add(_modelItem);
         _menu.Items.Add(_languageItem);
         _menu.Items.Add(_modeItem);
+        _menu.Items.Add(_micItem);
+        var settingsItem = new Forms.ToolStripMenuItem("설정...", null, (_, _) => SettingsRequested?.Invoke());
+        settingsItem.Font = new Font(settingsItem.Font, System.Drawing.FontStyle.Bold); // 아이콘 더블클릭과 같은 동작
+        _menu.Items.Add(settingsItem);
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _autostartItem.Click += (_, _) => AutostartToggled?.Invoke(!_autostartItem.Checked);
         _menu.Items.Add(_autostartItem);
@@ -80,6 +93,7 @@ internal sealed class TrayIcon : IDisposable
         _menu.Opening += (_, _) => RebuildDynamicItems();
 
         _icon.ContextMenuStrip = _menu;
+        _icon.DoubleClick += (_, _) => SettingsRequested?.Invoke();
         _icon.Icon = _icons[TrayState.Loading];
         _icon.Text = "voxt";
         _icon.Visible = true;
@@ -115,6 +129,8 @@ internal sealed class TrayIcon : IDisposable
         _modeItem.Text = $"받아쓰기 방식: {state.TranscriptMode}";
         FillChoices(_modeItem, ModeChoices, state.TranscriptMode, null, v => TranscriptModeSelected?.Invoke(v));
 
+        RebuildMicrophones(state);
+
         _autostartItem.Checked = state.Autostart == AutostartState.On;
         _autostartItem.Text = state.Autostart switch
         {
@@ -123,6 +139,30 @@ internal sealed class TrayIcon : IDisposable
             _ => "Windows 시작 시 자동 실행",
         };
     }
+
+    private void RebuildMicrophones(TrayMenuState state)
+    {
+        ClearDropDown(_micItem);
+        var selected = state.Microphones.FirstOrDefault(d => d.Id == state.MicrophoneId);
+        _micItem.Text = state.MicrophoneId is null ? "마이크: Windows 기본 장치"
+            : $"마이크: {Shorten(selected?.Name ?? "연결 안 됨 (기본 장치 사용)", 40)}";
+        var defaultItem = new Forms.ToolStripMenuItem("Windows 기본 장치") { Checked = state.MicrophoneId is null };
+        defaultItem.Click += (_, _) => MicrophoneSelected?.Invoke(null);
+        _micItem.DropDownItems.Add(defaultItem);
+        if (state.Microphones.Count > 0) _micItem.DropDownItems.Add(new Forms.ToolStripSeparator());
+        foreach (var device in state.Microphones)
+        {
+            var item = new Forms.ToolStripMenuItem(device.Name.Replace("&", "&&")) { Checked = device.Id == state.MicrophoneId };
+            item.Click += (_, _) => MicrophoneSelected?.Invoke(device);
+            _micItem.DropDownItems.Add(item);
+        }
+    }
+
+    private static string Shorten(string text, int max) => text.Length > max ? text[..max] + "…" : text;
+
+    /// <summary>설정 창 아이콘 (대기 상태 아이콘).</summary>
+    public BitmapSource CreateWindowIcon() =>
+        Imaging.CreateBitmapSourceFromHIcon(_icons[TrayState.Idle].Handle, System.Windows.Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
 
     public static string LanguageName(string code) => code.ToLowerInvariant() switch
     {

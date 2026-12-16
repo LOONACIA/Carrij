@@ -14,9 +14,10 @@ namespace Voxt;
 /// </summary>
 internal sealed class DictationController : IDisposable
 {
+    private readonly SettingsService _settingsService;
     private readonly AppSettings _settings;
     private readonly HotkeyStateMachine _machine;
-    private readonly Hotkey _hotkey;
+    private Hotkey _hotkey;
     private readonly ServerHost _server;
     private readonly TranscriptionClient _client;
     private readonly AudioRecorder _recorder;
@@ -34,12 +35,14 @@ internal sealed class DictationController : IDisposable
     private byte[]? _lastWav;
     private double _lastDuration;
     private bool _readyAnnounced;
+    private string _recordingTitle = "녹음 중";
 
-    public DictationController(AppSettings settings, HotkeyStateMachine machine, Hotkey hotkey, ServerHost server,
+    public DictationController(SettingsService settingsService, HotkeyStateMachine machine, Hotkey hotkey, ServerHost server,
         TranscriptionClient client, AudioRecorder recorder, ClipboardPaster paster, OverlayWindow overlay, TrayIcon tray,
         Dispatcher dispatcher)
     {
-        _settings = settings;
+        _settingsService = settingsService;
+        _settings = settingsService.Current;
         _machine = machine;
         _hotkey = hotkey;
         _server = server;
@@ -73,7 +76,7 @@ internal sealed class DictationController : IDisposable
                 if (_recording)
                 {
                     _toggleMode = true;
-                    _overlay.ShowStatus(OverlayKind.Recording, "녹음 중", $"{_hotkey.Display}로 끝내기 · Esc 취소");
+                    _overlay.ShowStatus(OverlayKind.Recording, _recordingTitle, $"{_hotkey.Display}로 끝내기 · Esc 취소");
                 }
                 break;
             case HotkeyAction.Stop:
@@ -101,7 +104,7 @@ internal sealed class DictationController : IDisposable
         }
         try
         {
-            _recorder.Start();
+            _recorder.Start(_settings.Microphone);
         }
         catch (RecorderException ex)
         {
@@ -114,8 +117,14 @@ internal sealed class DictationController : IDisposable
         _toggleMode = false;
         _recordingStartedAt = Environment.TickCount64;
         _tick.Start();
+        _recordingTitle = "녹음 중";
+        if (_recorder.FellBackToDefault)
+        {
+            Log.Warn($"설정한 마이크({_settings.Microphone.Name})를 찾지 못해 기본 장치로 녹음: {_recorder.DeviceName}");
+            _recordingTitle = "녹음 중 · 기본 마이크";
+        }
         _tray.SetState(TrayState.Recording, "녹음 중");
-        _overlay.ShowStatus(OverlayKind.Recording, "녹음 중", "0:00");
+        _overlay.ShowStatus(OverlayKind.Recording, _recordingTitle, "0:00");
     }
 
     private void OnTick()
@@ -293,9 +302,28 @@ internal sealed class DictationController : IDisposable
         _settings.Language,
         $"자동 감지 ({_settings.ShortClipSeconds:0.#}초 미만은 {TrayIcon.LanguageName(_settings.ShortClipLanguage)})",
         _settings.TranscriptMode,
-        AutostartState.Off);
+        AutostartState.Off,
+        _settings.Microphone.Id,
+        SafeListMicrophones());
 
-    private string? ModelLockReason()
+    public Hotkey Hotkey => _hotkey;
+
+    /// <summary>녹음 장치 목록. 실패하면 빈 목록 (메뉴·설정 창이 열리지 않는 일이 없게).</summary>
+    public static IReadOnlyList<AudioDevice> SafeListMicrophones()
+    {
+        try
+        {
+            return AudioDevices.ListCapture();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"마이크 목록을 읽지 못함: {ex.Message}");
+            return [];
+        }
+    }
+
+    /// <summary>모델을 바꿀 수 없으면 그 이유.</summary>
+    public string? ModelLockReason()
     {
         if (!string.IsNullOrWhiteSpace(_settings.Server.Url)) return "외부 서버를 쓰는 중이라 바꿀 수 없음";
         if (_recording || _machine.Phase != HotkeyPhase.Idle) return "녹음·변환 중에는 바꿀 수 없음";
@@ -312,38 +340,64 @@ internal sealed class DictationController : IDisposable
         }
         if (string.Equals(model, _settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
         Log.Info($"모델 전환: {_settings.Server.Model} → {model}");
-        _settings.Server.Model = model;
-        bool saved = SaveSetting(["server", "model"], model);
+        _settingsService.Set(["server", "model"], model, s => s.Server.Model = model);
         _readyAnnounced = false; // 준비되면 다시 알린다
-        if (saved) _overlay.ShowStatus(OverlayKind.Working, "모델 바꾸는 중", model, TimeSpan.FromMinutes(2));
+        _overlay.ShowStatus(OverlayKind.Working, "모델 바꾸는 중", model, TimeSpan.FromMinutes(2));
         _server.Restart();
     }
 
-    public void SetLanguage(string language)
+    /// <param name="announce">트레이에서 바꿨을 때 오버레이로 알린다 (설정 창에서는 창이 보여 줌).</param>
+    public void SetLanguage(string language, bool announce = true)
     {
-        _settings.Language = language;
-        if (SaveSetting(["language"], language))
-            _overlay.ShowStatus(OverlayKind.Info, $"언어: {TrayIcon.LanguageName(language)}", autoHide: TimeSpan.FromSeconds(1.5));
+        _settingsService.Set(["language"], language, s => s.Language = language);
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"언어: {TrayIcon.LanguageName(language)}", autoHide: TimeSpan.FromSeconds(1.5));
     }
 
-    public void SetTranscriptMode(string mode)
+    public void SetTranscriptMode(string mode, bool announce = true)
     {
-        _settings.TranscriptMode = mode;
-        if (SaveSetting(["transcriptMode"], mode))
-            _overlay.ShowStatus(OverlayKind.Info, $"받아쓰기 방식: {mode}", autoHide: TimeSpan.FromSeconds(1.5));
+        _settingsService.Set(["transcriptMode"], mode, s => s.TranscriptMode = mode);
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"받아쓰기 방식: {mode}", autoHide: TimeSpan.FromSeconds(1.5));
     }
 
-    /// <summary>설정 파일에 저장한다. 실패해도 이번 실행에는 적용된 상태로 둔다.</summary>
-    private bool SaveSetting(string[] keyPath, string value)
+    /// <param name="device">null이면 Windows 기본 장치.</param>
+    public void SetMicrophone(AudioDevice? device, bool announce = true)
     {
-        if (SettingsStore.TrySaveValue(keyPath, JsonValue.Create(value), out var error))
+        var value = new JsonObject { ["id"] = device?.Id, ["name"] = device?.Name };
+        _settingsService.Set(["microphone"], value, s => s.Microphone = new MicrophoneSettings { Id = device?.Id, Name = device?.Name });
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"마이크: {device?.Name ?? "Windows 기본 장치"}", autoHide: TimeSpan.FromSeconds(1.5));
+    }
+
+    /// <summary>단축키를 바꾼다. 녹음 중이거나 쓸 수 없는 조합이면 false와 이유.</summary>
+    public bool TrySetHotkey(IReadOnlyList<string> names, out string? error)
+    {
+        error = Hotkey.ValidateForSettings(names);
+        if (error is not null) return false;
+        Hotkey hotkey;
+        try
         {
-            Log.Info($"설정 저장: {string.Join('.', keyPath)} = {value}");
-            return true;
+            hotkey = Hotkey.Parse(names);
         }
-        Log.Warn($"설정 저장 실패 ({string.Join('.', keyPath)}): {error}");
-        _overlay.ShowStatus(OverlayKind.Warning, "설정을 저장하지 못함 (이번 실행에만 적용)", error, TimeSpan.FromSeconds(6));
-        return false;
+        catch (FormatException ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+        if (!_machine.SetHotkey(hotkey))
+        {
+            error = "녹음 중에는 바꿀 수 없습니다.";
+            return false;
+        }
+        _hotkey = hotkey;
+        var list = new JsonArray([.. names.Select(n => (JsonNode?)JsonValue.Create(n))]);
+        _settingsService.Set(["hotkey"], list, s => s.Hotkey = [.. names]);
+        Log.Info($"단축키 변경: {hotkey.Display}");
+        return true;
+    }
+
+    public void SetHoldThreshold(int ms)
+    {
+        _machine.HoldThresholdMs = ms;
+        _settingsService.Set(["holdThresholdMs"], ms, s => s.HoldThresholdMs = ms);
     }
 
     // ---------------- 서버와 시스템 이벤트 ----------------
@@ -384,6 +438,16 @@ internal sealed class DictationController : IDisposable
 
     /// <summary>절전 복귀·잠금 해제: 놓친 key up 때문에 상태가 남지 않게 초기화한다.</summary>
     public void OnResumeOrUnlock() => _machine.Reset();
+
+    /// <summary>서버가 준비되지 않았으면 그 상태 (설정 창 표시용), 준비됐으면 null.</summary>
+    public string? ServerNotReadyText => _server.Status.State == ServerState.Ready ? null : _server.Status.Message;
+
+    /// <summary>설정 창 머리에 보일 서버 상태 (예: "준비됨 · 2.0, GPU", "모델 로딩 중").</summary>
+    public (ServerState State, string Text) ServerSummary()
+    {
+        var s = _server.Status;
+        return (s.State, s.State == ServerState.Ready ? $"준비됨 · {ShortModel(s)}" : s.Message);
+    }
 
     private string StatusText()
     {
