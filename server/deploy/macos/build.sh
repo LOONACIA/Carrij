@@ -1,0 +1,31 @@
+#!/bin/sh
+# Mac에서 저장소의 서버를 빌드해 설치 폴더(기본 ~/voxt-server)에 둔다. .NET 10 SDK가 필요하다.
+#   sh server/deploy/macos/build.sh [설치 폴더]
+# 처음이면 이어서 그 폴더의 install.sh를 실행한다. 이미 서비스로 돌고 있으면
+# sudo launchctl kickstart -k system/com.voxt.server 로 새 빌드를 띄운다.
+set -eu
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$HERE/../../.." && pwd)"
+OUT="${1:-$HOME/voxt-server}"
+
+DOTNET="$(command -v dotnet || true)"
+[ -n "$DOTNET" ] || [ ! -x "$HOME/.dotnet/dotnet" ] || DOTNET="$HOME/.dotnet/dotnet"
+[ -n "$DOTNET" ] || { echo ".NET SDK가 없습니다: https://dot.net/v1/dotnet-install.sh --channel 10.0" >&2; exit 1; }
+"$DOTNET" --list-sdks | grep -q '^1[0-9]\.' || { echo ".NET 10 이상 SDK가 필요합니다 (지금: $("$DOTNET" --list-sdks | tr '\n' ' '))" >&2; exit 1; }
+
+# 돌고 있는 서버가 쓰는 파일을 덮어쓰지 않도록 옆 폴더에 빌드한 뒤 폴더째 바꾼다
+rm -rf "$OUT.new"
+"$DOTNET" publish "$REPO/server/VoxtServer" -c Release -r osx-arm64 --self-contained -o "$OUT.new" -nologo -v quiet
+chmod +x "$OUT.new/voxt-server" "$OUT.new"/*.sh
+rm -rf "$OUT.old"
+[ ! -d "$OUT" ] || mv "$OUT" "$OUT.old"
+mv "$OUT.new" "$OUT"
+rm -rf "$OUT.old"
+
+echo "빌드했습니다: $OUT ($("$OUT/voxt-server" --version))"
+if [ -f /Library/LaunchDaemons/com.voxt.server.plist ] && grep -q "$OUT/run-server.sh" /Library/LaunchDaemons/com.voxt.server.plist; then
+  echo "서비스에 반영: sudo launchctl kickstart -k system/com.voxt.server"
+else
+  echo "서비스 설치(또는 이 폴더로 옮기기): sh $OUT/install.sh"
+fi

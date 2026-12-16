@@ -28,7 +28,7 @@
 
   <!-- Mac 빌드에는 launchd 설치 스크립트를 함께 넣는다 (deploy/macos/README.md) -->
   <ItemGroup Condition="$(RuntimeIdentifier.StartsWith('osx'))">
-    <None Include="..\deploy\macos\*.sh" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\deploy\macos\*.sh" Exclude="..\deploy\macos\build.sh" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

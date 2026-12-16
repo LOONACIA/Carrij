@@ -11,8 +11,14 @@ Windows의 voxt는 녹음을 이 서버로 보내 텍스트를 받는다.
 
 1. macOS 14 이상, Apple Silicon
 2. 시스템 설정 → 일반 → 공유 → **원격 로그인(SSH)** 켜기
-3. 서버 빌드(osx-arm64, .NET 런타임 포함)를 Mac의 한 폴더(예: `~/voxt-server`)에 둔다. .NET이나 Python을 설치하지 않아도 된다
-   - 저장소에서 직접 만들 때 (Windows나 Mac의 .NET SDK):
+3. 서버 빌드(osx-arm64, .NET 런타임 포함)를 Mac의 한 폴더(기본 `~/voxt-server`)에 둔다. 서버를 돌리는 데는 .NET이나 Python이 필요 없다
+   - **Mac에서 빌드** (.NET 10 SDK 필요. 설치: `curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0`, `~/.dotnet`에 깔린다):
+     ```sh
+     git clone https://github.com/<계정>/voxt ~/Projects/voxt
+     sh ~/Projects/voxt/server/deploy/macos/build.sh          # → ~/voxt-server
+     ```
+     돌고 있는 서버의 파일을 덮어쓰지 않도록 옆 폴더에 빌드한 뒤 폴더째 바꾼다. 업데이트도 `git pull` 뒤 같은 명령
+   - Windows에서 빌드해 옮길 때:
      ```sh
      dotnet publish server/VoxtServer -c Release -r osx-arm64 --self-contained -o out/voxt-server-osx
      scp -r out/voxt-server-osx <mac>:voxt-server
@@ -73,7 +79,7 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 | 상태 | `sudo launchctl print system/com.voxt.server \| head -20` |
 | 멈추기 | `sudo launchctl bootout system/com.voxt.server` (재부팅하면 다시 켜짐). 서버 프로세스를 `kill`(SIGTERM)해도 다시 띄워지지 않는다 |
 | 다시 켜기 | `sudo launchctl bootstrap system /Library/LaunchDaemons/com.voxt.server.plist` |
-| 업데이트 | 새 빌드로 `~/voxt-server`의 파일을 바꾸고 `sudo launchctl kickstart -k system/com.voxt.server` |
+| 업데이트 | `git -C ~/Projects/voxt pull && sh ~/Projects/voxt/server/deploy/macos/build.sh && sudo launchctl kickstart -k system/com.voxt.server` |
 | 페어링한 기기 목록 | `sh ~/voxt-server/pair.sh --list` |
 | 기기 연결 끊기 | `sh ~/voxt-server/pair.sh --remove <PC 이름>` (재시작 없이 바로 반영) |
 | 제거 | `sh ~/voxt-server/uninstall.sh` (설정 파일·모델은 남김) |
