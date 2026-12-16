@@ -8,7 +8,10 @@ namespace Voxt.Server;
 internal sealed record ServerEndpoint(Uri BaseUri, string? Token);
 
 internal sealed record ServerHealth(string Status, string? Model, string? Device, string? Error,
-    string? ServerId = null, string? ServerName = null);
+    string? ServerId = null, string? ServerName = null, DownloadProgress? Download = null);
+
+/// <summary>서버가 첫 실행에 모델 파일을 받는 중일 때 (바이트). 옛 서버는 보내지 않는다.</summary>
+internal sealed record DownloadProgress(long Done, long Total);
 
 /// <summary>페어링 결과: 이 기기 전용 토큰과 서버 신원.</summary>
 internal sealed record PairResult(string Token, string? ServerId, string? ServerName, string? DeviceId = null);
@@ -56,7 +59,11 @@ internal sealed class TranscriptionClient : IDisposable
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
         return new ServerHealth(Str(root, "status") ?? "unknown", Str(root, "model"), Str(root, "device"), Str(root, "error"),
-            Str(root, "server_id"), Str(root, "server_name"));
+            Str(root, "server_id"), Str(root, "server_name"),
+            root.TryGetProperty("download", out var dl) && dl.ValueKind == JsonValueKind.Object
+                && dl.TryGetProperty("done", out var done) && done.TryGetInt64(out var dv)
+                && dl.TryGetProperty("total", out var total) && total.TryGetInt64(out var tv)
+                ? new DownloadProgress(dv, tv) : null);
     }
 
     /// <summary>원격 서버에 페어링 코드를 보내 이 기기 전용 토큰을 받는다 (설계 §6.7).</summary>

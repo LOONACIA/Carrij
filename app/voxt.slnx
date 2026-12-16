@@ -1,4 +1,8 @@
 <Solution>
   <Project Path="Voxt.Tests/Voxt.Tests.csproj" />
   <Project Path="Voxt/Voxt.csproj" />
+  <Folder Name="/server/">
+    <Project Path="../server/VoxtServer/VoxtServer.csproj" />
+    <Project Path="../server/VoxtServer.Tests/VoxtServer.Tests.csproj" />
+  </Folder>
 </Solution>

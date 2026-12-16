@@ -8,7 +8,7 @@ namespace Voxt.Server;
 
 /// <summary>
 /// Job Object에 묶인 자식 프로세스. CREATE_SUSPENDED로 만들어 Job에 넣은 뒤 재개하므로,
-/// 자식이 하위 프로세스(venv 런처 → 실제 python)를 만들기 전에 Job에 들어간다.
+/// 자식이 하위 프로세스를 만들기 전에 Job에 들어간다.
 /// Job 핸들은 이 객체만 가지므로 UI가 강제 종료돼도 OS가 핸들을 닫으며 프로세스 트리 전체가 종료된다.
 /// </summary>
 internal sealed class ChildProcess : IDisposable

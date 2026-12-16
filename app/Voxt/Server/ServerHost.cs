@@ -105,39 +105,28 @@ internal sealed partial class ServerHost : IDisposable
     /// <returns>자동 재시작할 만한 종료면 true.</returns>
     private async Task<bool> RunChildAsync(CancellationToken ct)
     {
-        var dir = FindServerDirectory(_settings.Directory);
-        if (dir is null)
+        var exe = FindServerExecutable(_settings.Directory);
+        if (exe is null)
         {
             SetStatus(ct, new ServerStatus(ServerState.Error,
-                "server 폴더를 찾을 수 없습니다. settings.json의 server.directory에 경로를 지정하세요."));
+                $"서버 실행 파일({ServerExeName})을 찾을 수 없습니다. voxt.exe 옆의 server 폴더가 있는지 확인하세요."));
             return false;
         }
-        var python = Path.Combine(dir, ".venv", "Scripts", "python.exe");
-        if (!File.Exists(python))
-        {
-            SetStatus(ct, new ServerStatus(ServerState.Error, $"{python}이 없습니다. server 폴더에서 `uv sync`를 먼저 실행하세요."));
-            return false;
-        }
+        var dir = Path.GetDirectoryName(exe)!;
 
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
         var portTcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var args = new List<string> { "-m", "voxt_server", "--model", _settings.Model, "--device", _settings.Device };
+        var args = new List<string> { "--model", _settings.Model, "--device", _settings.Device };
         if (_settings.Threads is int threads) args.AddRange(["--threads", threads.ToString()]);
-        var env = new Dictionary<string, string>
-        {
-            ["VOXT_TOKEN"] = token,
-            ["PYTHONUNBUFFERED"] = "1",
-            ["PYTHONIOENCODING"] = "utf-8",
-            ["PYTHONUTF8"] = "1",
-        };
+        var env = new Dictionary<string, string> { ["VOXT_TOKEN"] = token };
 
         SetStatus(ct, new ServerStatus(ServerState.Starting, "서버 시작 중"));
-        Log.Info($"서버 실행: {python} {string.Join(' ', args)} (cwd {dir})");
+        Log.Info($"서버 실행: {exe} {string.Join(' ', args)}");
         _lastServerError = null;
         ChildProcess child;
         try
         {
-            child = ChildProcess.Start(python, args, dir, env,
+            child = ChildProcess.Start(exe, args, dir, env,
                 onStdout: line =>
                 {
                     var m = ListeningLine().Match(line);
@@ -147,8 +136,10 @@ internal sealed partial class ServerHost : IDisposable
                 onStderr: line =>
                 {
                     Log.Server(line);
-                    if (line.Contains("Error", StringComparison.Ordinal) || line.StartsWith("VOXT_TOKEN", StringComparison.Ordinal))
-                        _lastServerError = line.Trim();
+                    // 로그 줄은 "시각 수준 voxt: 메시지". 수준 없이 바로 나온 줄은 시작 전 오류(옵션·포트 등)
+                    if (line.Contains(" ERROR ", StringComparison.Ordinal)
+                        || (!TimestampedLine().IsMatch(line) && line.Length > 0 && !char.IsWhiteSpace(line[0]))) // 들여쓴 줄은 스택 추적
+                        _lastServerError = TimestampedLine().Replace(line, "").Trim();
                 });
         }
         catch (Exception ex)
@@ -206,6 +197,15 @@ internal sealed partial class ServerHost : IDisposable
                     await child.Exited.WaitAsync(ct);
                     return false;
                 }
+                if (health.Download is { } d && d.Total > 0)
+                {
+                    // 첫 실행: 모델 파일을 받는 중 (설계 §6.7 /health의 download)
+                    var downloading = new ServerStatus(ServerState.Loading,
+                        $"모델 받는 중 ({d.Done / 1e9:0.0}/{d.Total / 1e9:0.0}GB, {100.0 * d.Done / d.Total:0}%)");
+                    if (downloading != Status) SetStatus(ct, downloading);
+                }
+                else if (Status.Message != "모델 로딩 중")
+                    SetStatus(ct, new ServerStatus(ServerState.Loading, "모델 로딩 중"));
                 await Task.Delay(500, ct);
             }
 
@@ -259,7 +259,9 @@ internal sealed partial class ServerHost : IDisposable
                 {
                     "ready" => new ServerStatus(ServerState.Ready, "준비됨 (원격 서버)", health.Model, health.Device),
                     "error" => new ServerStatus(ServerState.Error, $"원격 서버 모델 로딩 실패: {health.Error}"),
-                    _ => new ServerStatus(ServerState.Loading, "원격 서버 모델 로딩 중"),
+                    _ => new ServerStatus(ServerState.Loading, health.Download is { Total: > 0 } d
+                        ? $"원격 서버 모델 받는 중 ({d.Done / 1e9:0.0}/{d.Total / 1e9:0.0}GB)"
+                        : "원격 서버 모델 로딩 중"),
                 };
                 if (status != Status) SetStatus(ct, status);
                 failures = 0;
@@ -303,20 +305,29 @@ internal sealed partial class ServerHost : IDisposable
         StatusChanged?.Invoke(status);
     }
 
-    internal static string? FindServerDirectory(string? configured)
+    private const string ServerExeName = "voxt-server.exe";
+
+    /// <summary>
+    /// 설정의 server.directory(서버 실행 파일이 있는 폴더)에 있으면 그것, 아니면 voxt.exe 옆 server 폴더.
+    /// 예전 설정은 Python 서버 폴더를 가리킬 수 있어, 거기에 실행 파일이 없으면 기본 위치를 쓴다.
+    /// </summary>
+    internal static string? FindServerExecutable(string? configured)
     {
         if (!string.IsNullOrWhiteSpace(configured))
-            return Path.GetFullPath(Environment.ExpandEnvironmentVariables(configured));
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            var candidate = Path.Combine(dir.FullName, "server");
-            if (File.Exists(Path.Combine(candidate, "voxt_server", "__main__.py"))) return candidate;
+            var exe = Path.Combine(Path.GetFullPath(Environment.ExpandEnvironmentVariables(configured)), ServerExeName);
+            if (File.Exists(exe)) return exe;
+            Log.Warn($"server.directory에 {ServerExeName}이 없어 기본 위치를 씁니다: {configured}");
         }
-        return null;
+        var bundled = Path.Combine(AppContext.BaseDirectory, "server", ServerExeName);
+        return File.Exists(bundled) ? bundled : null;
     }
 
     [GeneratedRegex(@"^VOXT_LISTENING port=(\d+)\s*$")]
     private static partial Regex ListeningLine();
+
+    [GeneratedRegex(@"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d+ [A-Z]+ voxt: ")]
+    private static partial Regex TimestampedLine();
 
     public void Dispose()
     {

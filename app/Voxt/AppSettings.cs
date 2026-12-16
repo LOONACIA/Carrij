@@ -66,13 +66,13 @@ internal sealed class ServerSettings
     /// </summary>
     public string? DeviceId { get; set; }
 
-    /// <summary>server 폴더 경로. 비우면 실행 파일 위쪽 폴더에서 찾는다.</summary>
+    /// <summary>서버 실행 파일(voxt-server.exe)이 있는 폴더. 비우면 voxt.exe 옆 server 폴더.</summary>
     public string? Directory { get; set; }
 
-    /// <summary>2.0, nano 또는 Hugging Face 모델 ID.</summary>
+    /// <summary>2.0, nano 또는 ONNX 변환본 폴더 (fake: 확인용 가짜 모델).</summary>
     public string Model { get; set; } = "2.0";
 
-    /// <summary>로컬 서버의 장치: auto, cuda, cpu.</summary>
+    /// <summary>로컬 서버가 인코더를 돌릴 곳: auto, webgpu, cpu (예전 값 cuda는 auto로 본다).</summary>
     public string Device { get; set; } = "auto";
 
     public int? Threads { get; set; }

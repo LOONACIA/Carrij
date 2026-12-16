@@ -457,8 +457,10 @@ internal sealed class DictationController : IDisposable
     private string ShortModel(ServerStatus s)
     {
         var model = ModelName(s);
-        var device = s.Device is { } d && (d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
-            ? "GPU" : "CPU"; // mps: Apple Silicon Mac의 원격 서버
+        // webgpu: 지금 서버(인코더를 GPU에서). cuda·mps: 예전 Python 서버
+        var device = s.Device is { } d && (d.StartsWith("webgpu", StringComparison.OrdinalIgnoreCase)
+                                           || d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
+            ? "GPU" : "CPU";
         if (string.IsNullOrWhiteSpace(_settings.Server.Url)) return $"{model}, {device}";
         return $"{model}, {device}, {(string.IsNullOrWhiteSpace(_settings.Server.Name) ? "원격 서버" : _settings.Server.Name)}";
     }

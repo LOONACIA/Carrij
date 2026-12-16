@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using Voxt.Audio;
 using Voxt.Server;
 using Xunit.Abstractions;
@@ -8,7 +7,7 @@ namespace Voxt.Tests;
 
 /// <summary>
 /// 실제 서버 프로세스를 띄워, 앱이 끝나거나 다시 시작할 때 서버 프로세스 트리가 남지 않는지 본다
-/// (남으면 모델이 GPU 메모리를 계속 쥐고 있다). server/.venv가 필요하다 (`uv sync`).
+/// (남으면 모델이 메모리를 계속 쥐고 있다). 서버는 이 테스트를 빌드할 때 출력 폴더의 server\에 함께 빌드된다.
 /// 모델은 VOXT_E2E_MODEL, 기본은 곧바로 뜨는 가짜(fake). 실제 모델로: <c>$env:VOXT_E2E_MODEL='2.0'; $env:VOXT_E2E_WAV='말소리.wav'</c>
 /// </summary>
 public class ServerIntegrationTests(ITestOutputHelper output)
@@ -18,7 +17,7 @@ public class ServerIntegrationTests(ITestOutputHelper output)
     [Fact]
     public async Task Server_starts_transcribes_and_dies_with_its_job()
     {
-        var settings = new ServerSettings { Model = Model, Directory = ServerDir() };
+        var settings = new ServerSettings { Model = Model };
         using var client = new TranscriptionClient();
         var host = new ServerHost(settings, client);
         var sw = Stopwatch.StartNew();
@@ -49,7 +48,7 @@ public class ServerIntegrationTests(ITestOutputHelper output)
     [Fact]
     public async Task Restart_replaces_the_process_tree()
     {
-        var settings = new ServerSettings { Model = Model, Directory = ServerDir() };
+        var settings = new ServerSettings { Model = Model };
         using var client = new TranscriptionClient();
         using var host = new ServerHost(settings, client);
         var first = await StartAsync(host, () => host.Start());
@@ -84,10 +83,6 @@ public class ServerIntegrationTests(ITestOutputHelper output)
             host.StatusChanged -= OnStatus;
         }
     }
-
-    /// <summary>저장소의 server 폴더 (테스트를 다른 폴더에 빌드해도(-o) 찾도록 이 소스 파일 위치에서).</summary>
-    private static string ServerDir([CallerFilePath] string source = "") =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "server"));
 
     /// <summary>
     /// 가짜 모델은 2초짜리 소리를 만들어 보낸다. 실제 모델은 말소리가 필요해 VOXT_E2E_WAV에 녹음 파일 경로를 준다.
