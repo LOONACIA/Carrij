@@ -95,7 +95,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             if (_pastIndex.Any(i => i < 0)) throw new InvalidDataException("디코더의 present.* 출력이 past_key_values.* 입력과 맞지 않습니다.");
 
             // 첫 추론은 느리므로(WebGPU 셰이더 컴파일 등) 무음 1초로 미리 한 번 돌린다
-            Run(new float[16_000], "ko", "clean");
+            Run(new float[16_000], "ko", "clean", CancellationToken.None);
             _loadS = sw.Elapsed.TotalSeconds;
             _status = "ready";
             Log.Info($"모델 준비 완료: {_modelName} ({_device}, {_dtype}) {_loadS:0.0}초");
@@ -123,7 +123,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         var patched = Path.ChangeExtension(path, ".a4.onnx");
         if (File.Exists(patched) && File.GetLastWriteTimeUtc(patched) >= File.GetLastWriteTimeUtc(path)) return patched;
         var bytes = OnnxPatch.SetMatMulNBitsAccuracy(File.ReadAllBytes(path), out int count);
-        var tmp = patched + ".tmp";
+        var tmp = $"{patched}.{Environment.ProcessId}.tmp"; // 서버 두 개가 동시에 만들어도 부딪히지 않게
         File.WriteAllBytes(tmp, bytes);
         File.Move(tmp, patched, overwrite: true);
         Log.Info($"{Path.GetFileName(path)}: MatMulNBits {count}개에 accuracy_level {OnnxPatch.AccuracyLevel}");
@@ -167,14 +167,14 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         return new InferenceSession(path, so);
     }
 
-    public Transcription Transcribe(float[] audio, string language, string mode)
+    public Transcription Transcribe(float[] audio, string language, string mode, CancellationToken ct = default)
     {
         if (_status != "ready") throw new InvalidOperationException($"모델이 준비되지 않았습니다 ({_status}).");
-        _lock.Wait();
+        _lock.Wait(ct);
         try
         {
             var sw = Stopwatch.StartNew();
-            var text = Run(audio, language, mode);
+            var text = Run(audio, language, mode, ct);
             return new Transcription(text, sw.Elapsed.TotalSeconds);
         }
         finally
@@ -183,12 +183,13 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         }
     }
 
-    private string Run(float[] audio, string language, string mode)
+    private string Run(float[] audio, string language, string mode, CancellationToken ct)
     {
         var texts = new List<string>();
         foreach (var (start, end) in Chunks(audio))
         {
-            var t = TranscribeChunk(audio.AsSpan(start, end - start), language, mode);
+            ct.ThrowIfCancellationRequested();
+            var t = TranscribeChunk(audio.AsSpan(start, end - start), language, mode, ct);
             if (t.Length > 0) texts.Add(t);
         }
         return string.Join(" ", texts);
@@ -238,7 +239,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         }
     }
 
-    private string TranscribeChunk(ReadOnlySpan<float> audio, string language, string mode)
+    private string TranscribeChunk(ReadOnlySpan<float> audio, string language, string mode, CancellationToken ct)
     {
         var (feats, frames) = _frontend.Compute(audio);
         using var featValue = OrtValue.CreateTensorValueFromMemory(feats, [1, frames, Frontend.Bins]);
@@ -265,6 +266,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             long[] ids = prompt;
             while (prompt.Length + generated.Count < MaxLength)
             {
+                ct.ThrowIfCancellationRequested();
                 using var idsValue = OrtValue.CreateTensorValueFromMemory(ids, [1, ids.Length]);
                 var inputs = new List<OrtValue> { idsValue, hiddenValue };
                 // 첫 호출은 빈 캐시: 이때 cross-attention 캐시도 만든다

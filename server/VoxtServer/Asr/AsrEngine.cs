@@ -14,7 +14,8 @@ internal interface IAsrEngine
 {
     string Status { get; }
     void StartLoading();
-    Transcription Transcribe(float[] audio, string language, string mode);
+    /// <param name="ct">요청이 끊기면(앱이 시간 초과로 포기) 차례를 기다리거나 조각 사이·디코딩 중에 멈춘다. 다음 요청이 뒤에서 기다리지 않게.</param>
+    Transcription Transcribe(float[] audio, string language, string mode, CancellationToken ct = default);
     EngineHealth Health();
 }
 
@@ -34,7 +35,7 @@ internal sealed class FakeAsrEngine(double loadS = 1.0) : IAsrEngine
         Log.Info("가짜 모델 준비 (--model fake)");
     });
 
-    public Transcription Transcribe(float[] audio, string language, string mode)
+    public Transcription Transcribe(float[] audio, string language, string mode, CancellationToken ct = default)
     {
         if (Status != "ready") throw new InvalidOperationException($"모델이 준비되지 않았습니다 ({Status}).");
         return new Transcription($"가짜 받아쓰기 {audio.Length / 16000.0:0.0}초 ({language}, {mode})", 0);

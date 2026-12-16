@@ -117,6 +117,8 @@ internal sealed class ModelStore(string root)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var part = path + ".part";
+        // 네트워크 오류는 그칠 때까지 이어 받는다 (간격은 최대 1분). 그만두면 서버가 오류 상태로 남아,
+        // 공유기를 다시 켜는 정도의 끊김에도 사람이 서버를 다시 시작해야 했다 (Mac 서비스는 launchd도 다시 띄우지 않음)
         for (int attempt = 1; ; attempt++)
         {
             try
@@ -125,10 +127,11 @@ internal sealed class ModelStore(string root)
                 File.Move(part, path, overwrite: true);
                 return;
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException && !ct.IsCancellationRequested && attempt < 5)
+            catch (Exception ex) when (ex is HttpRequestException or IOException && !ct.IsCancellationRequested)
             {
-                Log.Warn($"{file.Path} 받기 실패 ({attempt}/5), 이어서 다시 받습니다: {ex.Message}");
-                await Task.Delay(TimeSpan.FromSeconds(2 * attempt), ct);
+                var wait = TimeSpan.FromSeconds(Math.Min(60, 2 * attempt));
+                Log.Warn($"{file.Path} 받기 실패 ({attempt}번째), {wait.TotalSeconds:0}초 뒤 이어서 다시 받습니다: {ex.Message}");
+                await Task.Delay(wait, ct);
             }
         }
     }
@@ -140,6 +143,7 @@ internal sealed class ModelStore(string root)
 
         long have = File.Exists(part) ? new FileInfo(part).Length : 0;
         if (have > file.Size) have = 0;
+        bool complete = have == file.Size; // 다 받고 이름을 바꾸기 전에 꺼졌다: 받을 것 없이 해시만 본다 (Range를 보내면 416)
         if (have > 0)
         {
             await using var existing = File.OpenRead(part);
@@ -151,6 +155,14 @@ internal sealed class ModelStore(string root)
                 hash.AppendData(buf, 0, n);
                 left -= n;
             }
+            progress(have); // 이어 받을 때 이미 받은 만큼을 곧바로 보인다 (해시를 다시 읽는 동안 0%로 보이지 않게)
+        }
+
+        if (complete)
+        {
+            progress(have);
+            Verify(part, file, have, hash);
+            return;
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -175,8 +187,21 @@ internal sealed class ModelStore(string root)
             var buf = new byte[1 << 20];
             long got = have;
             int n;
-            while ((n = await input.ReadAsync(buf, ct)) > 0)
+            // 연결이 끊기지 않은 채 멈추면(무선 전환, 공유기의 연결 정리) 읽기가 영영 돌아오지 않는다.
+            // 한동안 아무것도 오지 않으면 끊긴 것으로 보고 이어 받는다
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            while (true)
             {
+                idle.CancelAfter(StallTimeout);
+                try
+                {
+                    n = await input.ReadAsync(buf, idle.Token);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    throw new IOException($"{StallTimeout.TotalSeconds:0}초 동안 받은 것이 없습니다");
+                }
+                if (n == 0) break;
                 await output.WriteAsync(buf.AsMemory(0, n), ct);
                 hash.AppendData(buf, 0, n);
                 got += n;
@@ -187,6 +212,13 @@ internal sealed class ModelStore(string root)
 
         long size = new FileInfo(part).Length;
         if (size < file.Size) throw new IOException($"연결이 중간에 끊겼습니다 ({size}/{file.Size}바이트)"); // .part를 두고 이어 받는다
+        Verify(part, file, size, hash);
+    }
+
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(60);
+
+    private static void Verify(string part, ModelFile file, long size, IncrementalHash hash)
+    {
         var digest = Convert.ToHexStringLower(hash.GetHashAndReset());
         var expected = file.Sha256 ?? file.GitSha1!;
         if (size != file.Size || digest != expected)

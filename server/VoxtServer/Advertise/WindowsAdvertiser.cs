@@ -129,9 +129,11 @@ internal sealed class WindowsAdvertiser(string name, string serverId, int port, 
             // 해제를 알리는 응답(goodbye)을 보낸다. 끝나면 콜백이 불리므로 그때까지 인스턴스를 붙잡아 둔다
             using var done = new ManualResetEventSlim();
             Done[_key] = done;
-            if (DnsServiceDeRegister(ref request, 0) == DnsRequestPending) done.Wait(TimeSpan.FromSeconds(2));
+            bool finished = DnsServiceDeRegister(ref request, 0) != DnsRequestPending || done.Wait(TimeSpan.FromSeconds(2));
             Done.TryRemove(_key, out _);
-            Free();
+            // 응답이 오지 않았으면 dnsapi가 아직 인스턴스를 쓰고 있을 수 있다: 풀지 않고 둔다 (프로세스가 곧 끝나므로 새는 것은 작다)
+            if (finished) Free();
+            else _instance = 0;
         }
 
         private void Free()

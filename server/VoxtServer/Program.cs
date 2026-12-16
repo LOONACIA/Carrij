@@ -57,7 +57,7 @@ try
 {
     (app, port) = await ServerApp.StartAsync(engine, new HttpOptions(opt.Host, opt.Port, opt.NoAuth ? null : token, opt.MaxBodyMb * 1024L * 1024, state, name));
 }
-catch (Exception e) when (e is IOException or StateFileException or FormatException)
+catch (Exception e) when (e is IOException or StateFileException or FormatException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine($"서버를 시작하지 못했습니다: {e.Message}");
     return 1;
@@ -170,7 +170,10 @@ internal sealed record ServerOptions
                 case "--state-dir": o = o with { StateDir = Value() }; break;
                 case "--models-dir": o = o with { ModelsDir = Value() }; break;
                 case "--host": host = Value(); break;
-                case "--port": port = Int(); break;
+                case "--port":
+                    port = Int();
+                    if (port is < 0 or > 65535) throw new ArgumentException($"--port는 0~65535: {port}");
+                    break;
                 case "--max-body-mb": o = o with { MaxBodyMb = Math.Max(1, Int()) }; break;
                 case "--no-auth": o = o with { NoAuth = true }; break;
                 case "-h" or "--help": o = o with { Help = true }; break;

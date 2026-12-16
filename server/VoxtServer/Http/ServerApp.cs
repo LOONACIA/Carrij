@@ -192,7 +192,23 @@ internal static class ServerApp
                 await Error(ctx, 400, "요청 형식이 잘못됐습니다: file", "invalid_request_error");
                 return;
             }
-            var form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            IFormCollection form;
+            try
+            {
+                form = await ctx.Request.ReadFormAsync(ctx.RequestAborted);
+            }
+            catch (Microsoft.AspNetCore.Http.BadHttpRequestException e)
+            {
+                // 본문이 크기 제한을 넘었거나 도중에 끊겼다 (서버 오류가 아니다)
+                await Error(ctx, e.StatusCode == 413 ? 413 : 400, $"요청을 읽지 못했습니다: {e.Message}", "invalid_request_error");
+                return;
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException && !ctx.RequestAborted.IsCancellationRequested)
+            {
+                // 경계가 없거나 본문이 중간에 끝난 multipart
+                await Error(ctx, 400, $"multipart 형식이 잘못됐습니다: {e.Message}", "invalid_request_error");
+                return;
+            }
             var file = form.Files.GetFile("file");
             if (file is null)
             {
@@ -237,9 +253,18 @@ internal static class ServerApp
                 return;
             }
             double duration = audio.Length / 16000.0;
-            var result = audio.Length < MinSamples
-                ? new Transcription("", 0)
-                : await Task.Run(() => engine.Transcribe(audio, language, mode));
+            Transcription result;
+            try
+            {
+                result = audio.Length < MinSamples
+                    ? new Transcription("", 0)
+                    : await Task.Run(() => engine.Transcribe(audio, language, mode, ctx.RequestAborted));
+            }
+            catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
+            {
+                Log.Info($"요청 {requestId}: 오디오 {duration:0.0}초, 앱이 기다리지 않아 받아쓰기를 멈춤");
+                return;
+            }
             // 받아쓴 내용은 로그에 남기지 않는다
             Log.Info($"요청 {requestId}: 오디오 {duration:0.0}초, 처리 {result.ProcessingS:0.00}초, language={language}, mode={mode}, {result.Text.Length}자");
 

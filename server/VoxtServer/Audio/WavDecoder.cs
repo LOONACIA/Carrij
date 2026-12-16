@@ -12,6 +12,8 @@ internal sealed class AudioDecodeException(string message) : Exception(message);
 internal static class WavDecoder
 {
     public const int SampleRate = 16_000;
+    /// <summary>받는 오디오의 최대 길이. 앱의 녹음은 최대 5분이고, 요청 크기 제한(16MB)으로는 16kHz PCM16 약 8분이다.</summary>
+    public const int MaxSeconds = 10 * 60;
 
     public static float[] Decode(ReadOnlySpan<byte> data)
     {
@@ -59,6 +61,9 @@ internal static class WavDecoder
 
         int width = bits / 8;
         int frames = samples.Length / (width * channels);
+        // 크기 제한은 바이트라서, 표본화율이 낮으면 작은 파일도 몇 시간짜리가 된다 (다시 표본화와 추론이 그만큼 걸리고 다른 기기를 막음)
+        if (frames / (double)rate > MaxSeconds)
+            throw new AudioDecodeException($"오디오가 너무 깁니다 ({frames / (double)rate / 60:0.0}분, 최대 {MaxSeconds / 60}분).");
         var mono = new float[frames];
         for (int f = 0; f < frames; f++)
         {

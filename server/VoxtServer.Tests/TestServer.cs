@@ -15,7 +15,7 @@ internal sealed class RecordingEngine(string status = "ready") : IAsrEngine
     public string Status => status;
     public void StartLoading() { }
 
-    public Transcription Transcribe(float[] audio, string language, string mode)
+    public Transcription Transcribe(float[] audio, string language, string mode, CancellationToken ct = default)
     {
         Calls.Add((audio, language, mode));
         return new Transcription("테스트 돌려줘", 0.01);
