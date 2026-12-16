@@ -48,7 +48,7 @@ def main(argv: list[str]) -> int:
     print()
     print(f"    {spaced}")
     print()
-    print(f"voxt 설정 창의 '음성 인식 서버' → '바꾸기'에서 이 서버를 고르고 위 코드를 입력하세요. ({CODE_TTL_S // 60}분 동안 유효)")
+    print(f"voxt 설정 창의 '음성 인식 서버'를 '원격 서버'로 바꾸고 '찾기'에서 이 서버를 골라 위 코드를 입력하세요. ({CODE_TTL_S // 60}분 동안 유효)")
     print("서버가 실행 중이어야 합니다. 그만두려면 Ctrl+C.", flush=True)
     try:
         while True:

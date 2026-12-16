@@ -4,6 +4,7 @@
     python -m voxt_server --remote                              # 원격 서버: LAN에 알리고 페어링한 기기를 받는다
     python -m voxt_server pair                                  # 원격 서버에 기기를 페어링하는 코드 받기
     python -m voxt_server --model nano --device cpu --no-auth   # 수동 테스트용
+    python -m voxt_server --model fake --no-auth                # 모델 없이 곧바로 뜨는 가짜 엔진 (확인용)
 """
 
 from __future__ import annotations
@@ -18,13 +19,14 @@ from pathlib import Path
 
 from . import MODEL_ALIASES, __version__, resolve_model_id
 from .app import DEFAULT_MAX_BODY, create_app
-from .engine import AsrEngine
+from .engine import FAKE_MODEL, AsrEngine, FakeAsrEngine
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="voxt_server", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--model", default="2.0", help=f"{' | '.join(MODEL_ALIASES)} 또는 Hugging Face 모델 ID")
+    p.add_argument("--model", default="2.0",
+                   help=f"{' | '.join(MODEL_ALIASES)} 또는 Hugging Face 모델 ID. {FAKE_MODEL}: 모델 없는 가짜 엔진 (확인용)")
     p.add_argument("--device", choices=["auto", "cuda", "mps", "cpu"], default="auto",
                    help="auto: CUDA → MPS(Apple Silicon) → CPU")
     p.add_argument("--dtype", choices=["auto", "bfloat16", "float16", "float32"], default="auto")
@@ -71,7 +73,10 @@ def main(argv: list[str] | None = None) -> None:
 
     import uvicorn  # 모델보다 먼저 포트를 열기 위해 무거운 import는 로딩 스레드에서 한다
 
-    engine = AsrEngine(resolve_model_id(args.model), args.device, args.dtype, args.threads)
+    if args.model == FAKE_MODEL:
+        engine = FakeAsrEngine()
+    else:
+        engine = AsrEngine(resolve_model_id(args.model), args.device, args.dtype, args.threads)
     app = create_app(engine, token=None if args.no_auth else token, max_body=args.max_body_mb * 1024 * 1024,
                      state=state, server_name=name)
 

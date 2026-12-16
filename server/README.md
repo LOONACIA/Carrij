@@ -25,7 +25,7 @@ curl.exe -F file=@..\spike\samples\negation.wav -F model=voxt http://127.0.0.1:5
 
 | 옵션 | 기본값 | |
 |---|---|---|
-| `--model` | `2.0` | `2.0`, `nano` 또는 Hugging Face 모델 ID |
+| `--model` | `2.0` | `2.0`, `nano` 또는 Hugging Face 모델 ID. `fake`: 모델 없이 곧바로 뜨는 가짜 엔진 (확인용) |
 | `--device` | `auto` | `auto`(CUDA → MPS → CPU 순), `cuda`, `mps`, `cpu`. MPS가 지원하지 않는 연산은 CPU로 처리 |
 | `--dtype` | `auto` | `auto`, `bfloat16`, `float16`, `float32` |
 | `--threads` | | CPU 추론 스레드 수 |

@@ -115,3 +115,37 @@ class AsrEngine:
     def health(self) -> dict:
         return {"status": self.status, "model": self.model_id, "device": self.device, "dtype": self.dtype,
                 "load_s": None if self.load_s is None else round(self.load_s, 1), "error": self.error}
+
+
+FAKE_MODEL = "fake"
+
+
+class FakeAsrEngine:
+    """`--model fake`: 모델 없이 곧바로 뜨는 가짜 엔진 (확인용 하네스, AGENTS.md).
+
+    torch·transformers를 불러오지 않고 잠깐(`load_s`) 로딩한 척한 뒤, 받은 오디오의 길이·언어·방식을 적은 문장을 돌려준다.
+    앱과 서버의 HTTP 흐름(페어링, 인증, 받아쓰기, 붙여넣기)을 실제 모델 없이 몇 초 만에 돌려 보기 위한 것.
+    """
+
+    def __init__(self, load_s: float = 1.0):
+        self.model_id = FAKE_MODEL
+        self.status = "loading"
+        self.error: str | None = None
+        self._load_s = load_s
+
+    def start_loading(self) -> None:
+        threading.Timer(self._load_s, self._ready).start()
+
+    def _ready(self) -> None:
+        self.status = "ready"
+        log.info("가짜 모델 준비 (--model fake)")
+
+    def transcribe(self, audio: np.ndarray, language: str, mode: str) -> Transcription:
+        if self.status != "ready":
+            raise RuntimeError(f"모델이 준비되지 않았습니다 ({self.status}).")
+        seconds = len(audio) / SAMPLE_RATE
+        return Transcription(text=f"가짜 받아쓰기 {seconds:.1f}초 ({language}, {mode})", processing_s=0.0)
+
+    def health(self) -> dict:
+        return {"status": self.status, "model": self.model_id, "device": "cpu", "dtype": None,
+                "load_s": self._load_s if self.status == "ready" else None, "error": None}
