@@ -32,10 +32,10 @@ internal readonly record struct KeyResult(bool Swallow, HotkeyAction Action, boo
 
 /// <summary>
 /// 단축키(기본 Ctrl+Win) 홀드·탭 판정. 키보드 훅 스레드에서 불리므로 빠르고 스레드에 안전해야 한다.
-/// 수정키는 가로채지 않고 통과시킨다. 가로채는 것은 두 가지:
+/// 보조키는 가로채지 않고 통과시킨다. 가로채는 것은 두 가지:
 /// - 녹음 중의 Esc: down부터 짝이 되는 up까지
-/// - 조합의 트리거 키(Alt+Caps Lock의 Caps Lock 등 수정키가 아닌 키): 조합을 이룬 down부터 자동 반복, 짝이 되는 up까지.
-///   그래야 대소문자가 바뀌거나 앱에 글자가 입력되지 않는다. 트리거 키는 수정키를 누른 뒤 마지막에 눌러야 조합이 된다
+/// - 조합의 트리거 키(Alt+Caps Lock의 Caps Lock 등 보조키가 아닌 키): 조합을 이룬 down부터 자동 반복, 짝이 되는 up까지.
+///   그래야 대소문자가 바뀌거나 앱에 글자가 입력되지 않는다. 트리거 키는 보조키를 누른 뒤 마지막에 눌러야 조합이 된다
 ///   (먼저 누르면 그 키가 이미 앱에 전달됐으므로 평소 동작으로 둔다)
 /// </summary>
 internal sealed class HotkeyStateMachine
@@ -49,7 +49,7 @@ internal sealed class HotkeyStateMachine
     /// </summary>
     private static readonly HashSet<int> Untracked = [0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0xE5, 0xE7, 0xFF];
 
-    /// <summary>함께 눌려 있으면 "다른 단축키"로 보는 수정키 (Shift, Ctrl, Alt, Win).</summary>
+    /// <summary>함께 눌려 있으면 "다른 단축키"로 보는 보조키 (Shift, Ctrl, Alt, Win).</summary>
     private static readonly HashSet<int> ModifierKeys = [0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C];
 
     private int[][] _groups;
@@ -144,7 +144,7 @@ internal sealed class HotkeyStateMachine
                     return new KeyResult(SwallowTrigger(vk), HotkeyAction.Start, _needsMask);
                 }
                 if (fresh && BlockedBy(vk) is { } blocker)
-                    return new KeyResult(false, HotkeyAction.None, Reason: $"단축키 무시: 다른 수정키가 눌려 있음 ({blocker})");
+                    return new KeyResult(false, HotkeyAction.None, Reason: $"단축키 무시: 다른 보조키가 눌려 있음 ({blocker})");
                 break;
 
             case HotkeyPhase.Pressed:
@@ -274,7 +274,7 @@ internal sealed class HotkeyStateMachine
 
     /// <summary>
     /// vk를 눌러 조합이 막 성립했는지. 트리거 키가 있는 조합은 트리거 키를 누를 때만 성립한다
-    /// (트리거 키를 먼저 누르고 수정키를 나중에 누르면, 트리거 키는 이미 앱에 전달됐으므로 단축키로 보지 않는다).
+    /// (트리거 키를 먼저 누르고 보조키를 나중에 누르면, 트리거 키는 이미 앱에 전달됐으므로 단축키로 보지 않는다).
     /// </summary>
     private bool ComboJustFormed(int vk) =>
         _comboKeys.Contains(vk) && (_triggers.Count == 0 || _triggers.Contains(vk)) && ComboHeld() && OtherModifiers().Count == 0;
@@ -287,7 +287,7 @@ internal sealed class HotkeyStateMachine
         return true;
     }
 
-    /// <summary>조합은 성립했지만 다른 수정키 때문에 무시될 때 그 키들 (진단 로그용).</summary>
+    /// <summary>조합은 성립했지만 다른 보조키 때문에 무시될 때 그 키들 (진단 로그용).</summary>
     private string? BlockedBy(int vk)
     {
         if (!_comboKeys.Contains(vk) || !ComboHeld()) return null;
@@ -296,7 +296,7 @@ internal sealed class HotkeyStateMachine
     }
 
     /// <summary>
-    /// Ctrl+Shift+Win처럼 조합 밖의 수정키가 함께 눌려 있으면 다른 단축키로 본다.
+    /// Ctrl+Shift+Win처럼 조합 밖의 보조키가 함께 눌려 있으면 다른 단축키로 본다.
     /// 일반 키는 보지 않는다 (key up을 놓친 키가 단축키를 영원히 막지 않도록).
     /// </summary>
     private List<int> OtherModifiers()

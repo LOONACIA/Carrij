@@ -2,7 +2,7 @@ using Voxt.Input;
 
 namespace Voxt.Tests;
 
-/// <summary>수정키 + 일반 키(트리거 키) 단축키. 예: Alt+Caps Lock.</summary>
+/// <summary>보조키 + 일반 키(트리거 키) 단축키. 예: Alt+Caps Lock.</summary>
 public class TriggerKeyTests
 {
     private const int LAlt = 0xA4, RAlt = 0xA5, LCtrl = 0xA2, Caps = 0x14, A = 0x41;

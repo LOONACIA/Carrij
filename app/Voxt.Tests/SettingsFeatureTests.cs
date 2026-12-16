@@ -67,12 +67,12 @@ public class HotkeyCaptureTests
     [InlineData("Ctrl,Win,Shift", true)]
     [InlineData("F13", true)]
     [InlineData("Ctrl,F24", true)]
-    [InlineData("Alt,CapsLock", true)]  // 수정키 + 일반 키 (일반 키는 가로챔)
+    [InlineData("Alt,CapsLock", true)]  // 보조키 + 일반 키 (일반 키는 가로챔)
     [InlineData("Ctrl,Space", true)]
     [InlineData("Ctrl,F5", true)]
     [InlineData("Ctrl,Alt,K", true)]
     [InlineData("Ctrl,0xAD", true)]     // 이름 없는 키
-    [InlineData("Ctrl", false)]         // 수정키 하나
+    [InlineData("Ctrl", false)]         // 보조키 하나
     [InlineData("CapsLock", false)]     // 일반 키 단독
     [InlineData("Shift,A", false)]      // Shift만이면 대문자 입력이 막힘
     [InlineData("Alt,Esc", false)]      // 녹음 취소 키

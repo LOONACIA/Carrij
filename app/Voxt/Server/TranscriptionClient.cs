@@ -119,7 +119,7 @@ internal sealed class TranscriptionClient : IDisposable
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new TranscriptionException($"변환 시간이 초과됐습니다 ({timeout.TotalSeconds:0}초).", timedOut: true, ex);
+            throw new TranscriptionException($"받아쓰기 시간이 초과됐습니다 ({timeout.TotalSeconds:0}초).", timedOut: true, ex);
         }
         catch (HttpRequestException ex)
         {

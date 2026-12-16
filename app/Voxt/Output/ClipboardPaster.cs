@@ -42,9 +42,9 @@ internal sealed class ClipboardPaster : IDisposable
     {
         if (!settings.AutoPaste) return CopyOnly(text, "클립보드에 복사함");
 
-        // 수정키가 눌린 채 Ctrl+V를 보내면 다른 단축키가 된다
+        // 보조키가 눌린 채 Ctrl+V를 보내면 다른 단축키가 된다
         if (!await WaitForModifiersReleasedAsync(settings.ModifierReleaseTimeoutMs))
-            return CopyOnly(text, "키가 눌려 있어 클립보드에만 복사함");
+            return CopyOnly(text, "키가 눌려 있어 클립보드에 복사함");
 
         IntPtr target = Win32.GetForegroundWindow();
         if (target == 0) return CopyOnly(text, "입력할 창이 없어 클립보드에 복사함");
@@ -55,14 +55,14 @@ internal sealed class ClipboardPaster : IDisposable
         if (!TrySetText(text, out uint sequence))
             return new PasteResult(PasteOutcome.Failed, "클립보드를 열 수 없습니다");
         if (!InputInjector.SendCtrlV())
-            return new PasteResult(PasteOutcome.CopiedOnly, "붙여넣기 입력이 막혀 클립보드에 남김");
+            return new PasteResult(PasteOutcome.CopiedOnly, "붙여넣기 입력이 막혀 클립보드에 복사함");
 
         if (backup is not null)
         {
             await Task.Delay(settings.RestoreDelayMs);
             backup.RestoreIfUnchanged(this, sequence);
         }
-        return new PasteResult(PasteOutcome.Pasted, "입력함");
+        return new PasteResult(PasteOutcome.Pasted, "붙여넣음");
     }
 
     /// <summary>붙여넣지 않고 클립보드에만 넣는다 (최근 기록 다시 복사 등).</summary>

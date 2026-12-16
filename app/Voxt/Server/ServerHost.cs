@@ -249,7 +249,7 @@ internal sealed partial class ServerHost : IDisposable
         int failures = 0;
         var lastDiscovery = DateTime.MinValue;
         // 조사가 이름의 받침에 따라 달라지지 않게 "서버(이름)" 꼴로 쓴다
-        string label = string.IsNullOrWhiteSpace(_settings.Name) ? "외부 서버" : $"서버({_settings.Name})";
+        string label = string.IsNullOrWhiteSpace(_settings.Name) ? "원격 서버" : $"서버({_settings.Name})";
         while (!ct.IsCancellationRequested)
         {
             try
@@ -257,9 +257,9 @@ internal sealed partial class ServerHost : IDisposable
                 var health = await _client.GetHealthAsync(endpoint, ct);
                 var status = health.Status switch
                 {
-                    "ready" => new ServerStatus(ServerState.Ready, "준비됨 (외부 서버)", health.Model, health.Device),
-                    "error" => new ServerStatus(ServerState.Error, $"외부 서버 모델 로딩 실패: {health.Error}"),
-                    _ => new ServerStatus(ServerState.Loading, "외부 서버 모델 로딩 중"),
+                    "ready" => new ServerStatus(ServerState.Ready, "준비됨 (원격 서버)", health.Model, health.Device),
+                    "error" => new ServerStatus(ServerState.Error, $"원격 서버 모델 로딩 실패: {health.Error}"),
+                    _ => new ServerStatus(ServerState.Loading, "원격 서버 모델 로딩 중"),
                 };
                 if (status != Status) SetStatus(ct, status);
                 failures = 0;

@@ -32,7 +32,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly Forms.ContextMenuStrip _menu = new();
     private readonly Forms.ToolStripMenuItem _statusItem = new() { Enabled = false };
     private readonly Forms.ToolStripMenuItem _historyItem = new("최근 기록 다시 복사");
-    private readonly Forms.ToolStripMenuItem _retryItem = new("마지막 녹음 다시 변환");
+    private readonly Forms.ToolStripMenuItem _retryItem = new("마지막 녹음 다시 받아쓰기");
     private readonly Forms.ToolStripMenuItem _modelItem = new("모델");
     private readonly Forms.ToolStripMenuItem _languageItem = new("언어");
     private readonly Forms.ToolStripMenuItem _modeItem = new("받아쓰기 방식");
@@ -111,7 +111,7 @@ internal sealed class TrayIcon : IDisposable
         [("2.0", "2.0 · 정확 (GPU 권장)"), ("nano", "nano · 가벼움 (CPU에서도 빠름)")];
 
     private static readonly (string Value, string Label)[] ModeChoices =
-        [("clean", "clean · 군더더기 정리"), ("verbatim", "verbatim · 말한 그대로")];
+        [("clean", "정리 · 군더더기를 덜고 읽기 좋게"), ("verbatim", "그대로 · 말한 대로 모두")];
 
     private void RebuildDynamicItems()
     {
@@ -126,7 +126,7 @@ internal sealed class TrayIcon : IDisposable
         _languageItem.Text = $"언어: {LanguageName(state.Language)}";
         FillChoices(_languageItem, languages, state.Language, null, v => LanguageSelected?.Invoke(v));
 
-        _modeItem.Text = $"받아쓰기 방식: {state.TranscriptMode}";
+        _modeItem.Text = $"받아쓰기 방식: {ModeName(state.TranscriptMode)}";
         FillChoices(_modeItem, ModeChoices, state.TranscriptMode, null, v => TranscriptModeSelected?.Invoke(v));
 
         RebuildMicrophones(state);
@@ -144,9 +144,9 @@ internal sealed class TrayIcon : IDisposable
     {
         ClearDropDown(_micItem);
         var selected = state.Microphones.FirstOrDefault(d => d.Id == state.MicrophoneId);
-        _micItem.Text = state.MicrophoneId is null ? "마이크: Windows 기본 장치"
-            : $"마이크: {Shorten(selected?.Name ?? "연결 안 됨 (기본 장치 사용)", 40)}";
-        var defaultItem = new Forms.ToolStripMenuItem("Windows 기본 장치") { Checked = state.MicrophoneId is null };
+        _micItem.Text = state.MicrophoneId is null ? "마이크: Windows 기본 마이크"
+            : $"마이크: {Shorten(selected?.Name ?? "연결 안 됨 (기본 마이크 사용)", 40)}";
+        var defaultItem = new Forms.ToolStripMenuItem("Windows 기본 마이크") { Checked = state.MicrophoneId is null };
         defaultItem.Click += (_, _) => MicrophoneSelected?.Invoke(null);
         _micItem.DropDownItems.Add(defaultItem);
         if (state.Microphones.Count > 0) _micItem.DropDownItems.Add(new Forms.ToolStripSeparator());
@@ -170,6 +170,14 @@ internal sealed class TrayIcon : IDisposable
         "ko" => "한국어",
         "en" => "English",
         _ => code,
+    };
+
+    /// <summary>받아쓰기 방식(transcript_mode)의 화면 이름. 설정 창의 선택지와 같은 말.</summary>
+    public static string ModeName(string mode) => mode.ToLowerInvariant() switch
+    {
+        "clean" => "정리",
+        "verbatim" => "그대로",
+        _ => mode,
     };
 
     /// <summary>하위 메뉴를 선택지로 채운다. 설정 파일에만 있는 값이면 맨 위에 표시한다.</summary>

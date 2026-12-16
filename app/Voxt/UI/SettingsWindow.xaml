@@ -553,7 +553,7 @@
                 <Expander.Header>
                     <StackPanel>
                         <TextBlock Text="세부 조정" FontSize="14" />
-                        <TextBlock Style="{StaticResource Caption}" Text="누름 판정, 녹음 길이, 클립보드 복원 시간" Margin="0,3,0,0" />
+                        <TextBlock Style="{StaticResource Caption}" Text="길게 누름 기준, 녹음 길이, 클립보드 되돌리기 대기" Margin="0,3,0,0" />
                     </StackPanel>
                 </Expander.Header>
                 <StackPanel>

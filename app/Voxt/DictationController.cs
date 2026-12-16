@@ -87,7 +87,7 @@ internal sealed class DictationController : IDisposable
                 CancelRecording(reason ?? "취소됨");
                 break;
             case HotkeyAction.Busy:
-                _overlay.ShowStatus(OverlayKind.Working, "변환 중입니다", "끝나면 다시 눌러 주세요", TimeSpan.FromSeconds(1.5));
+                _overlay.ShowStatus(OverlayKind.Working, "받아쓰는 중입니다", "끝나면 다시 눌러 주세요", TimeSpan.FromSeconds(1.5));
                 break;
         }
     }
@@ -193,7 +193,7 @@ internal sealed class DictationController : IDisposable
             return;
         }
 
-        _tray.SetState(TrayState.Working, "변환 중");
+        _tray.SetState(TrayState.Working, "받아쓰는 중");
         _overlay.ShowStatus(OverlayKind.Working, ""); // 써 내려가는 잉크 줄
         byte[] wav = await Task.Run(() => AudioConvert.ToWav16kMono(audio.Samples, audio.SampleRate));
         _lastWav = wav;
@@ -210,8 +210,8 @@ internal sealed class DictationController : IDisposable
             Finish();
             return;
         }
-        _tray.SetState(TrayState.Working, "변환 중");
-        _overlay.ShowStatus(OverlayKind.Working, "다시 변환 중");
+        _tray.SetState(TrayState.Working, "받아쓰는 중");
+        _overlay.ShowStatus(OverlayKind.Working, "다시 받아쓰는 중");
         await TranscribeAndPasteAsync(_lastWav, _lastDuration);
     }
 
@@ -223,7 +223,7 @@ internal sealed class DictationController : IDisposable
             var endpoint = _server.Endpoint;
             if (endpoint is null || _server.Status.State != ServerState.Ready)
             {
-                _overlay.ShowStatus(OverlayKind.Error, "서버가 준비되지 않음", "트레이에서 '마지막 녹음 다시 변환'으로 재시도", TimeSpan.FromSeconds(4));
+                _overlay.ShowStatus(OverlayKind.Error, "서버가 준비되지 않음", "트레이에서 '마지막 녹음 다시 받아쓰기'로 재시도", TimeSpan.FromSeconds(4));
                 return;
             }
             string language = _settings.LanguageFor(duration);
@@ -239,8 +239,8 @@ internal sealed class DictationController : IDisposable
             catch (TranscriptionException ex)
             {
                 Log.Warn($"변환 실패 (요청 {id}): {ex.Message}");
-                _overlay.ShowStatus(OverlayKind.Error, ex.TimedOut ? "변환 시간 초과" : "변환 실패",
-                    $"{ex.Message} · 트레이에서 다시 변환", TimeSpan.FromSeconds(5));
+                _overlay.ShowStatus(OverlayKind.Error, ex.TimedOut ? "받아쓰기 시간 초과" : "받아쓰기 실패",
+                    $"{ex.Message} · 트레이에서 다시 받아쓰기", TimeSpan.FromSeconds(5));
                 return;
             }
             if (id != _requestCounter) return; // 만료된 요청의 응답은 버린다
@@ -328,8 +328,8 @@ internal sealed class DictationController : IDisposable
     /// <summary>모델을 바꿀 수 없으면 그 이유.</summary>
     public string? ModelLockReason()
     {
-        if (!string.IsNullOrWhiteSpace(_settings.Server.Url)) return "외부 서버를 쓰는 중이라 바꿀 수 없음";
-        if (_recording || _machine.Phase != HotkeyPhase.Idle) return "녹음·변환 중에는 바꿀 수 없음";
+        if (!string.IsNullOrWhiteSpace(_settings.Server.Url)) return "원격 서버를 쓰는 중이라 바꿀 수 없음";
+        if (_recording || _machine.Phase != HotkeyPhase.Idle) return "받아쓰는 중에는 바꿀 수 없음";
         return null;
     }
 
@@ -351,7 +351,7 @@ internal sealed class DictationController : IDisposable
 
     /// <summary>서버를 바꿀 수 없는 이유. 녹음·변환 중이면 막는다 (끝나기 전에 서버가 바뀌면 결과를 잃는다).</summary>
     public string? ServerLockReason() =>
-        _recording || _machine.Phase != HotkeyPhase.Idle ? "녹음·변환 중에는 바꿀 수 없음" : null;
+        _recording || _machine.Phase != HotkeyPhase.Idle ? "받아쓰는 중에는 바꿀 수 없음" : null;
 
     /// <summary>원격 서버에 페어링 코드를 보내 이 기기 토큰을 받는다 (설계 §6.7).</summary>
     public Task<PairResult> PairAsync(Uri baseUri, string code, CancellationToken ct) =>
@@ -389,7 +389,7 @@ internal sealed class DictationController : IDisposable
     public void SetTranscriptMode(string mode, bool announce = true)
     {
         _settingsService.Set(["transcriptMode"], mode, s => s.TranscriptMode = mode);
-        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"받아쓰기 방식: {mode}", autoHide: TimeSpan.FromSeconds(1.5));
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"받아쓰기 방식: {TrayIcon.ModeName(mode)}", autoHide: TimeSpan.FromSeconds(1.5));
     }
 
     /// <param name="device">null이면 Windows 기본 장치.</param>
@@ -397,7 +397,7 @@ internal sealed class DictationController : IDisposable
     {
         var value = new JsonObject { ["id"] = device?.Id, ["name"] = device?.Name };
         _settingsService.Set(["microphone"], value, s => s.Microphone = new MicrophoneSettings { Id = device?.Id, Name = device?.Name });
-        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"마이크: {device?.Name ?? "Windows 기본 장치"}", autoHide: TimeSpan.FromSeconds(1.5));
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"마이크: {device?.Name ?? "Windows 기본 마이크"}", autoHide: TimeSpan.FromSeconds(1.5));
     }
 
     /// <summary>단축키를 바꾼다. 녹음 중이거나 쓸 수 없는 조합이면 false와 이유.</summary>
@@ -485,7 +485,7 @@ internal sealed class DictationController : IDisposable
     private string StatusText()
     {
         var s = _server.Status;
-        return s.State == ServerState.Ready ? $"대기 중 ({ShortModel(s)})" : s.Message;
+        return s.State == ServerState.Ready ? $"준비됨 ({ShortModel(s)})" : s.Message;
     }
 
     /// <summary>예: "2.0, GPU". 외부 서버면 "2.0, GPU, 맥미니"처럼 서버 이름(없으면 "외부 서버")을 붙인다.</summary>
@@ -495,7 +495,7 @@ internal sealed class DictationController : IDisposable
         var device = s.Device is { } d && (d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
             ? "GPU" : "CPU"; // mps: Apple Silicon Mac의 원격 서버
         if (string.IsNullOrWhiteSpace(_settings.Server.Url)) return $"{model}, {device}";
-        return $"{model}, {device}, {(string.IsNullOrWhiteSpace(_settings.Server.Name) ? "외부 서버" : _settings.Server.Name)}";
+        return $"{model}, {device}, {(string.IsNullOrWhiteSpace(_settings.Server.Name) ? "원격 서버" : _settings.Server.Name)}";
     }
 
     public void Dispose()

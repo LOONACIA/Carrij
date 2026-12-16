@@ -79,7 +79,7 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
    ```
    숫자 6자리가 나오고 5분 동안 유효하다. PC가 연결되면 "연결됨: <PC 이름>"을 보여 주고 끝난다
 2. Windows의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**의 "바꾸기" → 목록에서 이 Mac을 고르고 코드를 입력한다
-3. 바로 연결된다. 트레이에 "대기 중 (2.0, GPU, <Mac 이름>)"이 나오면 된다
+3. 바로 연결된다. 트레이에 "준비됨 (2.0, GPU, <Mac 이름>)"이 나오면 된다
 
 - 목록에 없으면 "주소 직접 입력"에 Mac의 LAN IP(`ipconfig getifaddr en0`, Wi-Fi만 쓰면 en1)를 적고 같은 코드로 페어링한다
 - Mac의 IP가 바뀌어도 voxt가 mDNS로 같은 서버를 다시 찾아 새 주소로 붙는다. 공유기에서 IP를 고정하지 않아도 된다

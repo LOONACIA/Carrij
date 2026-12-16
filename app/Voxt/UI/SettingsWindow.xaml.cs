@@ -332,7 +332,7 @@ internal partial class SettingsWindow : Window
         _capturing = true;
         SetCapturingLook(true);
         ShowKeys([]);
-        ShowHotkeyHint("수정키 두 개(Ctrl+Win 등)나 수정키+키 하나(Alt+Caps Lock 등)를 누르고 떼세요 · Esc 취소", transient: false);
+        ShowHotkeyHint("보조키 두 개(Ctrl+Win 등)나 보조키+키 하나(Alt+Caps Lock 등)를 누르고 떼세요 · Esc 취소", transient: false);
         _captureTimeout.Start();
         _hook.BeginCapture(
             keys => Dispatcher.BeginInvoke(() =>
@@ -412,7 +412,7 @@ internal partial class SettingsWindow : Window
             MicCombo.Items.Clear();
             MicCombo.Items.Add(new ComboBoxItem
             {
-                Content = defaultName is null ? "Windows 기본 장치" : $"Windows 기본 장치 (지금: {defaultName})",
+                Content = defaultName is null ? "Windows 기본 마이크" : $"Windows 기본 마이크 (지금: {defaultName})",
                 Tag = null,
             });
             foreach (var device in devices) MicCombo.Items.Add(new ComboBoxItem { Content = device.Name, Tag = device });
@@ -422,7 +422,7 @@ internal partial class SettingsWindow : Window
                 // 연결이 끊긴 장치는 그대로 선택해 두되 표시만 한다 (녹음은 기본 장치로)
                 MicCombo.Items.Add(new ComboBoxItem
                 {
-                    Content = $"{chosen.Name ?? chosen.Id} (연결 안 됨 · 기본 장치로 녹음)",
+                    Content = $"{chosen.Name ?? chosen.Id} (연결 안 됨 · 기본 마이크로 녹음)",
                     Tag = new AudioDevice(chosen.Id, chosen.Name ?? chosen.Id),
                 });
             }
@@ -559,7 +559,7 @@ internal partial class SettingsWindow : Window
         }
         _micTest = recorder;
         MicHint.Text = recorder.FellBackToDefault
-            ? $"설정한 마이크가 없어 기본 장치({recorder.DeviceName})로 테스트 중 · 30초 뒤 자동으로 꺼집니다"
+            ? $"설정한 마이크가 없어 기본 마이크({recorder.DeviceName})로 테스트 중 · 30초 뒤 자동으로 꺼집니다"
             : $"{recorder.DeviceName}에 대고 말해 보세요 · 30초 뒤 자동으로 꺼집니다";
         _micTestTimeout.Stop();
         _micTestTimeout.Start();
