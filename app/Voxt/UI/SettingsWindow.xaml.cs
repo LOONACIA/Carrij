@@ -13,24 +13,20 @@ namespace Voxt.UI;
 /// <summary>
 /// 설정 창. 바꾸는 즉시 적용·저장한다 (트레이 메뉴와 같은 <see cref="SettingsService"/>를 쓴다).
 /// 맨 위에 단축키와 마이크, 그 아래 자주 바꾸는 설정, 숫자로 조정하는 값은 접힌 "세부 조정", 문제 해결·받은 모델·버전은 접힌 "고급" 안에 둔다.
-/// 서버 연결(같은 네트워크의 원격 서버 찾기·페어링)은 SettingsWindow.Server.cs. 서버 폴더·장치·시간 제한은 settings.json에서만.
+/// 서버 폴더·장치·시간 제한은 settings.json에서만.
 /// </summary>
 internal partial class SettingsWindow : Window, IDialogs
 {
     private readonly SettingsService _service;
-    private readonly DictationService _controller;
     private readonly SettingsViewModel _viewModel;
 
     /// <summary>열 때 고르지 않은 상태면 "어디서 받아쓸까요?"를 띄울지 (화면 미리보기는 끈다: 대화 상자는 화면에 뜬다).</summary>
     public bool PromptOnOpen { get; init; } = true;
 
-    private AppSettings Settings => _service.Current;
-
-    public SettingsWindow(SettingsService service, DictationService controller, SettingsViewModel viewModel, BitmapSource? icon)
+    public SettingsWindow(SettingsService service, SettingsViewModel viewModel, BitmapSource? icon)
     {
         _service = service;
         _viewModel = viewModel;
-        _controller = controller;
         InitializeComponent();
         if (icon is not null) Icon = icon;
         // 종이 색: Windows 앱 테마(밝게·어둡게)를 따르고, 바뀌면 다시 칠한다
@@ -133,8 +129,6 @@ internal partial class SettingsWindow : Window, IDialogs
     /// <summary>새 버전 상태를 보인다 (App이 <see cref="Updater.Changed"/> 때 부른다).</summary>
     public void RefreshUpdate() => _viewModel.Update.Refresh();
 
-    private Style Res(string key) => (Style)FindResource(key);
-
     /// <summary>
     /// 안내 줄에 글을 쓴다. 경고·오류는 색만이 아니라 앞에 아이콘을 붙여 구분한다
     /// (빨강은 고른 것·녹음에도 쓰이므로 색만으로는 오류인지 알기 어렵다).
@@ -226,7 +220,7 @@ internal partial class SettingsWindow : Window, IDialogs
         if (!e.Handled && e.Key == Key.Escape && !_viewModel.Hotkey.IsCapturing)
         {
             e.Handled = true;
-            if (!HandleServerEscape()) Close();
+            if (!_viewModel.Server.HandleEscape()) Close();
         }
     }
 
@@ -237,8 +231,11 @@ internal partial class SettingsWindow : Window, IDialogs
         _viewModel.Transcription.PropertyChanged -= OnTranscriptionPropertyChanged;
         _viewModel.Microphone.PropertyChanged -= OnMicrophonePropertyChanged;
         _viewModel.Hotkey.PropertyChanged -= OnHotkeyPropertyChanged;
+        Server.FocusRequested -= OnFocusRequested;
+        Server.Search.PropertyChanged -= OnPickerPropertyChanged;
+        Server.Invite.PropertyChanged -= OnPickerPropertyChanged;
+        Server.Pairing.PropertyChanged -= OnPickerPropertyChanged;
         _viewModel.Dispose();
-        StopServerPicker();
         _service.Flush();
         base.OnClosed(e);
     }

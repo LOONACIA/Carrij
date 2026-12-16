@@ -4,17 +4,45 @@ using Voxt.Server;
 
 namespace Voxt.Presentation;
 
-public sealed partial class ServerViewModel(SettingsService settings, DictationService dictation,
-    Action refreshModelLock, Func<ServerSettings, string?, Task<LocalModelStatus?>>? query = null) : ObservableObject
-{
-    private AppSettings Settings => settings.Current;
-    private readonly Func<ServerSettings, string?, Task<LocalModelStatus?>> _query =
-        query ?? ((server, model) => ServerHost.QueryLocalModelAsync(server, model: model));
+public enum FocusTarget { Invite, PairPanel, Code, ManualAddress, CodeEnd }
 
-    public event Action? PickerOpened;
-    public event Action? PickerClosed;
-    public event Action? RemoteRequested;
-    public event Action? CardRefreshed;
+public sealed partial class ServerViewModel : ObservableObject, IDisposable
+{
+    private readonly DictationService dictation;
+    private readonly Action refreshModelLock;
+    private readonly Func<ServerSettings, string?, Task<LocalModelStatus?>> _query;
+    private AppSettings Settings { get; }
+    public ServerSearchViewModel Search { get; }
+    public PairingViewModel Pairing { get; }
+    public InviteViewModel Invite { get; }
+
+    public ServerViewModel(SettingsService settings, DictationService dictation, Action refreshModelLock,
+        IUiDispatcher dispatcher, IClipboard clipboard, TimeProvider time,
+        Func<ServerSettings, string?, Task<LocalModelStatus?>>? query = null)
+    {
+        Settings = settings.Current;
+        this.dictation = dictation;
+        this.refreshModelLock = refreshModelLock;
+        _query = query ?? ((server, model) => ServerHost.QueryLocalModelAsync(server, model: model));
+        Search = new(this, Settings, dictation, dispatcher, refreshModelLock);
+        Pairing = new(this, dictation);
+        Invite = new(this, dictation, dispatcher, clipboard, time, refreshModelLock);
+    }
+
+    public event Action<FocusTarget>? FocusRequested;
+    internal void RequestFocus(FocusTarget target) => FocusRequested?.Invoke(target);
+
+    public void Expand()
+    {
+        if (CanExpand) IsExpanded = true;
+    }
+
+    public void Dispose()
+    {
+        Search.Stop();
+        Pairing.Stop();
+        Invite.Dispose();
+    }
 
     public bool WantRemote { get; set; }
     public string? ServerNotice { get; set; }
@@ -53,10 +81,10 @@ public sealed partial class ServerViewModel(SettingsService settings, DictationS
 
     partial void OnIsExpandedChanged(bool value)
     {
-        if (value) PickerOpened?.Invoke();
+        if (value) Search.RenderServerList();
         else
         {
-            PickerClosed?.Invoke();
+            Search.Close();
             if (WantLocal) CancelLocal();
         }
     }
@@ -127,7 +155,7 @@ public sealed partial class ServerViewModel(SettingsService settings, DictationS
         DownloadVisible = !remote && dictation.IsDownloadingModel;
         if (_choiceDialog is not null || WantLocal) RenderLocalModel();
 
-        CardRefreshed?.Invoke();
+        Search.RefreshServerList();
     }
 
     /// <summary>
@@ -142,7 +170,7 @@ public sealed partial class ServerViewModel(SettingsService settings, DictationS
             WantLocal = false;
             CanExpand = true;
             IsExpanded = true; // 고르자마자 서버 찾기를 펼치고, 전에 쓰던 서버에 다시 붙어 보거나 한 번 찾는다
-            if (!dictation.IsRemote) RemoteRequested?.Invoke();
+            if (!dictation.IsRemote) Search.BeginRemote();
         }
         else
         {
@@ -313,8 +341,13 @@ public sealed partial class ServerViewModel(SettingsService settings, DictationS
         LocalConfirmLabel = ready ? "시작" : "받기";
     }
 
-    public bool HandleServerEscape()
+    public bool HandleEscape()
     {
+        if (Pairing.PairPanelVisible)
+        {
+            Pairing.ClosePairing();
+            return true;
+        }
         if (WantLocal)
         {
             CancelLocal();

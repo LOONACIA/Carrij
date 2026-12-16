@@ -128,8 +128,8 @@ public partial class App : Application
         var viewModel = new SettingsViewModel(_vox.Settings, _vox.Dictation, _vox.Updater, _autostart,
             new WindowsShell(), _paths, _overlay, new WpfDispatcher(Dispatcher),
             () => _vox.Hook, _vox.RetryHook, _microphones, new WasapiRecorderFactory(), ApplyUpdate,
-            () => _ = _vox.Updater.CheckAsync(), typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?");
-        _settingsWindow = new SettingsWindow(_vox.Settings, _vox.Dictation, viewModel, _tray.CreateWindowIcon());
+            () => _ = _vox.Updater.CheckAsync(), typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?", new WindowsClipboard());
+        _settingsWindow = new SettingsWindow(_vox.Settings, viewModel, _tray.CreateWindowIcon());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();

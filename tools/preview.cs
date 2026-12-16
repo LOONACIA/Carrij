@@ -39,7 +39,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Reflection;
 using System.Text;
 using System.Windows;
 using System.Windows.Automation.Peers;
@@ -125,7 +124,7 @@ public static class Program
             var vm = (SettingsViewModel)w.DataContext;
             void SetServerStatus(ServerStatus status)
             {
-                typeof(ServerHost).GetProperty(nameof(ServerHost.Status))!.SetValue(server, status);
+                server.SetStatus(default, status);
                 vm.RefreshModelLock();
             }
             var page = (ScrollViewer)w.FindName("Scroller");
@@ -164,9 +163,7 @@ public static class Program
                         await Settle();
                         Snap(page, File("expanded"));
                         // "연결 끊기"를 한 번 누른 뒤: 한 번 더 눌러 확인
-                        var hidden = BindingFlags.NonPublic | BindingFlags.Instance;
-                        typeof(SettingsWindow).GetField("_confirmDisconnect", hidden)!.SetValue(w, true);
-                        typeof(SettingsWindow).GetMethod("RenderServerList", hidden)!.Invoke(w, null);
+                        vm.Server.Search.Items.Single().ConnectCommand.Execute(null);
                         await Settle();
                         Snap(page, File("disconnect"));
                         break;
@@ -176,17 +173,14 @@ public static class Program
                         await Settle();
                         Snap(page, File());
                         // "명령 복사"를 누른 뒤: 기다리기는 돌리지 않고(실제 서버에 보내지 않게) 명령과 남은 시간만 보인다
-                        var f = BindingFlags.NonPublic | BindingFlags.Instance;
-                        typeof(DictationService).GetField("<Invite>k__BackingField", f)!
-                            .SetValue(controller, new ServerInvite((_, _, _) => throw new InvalidOperationException(),
-                                _ => Task.FromResult<IReadOnlyList<DiscoveredServer>>([])));
-                        typeof(SettingsWindow).GetField("_inviteOpen", f)!.SetValue(w, true);
-                        typeof(SettingsWindow).GetMethod("RenderInvite", f)!.Invoke(w, null);
+                        var invite = new ServerInvite((_, _, _) => throw new InvalidOperationException(),
+                            _ => Task.FromResult<IReadOnlyList<DiscoveredServer>>([]));
+                        vm.Server.Invite.Show(invite, open: true);
                         await Settle();
                         Snap(page, File("invite"));
                         // 찾은 서버에서 "연결"을 누른 뒤: 짧은 명령과 코드 칸 (위의 비밀값을 쓰므로 실제 서버에 보내지 않는다)
-                        typeof(SettingsWindow).GetField("_inviteOpen", f)!.SetValue(w, false);
-                        typeof(SettingsWindow).GetMethod("BeginPairing", f)!.Invoke(w, [new Uri("http://192.168.0.10:8765/"), "Mac"]);
+                        vm.Server.Invite.Show(invite, open: false);
+                        vm.Server.Pairing.BeginPairing(new Uri("http://192.168.0.10:8765/"), "Mac", invite);
                         await Settle();
                         Snap(page, File("pair"));
                         break;
@@ -318,8 +312,8 @@ public static class Program
             new WindowsShell(), new WindowsAppPaths(), overlay, dispatcher,
             () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
             microphones, new WasapiRecorderFactory(), () => { }, () => { },
-            typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?");
-        var w = new SettingsWindow(service, controller, viewModel, null)
+            typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?", new WindowsClipboard());
+        var w = new SettingsWindow(service, viewModel, null)
         {
             PromptOnOpen = false,
             ShowActivated = false,
@@ -372,13 +366,7 @@ public static class Program
     }
 
     /// <summary>트레이 아이콘을 알림 영역에 띄우지 않는다 (메뉴 창만 필요).</summary>
-    private static TrayIcon HiddenTray()
-    {
-        var tray = new TrayIcon();
-        var icon = typeof(TrayIcon).GetField("_icon", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(tray);
-        if (icon is System.Windows.Forms.NotifyIcon notify) notify.Visible = false;
-        return tray;
-    }
+    private static TrayIcon HiddenTray() => new(visible: false);
 
     private static async Task Tray(string outDir)
     {

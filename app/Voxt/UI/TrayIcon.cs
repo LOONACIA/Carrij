@@ -18,7 +18,7 @@ internal sealed class TrayIcon : IDisposable, ITrayStatus
     public event Action? ExitRequested;
     public event Action? SettingsRequested;
 
-    public TrayIcon()
+    public TrayIcon(bool visible = true)
     {
         // 아이콘은 상태와 관계없이 하나. 지금 상태는 마우스를 올렸을 때의 글자와 오버레이로 본다
         // 알림 영역이 쓰는 크기(16px × 배율)로 그린다: 큰 그림을 줄이면 흐려진다
@@ -44,7 +44,7 @@ internal sealed class TrayIcon : IDisposable, ITrayStatus
         _icon.BalloonTipClicked += (_, _) => SettingsRequested?.Invoke();
         _icon.Icon = _appIcon;
         _icon.Text = "voxt";
-        _icon.Visible = true;
+        _icon.Visible = visible;
     }
 
     /// <summary>마우스를 올렸을 때 보이는 지금 상태.</summary>

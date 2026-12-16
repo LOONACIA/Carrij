@@ -562,48 +562,48 @@
                     <StackPanel x:Name="ServerPicker" Visibility="{Binding Server.PickerVisible, Converter={StaticResource BoolVisibility}}">
                         <!-- 새로 설치: 비밀값이 든 설치 명령을 복사해 Mac에 붙여 넣으면 설치하고 저절로 페어링 (코드 입력 없음).
                              이미 설치한 서버는 아래 목록에서 "연결" → 그 화면에도 짧은 명령이 보인다 -->
-                        <ui:SettingCard x:Name="InviteRow" Style="{StaticResource InnerRow}" Header="Mac에 새로 설치"
+                        <ui:SettingCard x:Name="InviteRow" Visibility="{Binding Server.Invite.InviteRowVisible, Converter={StaticResource BoolVisibility}}" Style="{StaticResource InnerRow}" Header="Mac에 새로 설치"
                                         Description="Mac 터미널에 붙여 넣으면 서버를 설치하고 이 PC와 연결합니다. 이미 설치한 서버는 아래 목록에서 고르세요.">
                             <StackPanel Orientation="Horizontal">
                                 <Border Style="{StaticResource SegmentGroup}" VerticalAlignment="Center" Margin="0,0,12,0"
                                         ToolTip="서버가 쓸 모델. 연결한 뒤 모델 칸에서도 바꿀 수 있습니다">
-                                    <StackPanel x:Name="InviteModelSegments" Orientation="Horizontal" AutomationProperties.Name="서버가 쓸 모델">
+                                    <StackPanel x:Name="InviteModelSegments" ui:Segments.Value="{Binding Server.Invite.InviteModel}" Orientation="Horizontal" AutomationProperties.Name="서버가 쓸 모델">
                                         <RadioButton Style="{StaticResource Segment}" Tag="2.0" Content="2.0" />
                                         <RadioButton Style="{StaticResource Segment}" Tag="nano" Content="nano" />
                                     </StackPanel>
                                 </Border>
-                                <Button x:Name="InviteButton" Style="{StaticResource InkButton}" Content="명령 복사" MinWidth="84"
+                                <Button x:Name="InviteButton" Command="{Binding Server.Invite.OpenCommand}" Style="{StaticResource InkButton}" Content="명령 복사" MinWidth="84"
                                         VerticalAlignment="Center"
                                         AutomationProperties.HelpText="Mac에 붙여 넣을 설치 명령을 클립보드에 복사합니다" />
                             </StackPanel>
                         </ui:SettingCard>
-                        <Border x:Name="InvitePanel" Visibility="Collapsed" Padding="52,14,18,18"
+                        <Border x:Name="InvitePanel" Visibility="{Binding Server.Invite.InvitePanelVisible, Converter={StaticResource BoolVisibility}}" Padding="52,14,18,18"
                                 BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1">
                             <StackPanel>
                                 <TextBlock FontFamily="{StaticResource Serif}" FontSize="16" Text="Mac 터미널에 붙여 넣으세요" />
                                 <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Text="명령을 복사했습니다. 명령이 끝나면 이 PC가 서버를 찾아 저절로 연결합니다. 설정 창은 닫아도 됩니다." />
                                 <DockPanel Margin="0,12,0,0">
-                                    <Button x:Name="CopyInstallButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="복사"
+                                    <Button x:Name="CopyInstallButton" Command="{Binding Server.Invite.CopyInstallCommand}" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="복사"
                                             MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
                                             AutomationProperties.Name="설치·연결 명령 복사" />
                                     <Border Style="{StaticResource CommandBox}">
-                                        <TextBox x:Name="InstallCommandText" Style="{StaticResource CommandText}"
+                                        <TextBox x:Name="InstallCommandText" Text="{Binding Server.Invite.InstallCommandText, Mode=OneWay}" Style="{StaticResource CommandText}"
                                                  AutomationProperties.Name="설치·연결 명령" />
                                     </Border>
                                 </DockPanel>
                                 <TextBlock Style="{StaticResource Caption}" Margin="0,12,0,0" Text="이미 설치한 서버에 이 PC만 연결할 때는 더 짧게:" />
                                 <DockPanel Margin="0,6,0,0">
-                                    <Button x:Name="CopyPairButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="복사"
+                                    <Button x:Name="CopyPairButton" Command="{Binding Server.Invite.CopyPairCommand}" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="복사"
                                             MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
                                             AutomationProperties.Name="연결 명령 복사" />
                                     <Border Style="{StaticResource CommandBox}">
-                                        <TextBox x:Name="PairCommandText" Style="{StaticResource CommandText}"
+                                        <TextBox x:Name="PairCommandText" Text="{Binding Server.Invite.PairCommandText, Mode=OneWay}" Style="{StaticResource CommandText}"
                                                  AutomationProperties.Name="연결 명령" />
                                     </Border>
                                 </DockPanel>
                                 <DockPanel Margin="0,14,0,0">
-                                    <Button x:Name="InviteCancelButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right"
+                                    <Button x:Name="InviteCancelButton" Command="{Binding Server.Invite.CancelCommand}" Style="{StaticResource InkButton}" DockPanel.Dock="Right"
                                             Content="취소" MinWidth="70" VerticalAlignment="Center" />
                                     <TextBlock x:Name="InviteHint" Style="{StaticResource Caption}" VerticalAlignment="Center"
                                                AutomationProperties.LiveSetting="Polite" />
@@ -613,28 +613,48 @@
 
                         <!-- 같은 네트워크의 서버: "찾기"를 누를 때만 찾는다 (5초) -->
                         <DockPanel Margin="52,12,18,4">
-                            <Button x:Name="SearchButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="찾기"
+                            <Button x:Name="SearchButton" Command="{Binding Server.Search.SearchServersCommand}" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="{Binding Server.Search.SearchButtonText}"
+                                    IsEnabled="{Binding Server.Search.CanSearch}"
                                     MinWidth="70" VerticalAlignment="Center" AutomationProperties.HelpText="같은 네트워크의 voxt 서버 찾기" />
                             <TextBlock x:Name="ServerSearchHint" DockPanel.Dock="Right" Style="{StaticResource Caption}"
                                        VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
                             <TextBlock Style="{StaticResource Label}" Text="같은 네트워크의 서버" VerticalAlignment="Center" />
                         </DockPanel>
-                        <StackPanel x:Name="ServerList" />
+                        <ui:PlainItems x:Name="ServerList" ItemsSource="{Binding Server.Search.Items}">
+                            <ui:PlainItems.ItemTemplate>
+                                <DataTemplate>
+                                    <ui:SettingCard Style="{StaticResource InnerRow}" Header="{Binding Name}" Description="{Binding Description}">
+                                        <Button MinWidth="70" Content="{Binding ButtonText}" Command="{Binding ConnectCommand}">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource InkButton}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Confirming}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource Danger}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                    </ui:SettingCard>
+                                </DataTemplate>
+                            </ui:PlainItems.ItemTemplate>
+                        </ui:PlainItems>
+                        <TextBlock Style="{StaticResource Caption}" Margin="52,4,18,12" Text="{Binding Server.Search.EmptyText}" />
 
                         <!-- 페어링: 서버 컴퓨터의 pair 명령이 보여 주는 6자리를 타자기 키로 친다 -->
-                        <Border x:Name="PairPanel" Visibility="Collapsed" Padding="52,14,18,18"
+                        <Border x:Name="PairPanel" Visibility="{Binding Server.Pairing.PairPanelVisible, Converter={StaticResource BoolVisibility}}" Padding="52,14,18,18"
                                 BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1">
                             <StackPanel>
-                                <TextBlock x:Name="PairTitle" FontFamily="{StaticResource Serif}" FontSize="16" />
+                                <TextBlock x:Name="PairTitle" Text="{Binding Server.Pairing.PairTitle}" FontFamily="{StaticResource Serif}" FontSize="16" />
                                 <!-- 먼저 명령: 코드를 읽어 와 입력하는 것보다 쉽다. 붙여 넣으면 저절로 연결 (같은 비밀값을 이 서버에 보내 본다) -->
                                 <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Text="Mac 터미널에 이 명령을 붙여 넣으면 저절로 연결됩니다." />
                                 <DockPanel Margin="0,10,0,0">
-                                    <Button x:Name="CopyPairPanelButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="복사"
+                                    <Button x:Name="CopyPairPanelButton" Command="{Binding Server.Invite.CopyPairPanelCommand}" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="복사"
                                             MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
                                             AutomationProperties.Name="연결 명령 복사" />
                                     <Border Style="{StaticResource CommandBox}">
-                                        <TextBox x:Name="PairPanelCommandText" Style="{StaticResource CommandText}"
+                                        <TextBox x:Name="PairPanelCommandText" Text="{Binding Server.Invite.PairPanelCommandText, Mode=OneWay}" Style="{StaticResource CommandText}"
                                                  AutomationProperties.Name="연결 명령" />
                                     </Border>
                                 </DockPanel>
@@ -645,14 +665,40 @@
                                     <Run Text="가 보여 주는 숫자 6자리:" />
                                 </TextBlock>
                                 <Grid Margin="0,10,0,0" HorizontalAlignment="Left">
-                                    <StackPanel x:Name="CodeCaps" Orientation="Horizontal" IsHitTestVisible="False" />
+                                    <ui:PlainItems x:Name="CodeCaps" ItemsSource="{Binding Server.Pairing.CodeCaps}" IsHitTestVisible="False">
+                                        <ui:PlainItems.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" />
+                                            </ItemsPanelTemplate>
+                                        </ui:PlainItems.ItemsPanel>
+                                        <ui:PlainItems.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border MinWidth="46" Width="46" Height="46" CornerRadius="23" Margin="{Binding Margin}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border" BasedOn="{StaticResource Keycap}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Empty}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource InkFaint}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Next}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="{DynamicResource Ribbon}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Style="{StaticResource KeycapText}" Margin="0" Text="{Binding Text}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ui:PlainItems.ItemTemplate>
+                                    </ui:PlainItems>
                                     <!-- 보이지 않는 입력 칸: 숫자 입력·붙여넣기를 받는다 -->
-                                    <TextBox x:Name="CodeInput" Opacity="0" MaxLength="64" InputMethod.IsInputMethodEnabled="False"
+                                    <TextBox x:Name="CodeInput" Text="{Binding Server.Pairing.Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                             IsReadOnly="{Binding Server.Pairing.IsPairing}" Opacity="0" MaxLength="64" InputMethod.IsInputMethodEnabled="False"
                                              AutomationProperties.Name="페어링 코드 6자리"
                                              Cursor="IBeam" />
                                 </Grid>
                                 <DockPanel Margin="0,14,0,0">
-                                    <Button x:Name="PairCancelButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right"
+                                    <Button x:Name="PairCancelButton" Command="{Binding Server.Pairing.ClosePairingCommand}" Style="{StaticResource InkButton}" DockPanel.Dock="Right"
                                             Content="취소" MinWidth="70" VerticalAlignment="Center" />
                                     <TextBlock x:Name="PairHint" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
                                 </DockPanel>
@@ -662,9 +708,13 @@
                         <ui:SettingCard Style="{StaticResource InnerRow}" Header="주소 직접 입력"
                                         Description="목록에 없을 때. 예: 192.168.0.10">
                             <StackPanel Orientation="Horizontal">
-                                <TextBox x:Name="ManualAddress" Width="160" VerticalAlignment="Center" AutomationProperties.Name="서버 주소"
-                                         FontFamily="{StaticResource Typewriter}" />
-                                <Button x:Name="ManualButton" Style="{StaticResource InkButton}" Content="연결" MinWidth="70"
+                                <TextBox x:Name="ManualAddress" Text="{Binding Server.Search.ManualAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="160" VerticalAlignment="Center" AutomationProperties.Name="서버 주소"
+                                         FontFamily="{StaticResource Typewriter}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Enter" Command="{Binding Server.Search.ConnectManualCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <Button x:Name="ManualButton" Command="{Binding Server.Search.ConnectManualCommand}" Style="{StaticResource InkButton}" Content="연결" MinWidth="70"
                                         Margin="8,0,0,0" />
                             </StackPanel>
                         </ui:SettingCard>

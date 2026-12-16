@@ -317,7 +317,7 @@ public sealed partial class ServerHost : IDisposable
         return false;
     }
 
-    private void SetStatus(CancellationToken ct, ServerStatus status)
+    internal void SetStatus(CancellationToken ct, ServerStatus status)
     {
         if (ct.IsCancellationRequested) return;
         Status = status;

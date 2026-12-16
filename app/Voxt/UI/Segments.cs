@@ -31,20 +31,19 @@ internal static class Segments
             {
                 if (!string.Equals(GetValue(panel), value, StringComparison.OrdinalIgnoreCase))
                     panel.SetCurrentValue(ValueProperty, value);
-            }, () => false);
+            });
         }
         Select(panel, (string?)e.NewValue ?? "");
     }
 
-    /// <summary>사용자가 고르면 적용한다. <paramref name="quiet"/>가 true인 동안(값을 채우는 중) 고른 것은 적용하지 않는다.</summary>
-    public static void Wire(Panel segments, Action<string> apply, Func<bool> quiet)
+    private static void Wire(Panel segments, Action<string> apply)
     {
         foreach (var button in segments.Children.OfType<RadioButton>())
         {
             button.Checked += (_, _) =>
             {
                 UpdateTabStops(segments);
-                if (!quiet() && button.Tag is string value) apply(value);
+                if (button.Tag is string value) apply(value);
             };
         }
         segments.PreviewKeyDown += (_, e) =>
@@ -66,7 +65,7 @@ internal static class Segments
     }
 
     /// <summary>현재 값의 선택지를 고른다. 설정 파일에만 있는 값이면 아무것도 고르지 않는다.</summary>
-    public static void Select(Panel segments, string current)
+    private static void Select(Panel segments, string current)
     {
         foreach (var button in segments.Children.OfType<RadioButton>())
             button.IsChecked = string.Equals(button.Tag as string, current, StringComparison.OrdinalIgnoreCase);

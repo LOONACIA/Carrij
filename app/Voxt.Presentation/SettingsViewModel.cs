@@ -18,13 +18,14 @@ public sealed class SettingsViewModel : IDisposable
         IAutostart autostart, IShell shell, IAppPaths paths, IOverlay overlay, IUiDispatcher dispatcher,
         Func<IHotkeySource?> hook, Func<string?> retryHook,
         IMicrophones microphones, IAudioRecorderFactory recorderFactory,
-        Action applyUpdate, Action checkUpdate, string fallbackVersion)
+        Action applyUpdate, Action checkUpdate, string fallbackVersion, IClipboard clipboard,
+        Func<ServerSettings, string?, Task<Server.LocalModelStatus?>>? query = null, TimeProvider? time = null)
     {
         _settings = settings;
         _dispatcher = dispatcher;
         Hotkey = new(dictation, hook, retryHook, dispatcher);
         Microphone = new(settings, dictation, microphones, recorderFactory, dispatcher, TimeProvider.System);
-        Server = new(settings, dictation, RefreshModelLock);
+        Server = new(settings, dictation, RefreshModelLock, dispatcher, clipboard, time ?? TimeProvider.System, query);
         Transcription = new(settings, dictation, dispatcher, Server, RefreshModelLock);
         InstalledModels = new(settings, dictation);
         InstalledModels.Deleted += OnModelDeleted;
@@ -62,6 +63,7 @@ public sealed class SettingsViewModel : IDisposable
     {
         _settings.Changed -= OnSettingsChanged;
         InstalledModels.Deleted -= OnModelDeleted;
+        Server.Dispose();
         Microphone.Dispose();
         Hotkey.Dispose();
     }
