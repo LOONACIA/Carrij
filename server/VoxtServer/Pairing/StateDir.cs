@@ -20,6 +20,10 @@ internal sealed class StateDir
 {
     public const int CodeDigits = 6;
     public static readonly TimeSpan CodeTtl = TimeSpan.FromMinutes(5);
+    /// <summary>앱이 만든 비밀값(<c>pair --accept</c>)은 설치가 끝날 때까지 기다리므로 더 오래 연다.</summary>
+    public static readonly TimeSpan InviteTtl = TimeSpan.FromMinutes(30);
+    /// <summary>비밀값의 최소 길이: 6자리 코드는 5분·5번으로 막지만, 30분 열어 두는 값은 맞히기 어려워야 한다.</summary>
+    public const int MinInviteLength = 16;
     public const int MaxAttempts = 5;
     public const int MaxDeviceName = 64;
     /// <summary>last_seen은 이 간격보다 자주 파일에 쓰지 않는다.</summary>
@@ -164,6 +168,16 @@ internal sealed class StateDir
         return (token, ToDevice(device));
     }
 
+    /// <summary>기기 ID로만 지운다 (앱의 "연결 끊기": 이름이 같은 다른 기기를 지우지 않게).</summary>
+    public bool RemoveDeviceById(string id) => WithDevicesLock(() =>
+    {
+        var devices = LoadDevices();
+        var removed = devices.Where(d => Str(d, "id") == id).ToList();
+        if (removed.Count > 0) WriteDevices(devices.Except(removed).ToList());
+        _devicesStamp = -1; // 같은 시각 단위 안에 지워도 지운 토큰이 남지 않게 다음 확인에서 다시 읽는다
+        return removed.Count > 0;
+    });
+
     public IReadOnlyList<Device> RemoveDevice(string nameOrId) => WithDevicesLock(() =>
     {
         var devices = LoadDevices();
@@ -203,19 +217,55 @@ internal sealed class StateDir
     private void WriteDevices(List<JsonObject> devices) =>
         WriteJson(DevicesFile, new JsonObject { ["devices"] = new JsonArray(devices.Select(d => (JsonNode)d.DeepClone()).ToArray()) });
 
+    // ---- 고른 모델 (원격 서버) ----
+
+    /// <summary>앱이 고른 모델 (<c>POST /v1/model</c>, <c>set-model</c>). 다시 시작해도 이것을 쓴다 (--model보다 앞). 없으면 null.</summary>
+    public string? SavedModel()
+    {
+        var data = ReadJson(ServerFile);
+        return data?["model"] is JsonValue v && v.TryGetValue<string>(out var m) && m.Length > 0 ? m : null;
+    }
+
+    /// <summary>server.json의 다른 값(서버 ID)은 그대로 두고 모델만 쓴다.</summary>
+    public void SaveModel(string model)
+    {
+        lock (_lock)
+        {
+            var data = ReadJson(ServerFile) ?? new JsonObject();
+            data["model"] = model;
+            WriteJson(ServerFile, data);
+        }
+    }
+
     // ---- 페어링 코드 ----
 
     public string OpenPairing()
     {
         var code = string.Concat(Enumerable.Range(0, CodeDigits).Select(_ => (char)('0' + RandomNumberGenerator.GetInt32(10))));
-        WriteJson(PairingFile, new JsonObject
-        {
-            ["code_hash"] = Hash(code),
-            ["expires"] = _clock() + CodeTtl.TotalSeconds,
-            ["attempts"] = 0,
-        });
+        Open(code, CodeTtl);
         return code;
     }
+
+    /// <summary>
+    /// 앱이 만들어 설치 명령에 넣은 비밀값으로 페어링을 연다 (<c>pair --accept</c>, 설계 §6.7). 6자리 코드와 같은 자리에 두므로
+    /// 한 번만 쓰이고 틀린 횟수도 같이 센다. 영문·숫자 <see cref="MinInviteLength"/>자 이상만 받는다.
+    /// </summary>
+    public void AcceptInvite(string secret)
+    {
+        if (!IsInviteSecret(secret))
+            throw new ArgumentException($"비밀값은 영문과 숫자 {MinInviteLength}자 이상이어야 합니다.", nameof(secret));
+        Open(secret, InviteTtl);
+    }
+
+    public static bool IsInviteSecret(string? secret) =>
+        secret is { Length: >= MinInviteLength and <= 128 } && secret.All(char.IsAsciiLetterOrDigit);
+
+    private void Open(string code, TimeSpan ttl) => WriteJson(PairingFile, new JsonObject
+    {
+        ["code_hash"] = Hash(code),
+        ["expires"] = _clock() + ttl.TotalSeconds,
+        ["attempts"] = 0,
+    });
 
     /// <summary>pairing.json. 없거나 깨졌으면 null (잃어도 되는 파일이라 닫힌 것으로 본다).</summary>
     public JsonObject? PairingState() => ReadJson(PairingFile, brokenOk: true);

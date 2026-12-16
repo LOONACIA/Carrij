@@ -14,6 +14,7 @@ internal sealed class RecordingEngine(string status = "ready") : IAsrEngine
     public List<(float[] Audio, string Language, string Mode)> Calls { get; } = [];
     public string Status => status;
     public void StartLoading() { }
+    public void Dispose() { }
 
     public Transcription Transcribe(float[] audio, string language, string mode, CancellationToken ct = default)
     {

@@ -7,9 +7,10 @@ namespace VoxtServer.Pairing;
 internal static class PairCommand
 {
     public const string Usage = """
-        voxt-server pair [--state-dir 폴더] [--list | --remove 이름]
+        voxt-server pair [--state-dir 폴더] [--list | --remove 이름 | --accept 비밀값]
 
           (옵션 없음)       페어링 코드를 받는다. 5분 동안 유효하고, 연결되면 끝난다
+          --accept 비밀값   PC의 voxt가 복사해 준 명령에 든 값으로 페어링을 연다. PC가 저절로 연결한다 (30분)
           --list            페어링한 기기 목록
           --remove 이름     이 기기의 연결을 끊는다 (이름 또는 ID)
           --state-dir 폴더  서버의 --state-dir과 같게
@@ -17,7 +18,7 @@ internal static class PairCommand
 
     public static int Run(string[] args)
     {
-        string? stateDir = null, remove = null;
+        string? stateDir = null, remove = null, accept = null;
         bool list = false;
         for (int i = 0; i < args.Length; i++)
         {
@@ -25,6 +26,7 @@ internal static class PairCommand
             {
                 case "--state-dir" when i + 1 < args.Length: stateDir = args[++i]; break;
                 case "--remove" when i + 1 < args.Length: remove = args[++i]; break;
+                case "--accept" when i + 1 < args.Length: accept = args[++i]; break;
                 case "--list": list = true; break;
                 case "-h" or "--help":
                     Console.WriteLine(Usage);
@@ -37,6 +39,7 @@ internal static class PairCommand
         var state = new StateDir(stateDir ?? StateDir.DefaultPath());
         try
         {
+            if (accept is not null) return Accept(state, accept);
             return Run(state, list, remove);
         }
         catch (StateFileException e)
@@ -79,7 +82,26 @@ internal static class PairCommand
         Console.WriteLine();
         Console.WriteLine($"voxt 설정 창의 '음성 인식 서버'를 '원격 서버'로 바꾸고 '찾기'에서 이 서버를 골라 위 코드를 입력하세요. ({StateDir.CodeTtl.TotalMinutes:0}분 동안 유효)");
         Console.WriteLine("서버가 실행 중이어야 합니다. 그만두려면 Ctrl+C.");
+        Console.WriteLine("다음부터는 코드 없이: PC 설정 창의 연결 화면에 보이는 명령(pair.sh --accept …)을 복사해 이 터미널에 붙여 넣으면 저절로 연결됩니다.");
+        return Wait(state);
+    }
 
+    private static int Accept(StateDir state, string secret)
+    {
+        if (!StateDir.IsInviteSecret(secret))
+        {
+            Console.Error.WriteLine("비밀값이 잘못됐습니다. PC의 voxt 설정 창에서 명령을 다시 복사하세요.");
+            return 2;
+        }
+        state.AcceptInvite(secret);
+        Console.WriteLine($"PC의 voxt가 이 서버를 찾아 저절로 연결합니다. PC의 설정 창을 열어 두세요. ({StateDir.InviteTtl.TotalMinutes:0}분 동안 유효)");
+        Console.WriteLine("그만두려면 Ctrl+C.");
+        return Wait(state);
+    }
+
+    /// <summary>열어 둔 페어링이 쓰이거나 만료되거나 Ctrl+C까지 기다린다.</summary>
+    private static int Wait(StateDir state)
+    {
         using var cancelled = new ManualResetEventSlim();
         Console.CancelKeyPress += (_, e) =>
         {

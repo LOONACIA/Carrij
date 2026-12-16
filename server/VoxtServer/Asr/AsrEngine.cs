@@ -10,7 +10,7 @@ internal sealed record EngineHealth(string Status, string Model, string? Device,
 internal sealed record DownloadProgress(long Done, long Total);
 
 /// <summary>status: loading → ready | error. <see cref="Transcribe"/>는 ready일 때만 부른다. 추론은 한 번에 한 건.</summary>
-internal interface IAsrEngine
+internal interface IAsrEngine : IDisposable
 {
     string Status { get; }
     void StartLoading();
@@ -23,9 +23,11 @@ internal interface IAsrEngine
 /// <c>--model fake</c>: 모델 없이 곧바로 뜨는 가짜 엔진 (확인용 하네스, AGENTS.md).
 /// 잠깐 로딩한 척한 뒤, 받은 오디오의 길이·언어·방식을 적은 문장을 돌려준다.
 /// </summary>
-internal sealed class FakeAsrEngine(double loadS = 1.0) : IAsrEngine
+internal sealed class FakeAsrEngine(double loadS = 1.0, string label = FakeAsrEngine.Name) : IAsrEngine
 {
     public const string Name = "fake";
+
+    public void Dispose() => Status = "disposed";
 
     public string Status { get; private set; } = "loading";
 
@@ -38,8 +40,9 @@ internal sealed class FakeAsrEngine(double loadS = 1.0) : IAsrEngine
     public Transcription Transcribe(float[] audio, string language, string mode, CancellationToken ct = default)
     {
         if (Status != "ready") throw new InvalidOperationException($"모델이 준비되지 않았습니다 ({Status}).");
-        return new Transcription($"가짜 받아쓰기 {audio.Length / 16000.0:0.0}초 ({language}, {mode})", 0);
+        return new Transcription($"가짜 받아쓰기 {audio.Length / 16000.0:0.0}초 ({language}, {mode}, {label})", 0);
     }
 
-    public EngineHealth Health() => new(Status, Name, "cpu", null, Status == "ready" ? loadS : null, null);
+    /// <summary>모델 바꾸기(<see cref="SwitchableEngine"/>)를 가짜로 확인할 때는 고른 이름을 모델로 알린다 (예: "nano").</summary>
+    public EngineHealth Health() => new(Status, label, "cpu", null, Status == "ready" ? loadS : null, null);
 }

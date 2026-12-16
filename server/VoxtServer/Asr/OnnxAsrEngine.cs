@@ -24,6 +24,9 @@ internal sealed class OnnxAsrEngine : IAsrEngine
     // Run에 넘기는 RunOptions는 붙잡아 둔다. 호출마다 new로 넘기면 네이티브 호출 중에 GC가 정리해 프로세스가 죽을 수 있다 (2026-12 시험에서 0xC0000005)
     private readonly RunOptions _runOptions = new();
     private readonly Frontend _frontend = new();
+    /// <summary>모델을 바꾸면(<see cref="SwitchableEngine"/>) 받던 것을 멈춘다. 받은 만큼은 .part로 남아 다음에 이어 받는다.</summary>
+    private readonly CancellationTokenSource _loadCts = new();
+    private volatile bool _disposed;
 
     private InferenceSession? _enc, _dec;
     private Tokenizer? _tok;
@@ -102,11 +105,21 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             // 첫 추론은 느리므로(WebGPU 셰이더 컴파일 등) 무음 1초로 미리 한 번 돌린다
             Run(new float[16_000], "ko", "clean", CancellationToken.None);
             _loadS = sw.Elapsed.TotalSeconds;
+            if (_disposed)
+            {
+                DisposeSessions(); // 로딩 중에 다른 모델로 바꿨다
+                return;
+            }
             _status = "ready";
             Log.Info($"모델 준비 완료: {_modelName} ({_device}, {_dtype}) {_loadS:0.0}초");
         }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            Log.Info($"모델 로딩을 멈춤 (다른 모델로 바꿈): {_modelName}");
+        }
         catch (Exception ex)
         {
+            if (_disposed) return;
             _error = $"{ex.GetType().Name}: {ex.Message}";
             _status = "error";
             Log.Error("모델 로딩 실패", ex);
@@ -117,7 +130,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
     private string ResolveModelDirectory(string encVariant)
     {
         if (ModelStore.Find(_model) is { } spec)
-            return _store.EnsureAsync(spec, encVariant, CancellationToken.None).GetAwaiter().GetResult();
+            return _store.EnsureAsync(spec, encVariant, _loadCts.Token).GetAwaiter().GetResult();
         if (Directory.Exists(Path.Combine(_model, "onnx"))) return _model;
         throw new ArgumentException($"모델을 찾을 수 없습니다: {_model} (2.0, nano 또는 onnx/와 tokenizer.json이 있는 폴더)");
     }
@@ -178,6 +191,8 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         _lock.Wait(ct);
         try
         {
+            // 기다리는 사이 다른 모델로 바꿨으면 세션이 닫혔다
+            if (_disposed) throw new InvalidOperationException("모델을 바꾸는 중입니다.");
             var sw = Stopwatch.StartNew();
             var text = Run(audio, language, mode, ct);
             return new Transcription(text, sw.Elapsed.TotalSeconds);
@@ -296,6 +311,32 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             foreach (var v in empty) v.Dispose();
         }
         return _tok.Decode(generated);
+    }
+
+    /// <summary>받던 것을 멈추고, 돌던 받아쓰기가 끝나면 세션을 닫는다 (모델을 바꿀 때 메모리를 돌려준다).</summary>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _status = "disposed";
+        _loadCts.Cancel();
+        _lock.Wait();
+        try
+        {
+            DisposeSessions();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    private void DisposeSessions()
+    {
+        var (enc, dec) = (_enc, _dec);
+        (_enc, _dec) = (null, null);
+        enc?.Dispose();
+        dec?.Dispose();
     }
 
     public EngineHealth Health() =>

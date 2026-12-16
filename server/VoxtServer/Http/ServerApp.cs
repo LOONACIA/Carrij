@@ -19,7 +19,9 @@ using VoxtServer.Pairing;
 namespace VoxtServer.Http;
 
 /// <summary>서버 설정 중 HTTP에 필요한 것.</summary>
-internal sealed record HttpOptions(string Host, int Port, string? Token, long MaxBody, StateDir? State = null, string? ServerName = null);
+/// <param name="Models">원격 모드에서 받은 모델 목록·지우기(<c>/v1/models</c>)에 쓴다.</param>
+internal sealed record HttpOptions(string Host, int Port, string? Token, long MaxBody, StateDir? State = null, string? ServerName = null,
+    ModelStore? Models = null);
 
 /// <summary>
 /// HTTP API (설계 §6.7). OpenAI 호환 <c>POST /v1/audio/transcriptions</c>, <c>GET /health</c>, 원격 모드의 <c>POST /v1/pair</c>.
@@ -182,6 +184,100 @@ internal static class ServerApp
                     await Error(ctx, e.Status, e.Message, e.Type);
                 }
             });
+
+            // 앱의 "연결 끊기": 요청한 기기 자신의 페어링만 지운다 (토큰으로 누구인지 안다. 다른 기기는 지울 수 없다).
+            // 옛 서버에는 없다: 앱은 404면 이 PC에서만 잊고 "Mac에서 pair --remove"를 안내한다
+            app.MapDelete(PairPath, async (HttpContext ctx) =>
+            {
+                var auth = ctx.Request.Headers.Authorization.ToString();
+                if (!auth.StartsWith("Bearer ", StringComparison.Ordinal) || state.Verify(auth[7..]) is not { } deviceId)
+                {
+                    await Error(ctx, 400, "페어링한 기기의 토큰으로만 연결을 끊을 수 있습니다.", "not_a_device");
+                    return;
+                }
+                state.RemoveDeviceById(deviceId);
+                Log.Info($"기기가 연결을 끊었습니다: {deviceId}");
+                await Json(ctx, 200, new JsonObject { ["device_id"] = deviceId, ["removed"] = true });
+            });
+        }
+
+        // 원격 서버의 모델 고르기·받은 모델 지우기 (설계 §6.7). 페어링한 기기 토큰이 있어야 한다 (위의 확인). 옛 서버에는 없다: 앱은 404를 "서버 업데이트 필요"로 본다
+        if (state is not null && engine is SwitchableEngine switchable)
+        {
+            app.MapPost("/v1/model", async (HttpContext ctx) =>
+            {
+                string? model = null;
+                try
+                {
+                    if (await JsonNode.ParseAsync(ctx.Request.Body) is JsonObject req) model = Str(req, "model");
+                }
+                catch (Exception e) when (e is JsonException or InvalidOperationException)
+                {
+                }
+                if (model is null || !SwitchableEngine.Choices.Contains(model, StringComparer.OrdinalIgnoreCase))
+                {
+                    await Error(ctx, 400, $"모델은 {string.Join(", ", SwitchableEngine.Choices)} 중 하나여야 합니다.", "invalid_model");
+                    return;
+                }
+                model = SwitchableEngine.Choices.First(c => string.Equals(c, model, StringComparison.OrdinalIgnoreCase));
+                try
+                {
+                    state.SaveModel(model); // 다시 시작해도 이 모델로
+                }
+                catch (Exception e) when (e is StateFileException or IOException or UnauthorizedAccessException)
+                {
+                    Log.Error($"고른 모델을 저장하지 못했습니다: {e.Message}");
+                    await Error(ctx, 500, "서버가 설정 파일에 쓰지 못했습니다. 서버 로그를 확인하세요.", "state_broken");
+                    return;
+                }
+                bool changed = switchable.Switch(model);
+                await Json(ctx, 200, new JsonObject { ["model"] = model, ["status"] = switchable.Status, ["changed"] = changed });
+            });
+
+            if (options.Models is { } store)
+            {
+                app.MapGet("/v1/models", (HttpContext ctx) =>
+                {
+                    var installed = store.Installed();
+                    return Json(ctx, 200, new JsonObject
+                    {
+                        ["current"] = switchable.Model,
+                        ["choices"] = new JsonArray([.. SwitchableEngine.Choices.Select(c => (JsonNode)c)]),
+                        ["models"] = new JsonArray([.. installed.Select(m => (JsonNode)new JsonObject
+                        {
+                            ["model"] = m.Spec.Alias,
+                            ["bytes"] = m.Bytes,
+                            ["in_use"] = string.Equals(m.Spec.Alias, switchable.Model, StringComparison.OrdinalIgnoreCase),
+                        })]),
+                    });
+                });
+
+                app.MapDelete("/v1/models/{model}", async (HttpContext ctx, string model) =>
+                {
+                    if (ModelStore.Find(model) is not { } spec || !SwitchableEngine.Choices.Contains(spec.Alias))
+                    {
+                        await Error(ctx, 400, $"모델은 {string.Join(", ", SwitchableEngine.Choices)} 중 하나여야 합니다.", "invalid_model");
+                        return;
+                    }
+                    if (string.Equals(spec.Alias, switchable.Model, StringComparison.OrdinalIgnoreCase))
+                    {
+                        await Error(ctx, 409, "지금 쓰는 모델은 지울 수 없습니다. 다른 모델로 바꾼 뒤 지우세요.", "model_in_use");
+                        return;
+                    }
+                    bool deleted;
+                    try
+                    {
+                        deleted = store.Delete(spec);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        Log.Warn($"받은 모델을 지우지 못했습니다: {spec.Alias}: {e.Message}");
+                        await Error(ctx, 500, "모델 파일을 지우지 못했습니다 (바꾼 직전이면 잠시 뒤 다시). 서버 로그를 확인하세요.", "delete_failed");
+                        return;
+                    }
+                    await Json(ctx, 200, new JsonObject { ["model"] = spec.Alias, ["deleted"] = deleted });
+                });
+            }
         }
 
         app.MapPost("/v1/audio/transcriptions", async (HttpContext ctx) =>
@@ -259,6 +355,11 @@ internal static class ServerApp
                 result = audio.Length < MinSamples
                     ? new Transcription("", 0)
                     : await Task.Run(() => engine.Transcribe(audio, language, mode, ctx.RequestAborted));
+            }
+            catch (InvalidOperationException) when (engine.Status != "ready") // 기다리는 사이 모델을 바꿨다
+            {
+                await Error(ctx, 503, $"모델이 준비되지 않았습니다 ({engine.Status}).", "model_not_ready");
+                return;
             }
             catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
             {

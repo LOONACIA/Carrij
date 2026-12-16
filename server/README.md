@@ -46,6 +46,9 @@ voxt-server pair
 ```
 
 - 접속하는 PC: voxt 설정 창 → 받아쓰기 → 음성 인식 서버에서 "원격 서버" → "찾기" → 목록에서 서버를 골라 "연결" → 코드 입력
+- `pair --accept <비밀값>`: PC의 voxt가 복사해 준 명령에 든 값으로 페어링을 연다 (30분, 영문·숫자 16자 이상). PC가 같은 네트워크에서 찾아 저절로 연결한다
+- 모델: PC의 설정 창 모델 칸이 `POST /v1/model`로 바꾼다 (고른 것은 상태 폴더의 `server.json`에 남아 다음 시작에 `--model`보다 앞선다). `voxt-server set-model <모델>`도 같다. 받은 모델 목록·지우기는 `GET /v1/models`, `DELETE /v1/models/{모델}`, 이 PC에서는 `voxt-server model-delete <모델>`
+- PC의 설정 창 "연결 끊기"는 `DELETE /v1/pair`로 그 PC의 페어링만 지운다
 - `pair --list`로 페어링한 기기 목록, `pair --remove <이름>`으로 연결 끊기 (서버 재시작 없이 반영)
 - Linux에서는 mDNS로 알리지 않는다. PC에서 "주소 직접 입력"을 쓴다
 - Windows에서 다른 PC가 접속하려면 방화벽 규칙이 필요하다 (관리자 PowerShell, 개인 네트워크만):

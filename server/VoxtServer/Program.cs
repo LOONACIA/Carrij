@@ -11,6 +11,8 @@ using VoxtServer.Pairing;
 Console.OutputEncoding = new UTF8Encoding(false);
 if (args is ["pair", ..]) return PairCommand.Run(args[1..]);
 if (args is ["model-status", ..]) return ModelStatusCommand.Run(args[1..]);
+if (args is ["model-delete", ..]) return ModelStatusCommand.Delete(args[1..]);
+if (args is ["set-model", ..]) return ModelStatusCommand.SetModel(args[1..]);
 
 ServerOptions opt;
 try
@@ -48,15 +50,39 @@ if (opt.Remote && !opt.NoAuth)
     name = string.IsNullOrWhiteSpace(opt.Name) ? Advertiser.DefaultServerName() : opt.Name.Trim();
 }
 
-IAsrEngine engine = opt.Model == FakeAsrEngine.Name
-    ? new FakeAsrEngine()
-    : new OnnxAsrEngine(opt.Model, opt.Device, opt.Threads, new ModelStore(opt.ModelsDir ?? ModelStore.DefaultRoot()));
+var modelsRoot = opt.ModelsDir ?? ModelStore.DefaultRoot();
+bool fake = opt.Model == FakeAsrEngine.Name;
+IAsrEngine Create(string model) => fake
+    ? new FakeAsrEngine(label: model)
+    : new OnnxAsrEngine(model, opt.Device, opt.Threads, new ModelStore(modelsRoot));
+
+// 원격 서버는 앱이 고른 모델(상태 폴더)을 --model보다 앞에 쓰고, 실행 중에 바꿀 수 있다 (설계 §6.7 POST /v1/model)
+var startModel = opt.Model;
+SwitchableEngine? switchable = null;
+if (state is not null && (fake || ModelStore.Find(opt.Model) is not null))
+{
+    try
+    {
+        if (state.SavedModel() is { } saved && SwitchableEngine.Choices.Contains(saved) && saved != opt.Model)
+        {
+            Log.Info($"앱에서 고른 모델을 씁니다: {saved} (--model {opt.Model} 대신)");
+            startModel = saved;
+        }
+    }
+    catch (StateFileException e)
+    {
+        Log.Warn($"고른 모델을 읽지 못해 --model을 씁니다: {e.Message}");
+    }
+    switchable = new SwitchableEngine(startModel, Create);
+}
+IAsrEngine engine = switchable ?? Create(opt.Model);
 
 Microsoft.AspNetCore.Builder.WebApplication app;
 int port;
 try
 {
-    (app, port) = await ServerApp.StartAsync(engine, new HttpOptions(opt.Host, opt.Port, opt.NoAuth ? null : token, opt.MaxBodyMb * 1024L * 1024, state, name));
+    (app, port) = await ServerApp.StartAsync(engine, new HttpOptions(opt.Host, opt.Port, opt.NoAuth ? null : token, opt.MaxBodyMb * 1024L * 1024, state, name,
+        switchable is null ? null : new ModelStore(modelsRoot)));
 }
 catch (Exception e) when (e is IOException or StateFileException or FormatException or UnauthorizedAccessException)
 {
@@ -65,24 +91,36 @@ catch (Exception e) when (e is IOException or StateFileException or FormatExcept
 }
 Console.Out.WriteLine($"VOXT_LISTENING port={port}");
 Console.Out.Flush();
-Log.Info($"voxt 서버 {ServerApp.Version}: {opt.Host}:{port}, 모델 {opt.Model}");
+Log.Info($"voxt 서버 {ServerApp.Version}: {opt.Host}:{port}, 모델 {startModel}");
 
 Advertiser? advertiser = null;
-if (state is not null)
+var advertiseGate = new Lock();
+void Advertise(string model)
 {
-    try
+    lock (advertiseGate)
     {
-        advertiser = Advertiser.Create(name!, state.ServerId(), port, opt.Host,
-            new Dictionary<string, string> { ["v"] = ServerApp.Version, ["model"] = opt.Model });
-        advertiser?.Start();
-    }
-    catch (Exception e)
-    {
-        // 광고가 안 돼도 주소를 직접 입력하면 쓸 수 있으므로 서버는 계속 띄운다
-        Log.Error("mDNS 광고 실패", e);
         advertiser?.Dispose();
         advertiser = null;
+        try
+        {
+            advertiser = Advertiser.Create(name!, state!.ServerId(), port, opt.Host,
+                new Dictionary<string, string> { ["v"] = ServerApp.Version, ["model"] = model });
+            advertiser?.Start();
+        }
+        catch (Exception e)
+        {
+            // 광고가 안 돼도 주소를 직접 입력하면 쓸 수 있으므로 서버는 계속 띄운다
+            Log.Error("mDNS 광고 실패", e);
+            advertiser?.Dispose();
+            advertiser = null;
+        }
     }
+}
+if (state is not null)
+{
+    Advertise(startModel);
+    // 모델을 바꾸면 TXT의 model도 (찾기 목록에 보이는 모델)
+    if (switchable is not null) switchable.Switched += Advertise;
 }
 
 engine.StartLoading();
@@ -92,7 +130,7 @@ try
 }
 finally
 {
-    advertiser?.Dispose();
+    lock (advertiseGate) advertiser?.Dispose();
 }
 return 0;
 
@@ -102,6 +140,8 @@ internal sealed record ServerOptions
     public const string Usage = """
         voxt-server [옵션]          음성 인식 서버를 띄운다 (stdout 첫 줄: VOXT_LISTENING port=N)
         voxt-server pair [...]      원격 서버에 기기를 페어링하는 코드 받기 (pair --help)
+        voxt-server set-model 모델   원격 서버가 다음 시작부터 쓸 모델 (2.0|nano, 앱의 모델 칸과 같은 값)
+        voxt-server model-delete 모델 받은 모델 파일 지우기 [--models-dir 폴더]
         voxt-server model-status [--model] [--device] [--models-dir]
                                     모델을 이 컴퓨터에 다 받아 두었는지와 더 받을 바이트 (JSON 한 줄)
 

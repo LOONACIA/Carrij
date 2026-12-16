@@ -67,7 +67,29 @@ internal sealed class ModelStore(string root)
     /// <summary>받는 중이면 (받은 바이트, 전체 바이트). 아니면 null.</summary>
     public (long Done, long Total)? Progress { get; private set; }
 
-    public string DirectoryFor(ModelSpec spec) => Path.Combine(Root, spec.Repo.Replace('/', '_'), spec.Revision);
+    public string DirectoryFor(ModelSpec spec) => Path.Combine(RepoDirectory(spec), spec.Revision);
+
+    /// <summary>모델 하나의 폴더 (리비전 폴더들과 받다 만 .part까지). 지울 때 이것을 통째로.</summary>
+    private string RepoDirectory(ModelSpec spec) => Path.Combine(Root, spec.Repo.Replace('/', '_'));
+
+    /// <summary>받아 둔(받다 만 것 포함) 모델과 디스크에서 차지하는 바이트 (설계 §6.7 받은 모델 지우기).</summary>
+    public IReadOnlyList<(ModelSpec Spec, long Bytes)> Installed() =>
+    [
+        .. Catalog.Select(spec => (spec, dir: new DirectoryInfo(RepoDirectory(spec))))
+            .Where(x => x.dir.Exists)
+            .Select(x => (x.spec, x.dir.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length)))
+            .Where(x => x.Item2 > 0),
+    ];
+
+    /// <summary>모델 폴더를 지운다. 쓰는 중인 모델은 부르는 쪽이 막는다. 없었으면 false.</summary>
+    public bool Delete(ModelSpec spec)
+    {
+        var dir = RepoDirectory(spec);
+        if (!Directory.Exists(dir)) return false;
+        Directory.Delete(dir, recursive: true);
+        Log.Info($"받은 모델을 지웠습니다: {spec.Alias} ({dir})");
+        return true;
+    }
 
     /// <summary>인코더 <paramref name="variant"/>로 돌리는 데 필요한 파일 (디코더는 늘 q4).</summary>
     private static List<ModelFile> NeededFiles(ModelSpec spec, string variant) =>

@@ -77,6 +77,27 @@ public sealed class PairingTests : IDisposable
     }
 
     [Fact]
+    public async Task An_accepted_invite_secret_works_once_for_thirty_minutes_and_must_be_long()
+    {
+        await using var s = await TestServer.StartAsync(state: _state);
+        const string secret = "K7QW2ZP9MX4RT8VB3HNC";
+        _state.AcceptInvite(secret);
+        Assert.Equal("pairing_wrong_code", Type(await s.PairAsync(secret[..6])));
+        _now += 29 * 60;
+        Assert.Equal(200, (await s.PairAsync(secret)).Status);
+        Assert.Equal("pairing_closed", Type(await s.PairAsync(secret)));
+
+        _state.AcceptInvite(secret);
+        _now += 30 * 60 + 1;
+        Assert.Equal("pairing_expired", Type(await s.PairAsync(secret)));
+
+        // 짧거나 기호가 든 값은 열지 않는다 (30분 동안 맞히기 쉬운 값이 되지 않게)
+        Assert.Throws<ArgumentException>(() => _state.AcceptInvite("123456"));
+        Assert.Throws<ArgumentException>(() => _state.AcceptInvite("K7QW2ZP9MX4RT8VB3HN;"));
+        Assert.Null(_state.PairingState());
+    }
+
+    [Fact]
     public async Task A_code_is_discarded_after_too_many_wrong_attempts()
     {
         await using var s = await TestServer.StartAsync(state: _state);
@@ -97,6 +118,33 @@ public sealed class PairingTests : IDisposable
         // pair --remove는 다른 프로세스에서 파일만 바꾼다
         Assert.Equal(["노트북"], new StateDir(_dir).RemoveDevice("노트북").Select(d => d.Name));
         Assert.Equal(401, (await s.GetAsync("health", token)).Status);
+    }
+
+    [Fact]
+    public async Task A_device_can_unpair_only_itself()
+    {
+        await using var s = await TestServer.StartAsync(state: _state);
+        var mine = (await s.PairAsync(_state.OpenPairing(), "데스크톱")).Body;
+        var other = (await s.PairAsync(_state.OpenPairing(), "노트북")).Body;
+        var token = mine.GetProperty("token").GetString()!;
+        var otherToken = other.GetProperty("token").GetString()!;
+
+        async Task<int> Unpair(string? t)
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Delete, "v1/pair");
+            if (t is not null) req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", t);
+            return (await s.SendAsync(req)).Status;
+        }
+        Assert.Equal(401, await Unpair(null));
+        Assert.Equal(401, await Unpair("wrong"));
+        Assert.Equal(400, await Unpair(TestServer.Admin)); // 실행 토큰은 기기가 아니다: 아무것도 지우지 않는다
+        Assert.Equal(2, _state.Devices().Count);
+
+        Assert.Equal(200, await Unpair(token));
+        Assert.Equal(401, (await s.GetAsync("health", token)).Status);
+        Assert.Equal(401, await Unpair(token)); // 한 번 끊으면 그 토큰으로 다시 못 한다
+        Assert.Equal(["노트북"], _state.Devices().Select(d => d.Name));
+        Assert.Equal(200, (await s.GetAsync("health", otherToken)).Status);
     }
 
     [Fact]
