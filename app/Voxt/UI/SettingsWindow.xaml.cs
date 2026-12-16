@@ -41,7 +41,7 @@ internal partial class SettingsWindow : Window
     /// <param name="hook">지금의 키보드 훅. 등록에 실패했으면 null.</param>
     /// <param name="retryHook">훅을 다시 건다. 성공하면 null, 실패하면 이유.</param>
     public SettingsWindow(SettingsService service, DictationController controller, Func<KeyboardHook?> hook, Func<string?> retryHook,
-        Autostart autostart, Action<bool> setAutostart, Action openSettingsFile, BitmapSource? icon)
+        Autostart autostart, Action<bool> setAutostart, Action openSettingsFile, Action restartServer, Action openLogs, BitmapSource? icon)
     {
         _service = service;
         _controller = controller;
@@ -53,6 +53,10 @@ internal partial class SettingsWindow : Window
         if (icon is not null) Icon = icon;
         // 종이 색: Windows 앱 테마(밝게·어둡게)를 따르고, 바뀌면 다시 칠한다
         ApplyPaper(Paper.SystemIsDark());
+        MinimizeButton.Click += (_, _) => SystemCommands.MinimizeWindow(this);
+        CloseButton.Click += (_, _) => SystemCommands.CloseWindow(this);
+        // 제목 표시줄을 직접 그리면 최대화했을 때 창이 화면 밖으로 테두리 두께만큼 넘친다: 그만큼 안으로
+        StateChanged += (_, _) => Frame.Margin = WindowState == WindowState.Maximized ? new Thickness(8) : new Thickness(0);
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         BuildMicTicks();
         // 접힌 상태가 스크롤 없이 다 보이는 높이로 열되, 작은 화면에서는 화면 안에 들어오게
@@ -129,6 +133,8 @@ internal partial class SettingsWindow : Window
             _service.Set(["paste", "restoreDelayMs"], ms, s => s.Paste.RestoreDelayMs = ms);
         });
         OpenFileButton.Click += (_, _) => openSettingsFile();
+        RestartServerButton.Click += (_, _) => restartServer();
+        OpenLogsButton.Click += (_, _) => openLogs();
         InitServerPicker();
 
         Activated += (_, _) =>
@@ -251,53 +257,10 @@ internal partial class SettingsWindow : Window
     private static void SetStepper(Stepper stepper, double value) =>
         stepper.Value = Math.Clamp(value, stepper.Minimum, stepper.Maximum);
 
-    /// <summary>
-    /// 선택지 묶음(라디오 버튼)에서 사용자가 고르면 적용한다.
-    /// 키보드: Tab은 묶음에서 고른 것 하나에만 서고, 화살표로 옆 선택지를 고른다 (Windows 라디오 버튼과 같게).
-    /// </summary>
-    private void OnSegment(Panel segments, Action<string> apply)
-    {
-        foreach (var button in segments.Children.OfType<RadioButton>())
-        {
-            button.Checked += (_, _) =>
-            {
-                UpdateTabStops(segments);
-                if (!_loading && button.Tag is string value) apply(value);
-            };
-        }
-        segments.PreviewKeyDown += (_, e) =>
-        {
-            int direction = e.Key switch { Key.Right or Key.Down => +1, Key.Left or Key.Up => -1, _ => 0 };
-            if (direction == 0 || e.OriginalSource is not RadioButton current) return;
-            e.Handled = true;
-            var choices = segments.Children.OfType<RadioButton>().ToList();
-            for (int i = 1; i < choices.Count; i++)
-            {
-                var next = choices[((choices.IndexOf(current) + direction * i) % choices.Count + choices.Count) % choices.Count];
-                if (!next.IsEnabled) continue;
-                next.Focus();
-                next.IsChecked = true;
-                return;
-            }
-        };
-        UpdateTabStops(segments);
-    }
+    /// <summary>선택지 묶음에서 사용자가 고르면 적용한다 (키보드 조작은 <see cref="Segments"/>).</summary>
+    private void OnSegment(Panel segments, Action<string> apply) => Segments.Wire(segments, apply, () => _loading);
 
-    /// <summary>Tab이 고른 선택지에만 서게 한다. 고른 것이 없으면(설정 파일에만 있는 값) 첫 선택지에.</summary>
-    private static void UpdateTabStops(Panel segments)
-    {
-        var choices = segments.Children.OfType<RadioButton>().ToList();
-        var stop = choices.FirstOrDefault(c => c.IsChecked == true) ?? choices.FirstOrDefault();
-        foreach (var choice in choices) choice.IsTabStop = choice == stop;
-    }
-
-    /// <summary>현재 값의 선택지를 고른다. 설정 파일에만 있는 값이면 아무것도 고르지 않는다 (카드 설명에 값을 보여 준다).</summary>
-    private static void Select(Panel segments, string current)
-    {
-        foreach (var button in segments.Children.OfType<RadioButton>())
-            button.IsChecked = string.Equals(button.Tag as string, current, StringComparison.OrdinalIgnoreCase);
-        UpdateTabStops(segments);
-    }
+    private static void Select(Panel segments, string current) => Segments.Select(segments, current);
 
     // ---------------- 모델·서버 상태·자동 실행 ----------------
 

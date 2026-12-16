@@ -26,14 +26,11 @@ internal sealed class DictationController : IDisposable
     private readonly TrayIcon _tray;
     private readonly Dispatcher _dispatcher;
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    private readonly LinkedList<HistoryItem> _history = new();
 
     private bool _recording;
     private bool _toggleMode;
     private long _recordingStartedAt;
     private long _requestCounter;
-    private byte[]? _lastWav;
-    private double _lastDuration;
     private bool _readyAnnounced;
     /// <summary>녹음 중 오버레이 문구. 평소에는 비워 그림(숨 쉬는 빨간 점)만 보인다.</summary>
     private string _recordingTitle = "";
@@ -57,10 +54,6 @@ internal sealed class DictationController : IDisposable
         _tick.Tick += (_, _) => OnTick();
         _recorder.Level += level => _dispatcher.BeginInvoke(() => { if (_recording) _overlay.SetLevel(level); });
         _recorder.Failed += message => _dispatcher.BeginInvoke(() => OnRecorderFailed(message));
-        _tray.HistoryProvider = () => [.. _history];
-        _tray.CanRetry = () => _lastWav is not null && _machine.Phase == HotkeyPhase.Idle;
-        _tray.CopyHistoryRequested += item => ShowPasteResult(_paster.CopyOnly(item.Text, "클립보드에 복사함"));
-        _tray.RetryLastRequested += () => _ = RetryLastAsync();
     }
 
     // ---------------- 단축키 ----------------
@@ -196,23 +189,7 @@ internal sealed class DictationController : IDisposable
         _tray.SetState(TrayState.Working, "받아쓰는 중");
         _overlay.ShowStatus(OverlayKind.Working, ""); // 써 내려가는 잉크 줄
         byte[] wav = await Task.Run(() => AudioConvert.ToWav16kMono(audio.Samples, audio.SampleRate));
-        _lastWav = wav;
-        _lastDuration = audio.DurationSeconds;
         await TranscribeAndPasteAsync(wav, audio.DurationSeconds);
-    }
-
-    private async Task RetryLastAsync()
-    {
-        if (_lastWav is null || !_machine.TryEnterBusy()) return;
-        if (_server.Status.State != ServerState.Ready)
-        {
-            _overlay.ShowStatus(OverlayKind.Info, "서버가 준비되지 않음", _server.Status.Message, TimeSpan.FromSeconds(2));
-            Finish();
-            return;
-        }
-        _tray.SetState(TrayState.Working, "받아쓰는 중");
-        _overlay.ShowStatus(OverlayKind.Working, "다시 받아쓰는 중");
-        await TranscribeAndPasteAsync(_lastWav, _lastDuration);
     }
 
     /// <summary>변환하고 붙여넣는다. 끝나면 반드시 상태 머신을 Idle로 돌린다.</summary>
@@ -223,7 +200,7 @@ internal sealed class DictationController : IDisposable
             var endpoint = _server.Endpoint;
             if (endpoint is null || _server.Status.State != ServerState.Ready)
             {
-                _overlay.ShowStatus(OverlayKind.Error, "서버가 준비되지 않음", "트레이에서 '마지막 녹음 다시 받아쓰기'로 재시도", TimeSpan.FromSeconds(4));
+                _overlay.ShowStatus(OverlayKind.Error, "서버가 준비되지 않음", "잠시 뒤 다시 말해 주세요", TimeSpan.FromSeconds(4));
                 return;
             }
             string language = _settings.LanguageFor(duration);
@@ -240,7 +217,7 @@ internal sealed class DictationController : IDisposable
             {
                 Log.Warn($"변환 실패 (요청 {id}): {ex.Message}");
                 _overlay.ShowStatus(OverlayKind.Error, ex.TimedOut ? "받아쓰기 시간 초과" : "받아쓰기 실패",
-                    $"{ex.Message} · 트레이에서 다시 받아쓰기", TimeSpan.FromSeconds(5));
+                    $"{ex.Message} · 다시 말해 주세요", TimeSpan.FromSeconds(5));
                 return;
             }
             if (id != _requestCounter) return; // 만료된 요청의 응답은 버린다
@@ -252,7 +229,6 @@ internal sealed class DictationController : IDisposable
                 _overlay.ShowStatus(OverlayKind.Info, "인식된 말이 없음", autoHide: TimeSpan.FromSeconds(1.5));
                 return;
             }
-            AddHistory(text);
             ShowPasteResult(await _paster.PasteAsync(text, _settings.Paste));
         }
         catch (Exception ex)
@@ -278,12 +254,6 @@ internal sealed class DictationController : IDisposable
         _overlay.ShowStatus(kind, result.Outcome == PasteOutcome.Pasted ? "" : result.Message, autoHide: TimeSpan.FromSeconds(seconds));
     }
 
-    private void AddHistory(string text)
-    {
-        _history.AddFirst(new HistoryItem(DateTime.Now, text));
-        while (_history.Count > Math.Max(1, _settings.HistorySize)) _history.RemoveLast();
-    }
-
     private void Finish()
     {
         _machine.SetIdle();
@@ -295,19 +265,6 @@ internal sealed class DictationController : IDisposable
         _recording = false;
         _tick.Stop();
     }
-
-    // ---------------- 트레이 설정 ----------------
-
-    /// <summary>트레이 메뉴를 열 때의 설정 상태 (자동 실행 상태는 App이 채운다).</summary>
-    public TrayMenuState GetMenuState() => new(
-        IsRemote ? ServerModelName ?? "확인 중" : _settings.Server.Model,
-        ModelLockReason(),
-        _settings.Language,
-        $"자동 감지 ({_settings.ShortClipSeconds:0.#}초 미만은 {TrayIcon.LanguageName(_settings.ShortClipLanguage)})",
-        _settings.TranscriptMode,
-        AutostartState.Off,
-        _settings.Microphone.Id,
-        SafeListMicrophones());
 
     public Hotkey Hotkey => _hotkey;
 

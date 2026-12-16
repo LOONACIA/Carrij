@@ -78,6 +78,8 @@ internal partial class SettingsWindow
                 : "이 PC에서 모델을 실행합니다");
         // 이 PC면 펼칠 것이 없다 (▾를 숨기고 접는다 → 찾기도 멈춘다)
         ServerCard.IsExpandable = showRemote;
+        // 원격 서버를 쓰는 동안에는 다시 띄울 이 PC의 서버가 없다
+        RestartServerButton.IsEnabled = !_controller.IsRemote;
         if (ServerCard.IsExpanded) RenderServerList();
     }
 

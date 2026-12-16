@@ -65,7 +65,7 @@ internal sealed class ClipboardPaster : IDisposable
         return new PasteResult(PasteOutcome.Pasted, "붙여넣음");
     }
 
-    /// <summary>붙여넣지 않고 클립보드에만 넣는다 (최근 기록 다시 복사 등).</summary>
+    /// <summary>붙여넣지 않고 클립보드에만 넣는다.</summary>
     public PasteResult CopyOnly(string text, string message) =>
         TrySetText(text, out _)
             ? new PasteResult(PasteOutcome.CopiedOnly, message)

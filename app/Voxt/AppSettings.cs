@@ -24,8 +24,6 @@ internal sealed class AppSettings
     /// <summary>clean 또는 verbatim.</summary>
     public string TranscriptMode { get; set; } = "clean";
 
-    public int HistorySize { get; set; } = 10;
-
     /// <summary>녹음 장치. id가 비어 있으면 Windows 기본 입력 장치.</summary>
     public MicrophoneSettings Microphone { get; set; } = new();
 

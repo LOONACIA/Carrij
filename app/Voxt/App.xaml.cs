@@ -91,17 +91,8 @@ public partial class App : Application
             _overlay, _tray, Dispatcher);
 
         _tray.ExitRequested += () => Shutdown();
-        _tray.RestartServerRequested += () => _server.Restart();
-        _tray.OpenSettingsRequested += () => OpenWithShell(SettingsStore.FilePath);
-        _tray.OpenLogsRequested += () => OpenWithShell(Log.Directory);
-        _tray.ModelSelected += model => _controller.SwitchModel(model);
-        _tray.LanguageSelected += language => _controller.SetLanguage(language);
-        _tray.TranscriptModeSelected += mode => _controller.SetTranscriptMode(mode);
-        _tray.MicrophoneSelected += device => _controller.SetMicrophone(device);
         var autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt.exe"));
         _autostart = autostart;
-        _tray.MenuStateProvider = () => _controller.GetMenuState() with { Autostart = SafeAutostartState(autostart) };
-        _tray.AutostartToggled += enable => ToggleAutostart(autostart, enable);
         _tray.SettingsRequested += ShowSettings;
         _tray.SetState(TrayState.Loading, "서버 시작 중");
 
@@ -199,23 +190,11 @@ public partial class App : Application
         if (_settingsService is null || _controller is null || _autostart is null || _tray is null) return;
         var autostart = _autostart;
         _settingsWindow = new SettingsWindow(_settingsService, _controller, () => _hook, RetryHook, autostart,
-            enable => ToggleAutostart(autostart, enable), () => OpenWithShell(SettingsStore.FilePath), _tray.CreateWindowIcon());
+            enable => ToggleAutostart(autostart, enable), () => OpenWithShell(SettingsStore.FilePath),
+            () => _server?.Restart(), () => OpenWithShell(Log.Directory), _tray.CreateWindowIcon());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
-    }
-
-    private static AutostartState SafeAutostartState(Autostart autostart)
-    {
-        try
-        {
-            return autostart.GetState();
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"자동 실행 상태를 읽지 못함: {ex.Message}");
-            return AutostartState.Off;
-        }
     }
 
     private void ToggleAutostart(Autostart autostart, bool enable)

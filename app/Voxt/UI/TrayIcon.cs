@@ -3,97 +3,42 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
-using Voxt.Audio;
 using Forms = System.Windows.Forms;
 
 namespace Voxt.UI;
 
 internal enum TrayState { Idle, Recording, Working, Loading, Error }
 
-internal sealed record HistoryItem(DateTime Time, string Text);
-
-/// <summary>메뉴를 열 때의 설정 상태.</summary>
-/// <param name="ModelLockReason">모델을 바꿀 수 없을 때 그 이유 (녹음·변환 중, 외부 서버).</param>
-/// <param name="AutoLanguageLabel">"자동 감지" 항목 이름 (짧은 녹음 규칙 포함).</param>
-internal sealed record TrayMenuState(
-    string Model,
-    string? ModelLockReason,
-    string Language,
-    string AutoLanguageLabel,
-    string TranscriptMode,
-    AutostartState Autostart,
-    string? MicrophoneId,
-    IReadOnlyList<AudioDevice> Microphones);
-
-/// <summary>트레이 아이콘과 메뉴. 아이콘 색: 대기(회색) / 녹음(빨강) / 변환(주황) / 로딩(파랑) / 오류(진한 빨강 + 느낌표).</summary>
+/// <summary>트레이 아이콘과 그 메뉴(UI/TrayFlyout: 설정·종료). 아이콘 색: 대기(회색) / 녹음(빨강) / 변환(주황) / 로딩(파랑) / 오류(진한 빨강 + 느낌표).</summary>
 internal sealed class TrayIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _icon = new();
-    private readonly Forms.ContextMenuStrip _menu = new();
-    private readonly Forms.ToolStripMenuItem _statusItem = new() { Enabled = false };
-    private readonly Forms.ToolStripMenuItem _historyItem = new("최근 기록 다시 복사");
-    private readonly Forms.ToolStripMenuItem _retryItem = new("마지막 녹음 다시 받아쓰기");
-    private readonly Forms.ToolStripMenuItem _modelItem = new("모델");
-    private readonly Forms.ToolStripMenuItem _languageItem = new("언어");
-    private readonly Forms.ToolStripMenuItem _modeItem = new("받아쓰기 방식");
-    private readonly Forms.ToolStripMenuItem _micItem = new("마이크");
-    private readonly Forms.ToolStripMenuItem _autostartItem = new("Windows 시작 시 자동 실행");
+    private readonly TrayFlyout _flyout;
     private readonly Dictionary<TrayState, Icon> _icons = [];
     private readonly List<IntPtr> _iconHandles = [];
 
-    public event Action<HistoryItem>? CopyHistoryRequested;
-    public event Action? RetryLastRequested;
-    public event Action? RestartServerRequested;
-    public event Action? OpenSettingsRequested;
-    public event Action? OpenLogsRequested;
     public event Action? ExitRequested;
-    public event Action<string>? ModelSelected;
-    public event Action<string>? LanguageSelected;
-    public event Action<string>? TranscriptModeSelected;
-    /// <summary>null이면 Windows 기본 장치.</summary>
-    public event Action<AudioDevice?>? MicrophoneSelected;
     public event Action? SettingsRequested;
-    /// <summary>true면 켜기, false면 끄기.</summary>
-    public event Action<bool>? AutostartToggled;
-
-    /// <summary>메뉴를 열 때 현재 설정을 가져온다.</summary>
-    public Func<TrayMenuState>? MenuStateProvider { get; set; }
-
-    /// <summary>메뉴를 열 때 최근 기록을 가져온다 (최신순).</summary>
-    public Func<IReadOnlyList<HistoryItem>> HistoryProvider { get; set; } = () => [];
-
-    /// <summary>메뉴를 열 때 "마지막 녹음 다시 변환"을 쓸 수 있는지.</summary>
-    public Func<bool> CanRetry { get; set; } = () => false;
 
     public TrayIcon()
     {
         foreach (var state in Enum.GetValues<TrayState>()) _icons[state] = CreateIcon(state);
 
-        _menu.Items.Add(_statusItem);
-        _menu.Items.Add(new Forms.ToolStripSeparator());
-        _menu.Items.Add(_historyItem);
-        _retryItem.Click += (_, _) => RetryLastRequested?.Invoke();
-        _menu.Items.Add(_retryItem);
-        _menu.Items.Add(new Forms.ToolStripSeparator());
-        _menu.Items.Add(_modelItem);
-        _menu.Items.Add(_languageItem);
-        _menu.Items.Add(_modeItem);
-        _menu.Items.Add(_micItem);
-        var settingsItem = new Forms.ToolStripMenuItem("설정...", null, (_, _) => SettingsRequested?.Invoke());
-        settingsItem.Font = new Font(settingsItem.Font, System.Drawing.FontStyle.Bold); // 아이콘 더블클릭과 같은 동작
-        _menu.Items.Add(settingsItem);
-        _menu.Items.Add(new Forms.ToolStripSeparator());
-        _autostartItem.Click += (_, _) => AutostartToggled?.Invoke(!_autostartItem.Checked);
-        _menu.Items.Add(_autostartItem);
-        _menu.Items.Add(new Forms.ToolStripMenuItem("서버 다시 시작", null, (_, _) => RestartServerRequested?.Invoke()));
-        _menu.Items.Add(new Forms.ToolStripMenuItem("설정 파일 열기", null, (_, _) => OpenSettingsRequested?.Invoke()));
-        _menu.Items.Add(new Forms.ToolStripMenuItem("로그 폴더 열기", null, (_, _) => OpenLogsRequested?.Invoke()));
-        _menu.Items.Add(new Forms.ToolStripSeparator());
-        _menu.Items.Add(new Forms.ToolStripMenuItem("종료", null, (_, _) => ExitRequested?.Invoke()));
-        _menu.Opening += (_, _) => RebuildDynamicItems();
-
-        _icon.ContextMenuStrip = _menu;
-        _icon.DoubleClick += (_, _) => SettingsRequested?.Invoke();
+        _flyout = new TrayFlyout(this);
+        // 누르면(왼쪽·오른쪽 모두) 종이 메뉴. 열려 있으면 닫는다: 아이콘을 누르는 순간 메뉴가 먼저 비활성화돼 닫히므로
+        // 막 닫힌 직후의 클릭은 다시 열지 않는다
+        _icon.MouseUp += (_, e) =>
+        {
+            if (e.Button is not (Forms.MouseButtons.Left or Forms.MouseButtons.Right)) return;
+            if (_flyout.IsVisible) _flyout.Dismiss();
+            else if (Environment.TickCount64 - _flyout.HiddenAt > 300) _flyout.Open(Forms.Cursor.Position);
+        };
+        // 두 번 누르면 예전처럼 설정 창 (첫 클릭이 연 메뉴는 닫는다)
+        _icon.DoubleClick += (_, _) =>
+        {
+            _flyout.Dismiss();
+            SettingsRequested?.Invoke();
+        };
         _icon.Icon = _icons[TrayState.Loading];
         _icon.Text = "voxt";
         _icon.Visible = true;
@@ -103,62 +48,12 @@ internal sealed class TrayIcon : IDisposable
     {
         _icon.Icon = _icons[state];
         var text = $"voxt · {status}";
-        _icon.Text = text.Length > 127 ? text[..127] : text;
-        _statusItem.Text = text.Length > 80 ? text[..80] + "…" : text;
+        _icon.Text = text.Length > 127 ? text[..127] : text; // 지금 상태는 아이콘 색과 마우스를 올렸을 때의 글자로
     }
 
-    private static readonly (string Value, string Label)[] ModelChoices =
-        [("2.0", "2.0 · 정확 (GPU 권장)"), ("nano", "nano · 가벼움 (CPU에서도 빠름)")];
-
-    private static readonly (string Value, string Label)[] ModeChoices =
-        [("clean", "정리 · 군더더기를 덜고 읽기 좋게"), ("verbatim", "그대로 · 말한 대로 모두")];
-
-    private void RebuildDynamicItems()
-    {
-        _retryItem.Enabled = CanRetry();
-        RebuildHistory();
-        if (MenuStateProvider?.Invoke() is not { } state) return;
-
-        _modelItem.Text = $"모델: {state.Model}";
-        FillChoices(_modelItem, ModelChoices, state.Model, state.ModelLockReason, v => ModelSelected?.Invoke(v));
-
-        (string Value, string Label)[] languages = [("auto", state.AutoLanguageLabel), ("ko", "한국어"), ("en", "English")];
-        _languageItem.Text = $"언어: {LanguageName(state.Language)}";
-        FillChoices(_languageItem, languages, state.Language, null, v => LanguageSelected?.Invoke(v));
-
-        _modeItem.Text = $"받아쓰기 방식: {ModeName(state.TranscriptMode)}";
-        FillChoices(_modeItem, ModeChoices, state.TranscriptMode, null, v => TranscriptModeSelected?.Invoke(v));
-
-        RebuildMicrophones(state);
-
-        _autostartItem.Checked = state.Autostart == AutostartState.On;
-        _autostartItem.Text = state.Autostart switch
-        {
-            AutostartState.OtherPath => "Windows 시작 시 자동 실행 (다른 위치의 voxt가 등록됨)",
-            AutostartState.DisabledInTaskManager => "Windows 시작 시 자동 실행 (작업 관리자에서 꺼짐)",
-            _ => "Windows 시작 시 자동 실행",
-        };
-    }
-
-    private void RebuildMicrophones(TrayMenuState state)
-    {
-        ClearDropDown(_micItem);
-        var selected = state.Microphones.FirstOrDefault(d => d.Id == state.MicrophoneId);
-        _micItem.Text = state.MicrophoneId is null ? "마이크: Windows 기본 마이크"
-            : $"마이크: {Shorten(selected?.Name ?? "연결 안 됨 (기본 마이크 사용)", 40)}";
-        var defaultItem = new Forms.ToolStripMenuItem("Windows 기본 마이크") { Checked = state.MicrophoneId is null };
-        defaultItem.Click += (_, _) => MicrophoneSelected?.Invoke(null);
-        _micItem.DropDownItems.Add(defaultItem);
-        if (state.Microphones.Count > 0) _micItem.DropDownItems.Add(new Forms.ToolStripSeparator());
-        foreach (var device in state.Microphones)
-        {
-            var item = new Forms.ToolStripMenuItem(device.Name.Replace("&", "&&")) { Checked = device.Id == state.MicrophoneId };
-            item.Click += (_, _) => MicrophoneSelected?.Invoke(device);
-            _micItem.DropDownItems.Add(item);
-        }
-    }
-
-    private static string Shorten(string text, int max) => text.Length > max ? text[..max] + "…" : text;
+    // 메뉴에서 고른 것을 알린다
+    internal void RaiseExit() => ExitRequested?.Invoke();
+    internal void RaiseSettings() => SettingsRequested?.Invoke();
 
     /// <summary>설정 창 아이콘 (대기 상태 아이콘).</summary>
     public BitmapSource CreateWindowIcon() =>
@@ -179,51 +74,6 @@ internal sealed class TrayIcon : IDisposable
         "verbatim" => "그대로",
         _ => mode,
     };
-
-    /// <summary>하위 메뉴를 선택지로 채운다. 설정 파일에만 있는 값이면 맨 위에 표시한다.</summary>
-    private static void FillChoices(Forms.ToolStripMenuItem parent, IEnumerable<(string Value, string Label)> choices,
-        string current, string? lockReason, Action<string> onSelect)
-    {
-        ClearDropDown(parent);
-        bool found = false;
-        foreach (var (value, label) in choices)
-        {
-            bool isCurrent = string.Equals(value, current, StringComparison.OrdinalIgnoreCase);
-            found |= isCurrent;
-            var item = new Forms.ToolStripMenuItem(label) { Checked = isCurrent, Enabled = lockReason is null };
-            if (!isCurrent) item.Click += (_, _) => onSelect(value);
-            parent.DropDownItems.Add(item);
-        }
-        if (!found)
-            parent.DropDownItems.Insert(0, new Forms.ToolStripMenuItem($"{current} (설정 파일)") { Checked = true, Enabled = false });
-        if (lockReason is not null)
-        {
-            parent.DropDownItems.Insert(0, new Forms.ToolStripSeparator());
-            parent.DropDownItems.Insert(0, new Forms.ToolStripMenuItem(lockReason) { Enabled = false });
-        }
-    }
-
-    private static void ClearDropDown(Forms.ToolStripMenuItem parent)
-    {
-        var items = parent.DropDownItems.Cast<Forms.ToolStripItem>().ToList();
-        parent.DropDownItems.Clear();
-        foreach (var item in items) item.Dispose();
-    }
-
-    private void RebuildHistory()
-    {
-        ClearDropDown(_historyItem);
-        var history = HistoryProvider();
-        _historyItem.Enabled = history.Count > 0;
-        foreach (var entry in history)
-        {
-            var oneLine = entry.Text.ReplaceLineEndings(" ");
-            var label = oneLine.Length > 48 ? oneLine[..48] + "…" : oneLine;
-            var item = new Forms.ToolStripMenuItem($"{entry.Time:HH:mm}  {label.Replace("&", "&&")}");
-            item.Click += (_, _) => CopyHistoryRequested?.Invoke(entry);
-            _historyItem.DropDownItems.Add(item);
-        }
-    }
 
     /// <summary>
     /// 타자기 키 모양: 아이보리 키 면에 잉크 테. 상태는 테 색과 가운데 표시로 구분한다.
@@ -307,7 +157,7 @@ internal sealed class TrayIcon : IDisposable
     {
         _icon.Visible = false;
         _icon.Dispose();
-        _menu.Dispose();
+        _flyout.Close();
         foreach (var icon in _icons.Values) icon.Dispose();
         foreach (var handle in _iconHandles) DestroyIcon(handle);
     }
