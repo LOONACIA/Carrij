@@ -21,7 +21,8 @@ internal sealed class TrayIcon : IDisposable
     public TrayIcon()
     {
         // 아이콘은 상태와 관계없이 하나. 지금 상태는 마우스를 올렸을 때의 글자와 오버레이로 본다
-        using (var bmp = DrawKey(32)) _appIconHandle = bmp.GetHicon();
+        // 알림 영역이 쓰는 크기(16px × 배율)로 그린다: 큰 그림을 줄이면 흐려진다
+        using (var bmp = DrawKey(Forms.SystemInformation.SmallIconSize.Width)) _appIconHandle = bmp.GetHicon();
         _appIcon = Icon.FromHandle(_appIconHandle);
 
         _flyout = new TrayFlyout(this);
@@ -86,6 +87,7 @@ internal sealed class TrayIcon : IDisposable
     /// </summary>
     internal static Bitmap DrawKey(int size)
     {
+        if (size < 32) return DrawSmallKey(size);
         var color = Color.FromArgb(0x2E, 0x29, 0x23);
         var bmp = new Bitmap(size, size);
         using (var g = Graphics.FromImage(bmp))
@@ -120,6 +122,38 @@ internal sealed class TrayIcon : IDisposable
                 g.DrawLine(wave, 18, 12, 18, 14);
             }
             g.FillRectangle(ink, 18, 18, 8, 4);
+        }
+        return bmp;
+    }
+
+    /// <summary>
+    /// 트레이 크기(16~24px)의 키. 늘려 그리면 획이 픽셀 사이에 걸쳐 흐려지고 붙어 보이므로,
+    /// 획을 정수 픽셀로 맞추고 짧은 셋째 획을 빼서 말소리 두 획과 밑줄 커서만 남긴다.
+    /// </summary>
+    private static Bitmap DrawSmallKey(int size)
+    {
+        var ink = Color.FromArgb(0x2E, 0x29, 0x23);
+        float k = size / 16f;
+        int stroke = (int)(2 * k + 0.25f), gap = Math.Max(1, (int)(k + 0.5f)), front = Math.Max(3, (int)(3 * k + 0.5f));
+        var bmp = new Bitmap(size, size);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.Clear(Color.Transparent);
+            using var inkBrush = new SolidBrush(ink);
+            using var paper = new SolidBrush(Color.FromArgb(0xFB, 0xF8, 0xF1));
+            using (var key = RoundedRect(new RectangleF(0, 0, size, size), 4 * k)) g.FillPath(inkBrush, key);
+            var face = new Rectangle(1, 1, size - 2, size - 1 - front);
+            using (var top = RoundedRect(face, 3 * k)) g.FillPath(paper, top);
+
+            // 짧은 획(2칸)·긴 획(4칸)·밑줄 커서(가로 2칸)를 가운데에. 커서는 긴 획의 바닥에 맞춘다
+            g.SmoothingMode = SmoothingMode.None;
+            int width = stroke * 4 + gap * 2, height = stroke * 4;
+            int x = face.X + (face.Width - width) / 2, y = face.Y + (face.Height - height + 1) / 2;
+            g.FillRectangle(inkBrush, x, y + stroke, stroke, stroke * 2);
+            g.FillRectangle(inkBrush, x + stroke + gap, y, stroke, height);
+            g.FillRectangle(inkBrush, x + (stroke + gap) * 2, y + height - stroke, stroke * 2, stroke);
         }
         return bmp;
     }
