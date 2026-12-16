@@ -4,6 +4,7 @@
     uv run --project server python spike/transcribe_matrix.py                      # 2.0, GPU
     uv run --project server python spike/transcribe_matrix.py --model nano --device cpu
     uv run --project server python spike/transcribe_matrix.py --model nano --device cpu --threads 4 --dtype float32
+    uv run --project server python spike/transcribe_matrix.py --device mps --dtype float16   # Apple Silicon Mac
 
 결과: spike/results/<모델>-<장치>-<dtype>-<시각>.md (+ .json)
 """
@@ -12,6 +13,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import platform
+import subprocess
 import re
 import sys
 import time
@@ -23,6 +27,9 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 import soxr
+
+# MPS가 지원하지 않는 연산은 CPU로 처리 (torch import 전에 설정해야 한다). 서버와 같은 조건으로 잰다
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
 SPIKE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SPIKE_DIR))
@@ -153,7 +160,7 @@ def load_samples(samples_dir: Path, only: list[str] | None) -> list[Sample]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", choices=MODEL_IDS, default="2.0")
-    parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
+    parser.add_argument("--device", choices=["auto", "cuda", "mps", "cpu"], default="auto")
     parser.add_argument("--dtype", choices=["auto", "bfloat16", "float16", "float32"], default="auto",
                         help="auto는 모델 기본값(BF16)")
     parser.add_argument("--threads", type=int, help="CPU 스레드 수 (노트북 흉내용)")
@@ -181,16 +188,21 @@ def main() -> None:
     if args.threads:
         torch.set_num_threads(args.threads)
     device = args.device
+    mps_ok = torch.backends.mps.is_available()
     if device == "auto":
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        device = "cuda" if torch.cuda.is_available() else "mps" if mps_ok else "cpu"
     if device == "cuda" and not torch.cuda.is_available():
         sys.exit("CUDA를 사용할 수 없습니다.")
+    if device == "mps" and not mps_ok:
+        sys.exit("MPS를 사용할 수 없습니다 (Apple Silicon Mac, macOS 14 이상 필요).")
     dtype = "auto" if args.dtype == "auto" else getattr(torch, args.dtype)
     model_id = MODEL_IDS[args.model]
 
     def sync() -> None:
         if device == "cuda":
             torch.cuda.synchronize()
+        elif device == "mps":
+            torch.mps.synchronize()
 
     t = time.perf_counter()
     snapshot_download(model_id)
@@ -254,14 +266,24 @@ def main() -> None:
 
     if device == "cuda":
         timings["peak_vram_gb"] = torch.cuda.max_memory_allocated() / 1024**3
+    elif device == "mps":  # MPS는 최대치 기록이 없어 끝난 시점에 드라이버가 잡고 있는 양을 적는다
+        timings["mps_driver_gb"] = torch.mps.driver_allocated_memory() / 1024**3
 
     env = {
         "model": model_id, "device": device, "dtype": str(model.dtype),
         "threads": torch.get_num_threads(),
         "torch": torch.__version__, "transformers": transformers.__version__,
-        "gpu": torch.cuda.get_device_name(0) if device == "cuda" else None,
+        "gpu": torch.cuda.get_device_name(0) if device == "cuda" else mac_chip() if device == "mps" else None,
     }
     write_report(args, env, timings, samples, runs)
+
+
+def mac_chip() -> str:
+    try:
+        return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True,
+                              check=True).stdout.strip()
+    except Exception:
+        return platform.machine()
 
 
 # ---------------------------------------------------------------- 보고서
@@ -290,6 +312,8 @@ def write_report(args, env: dict, timings: dict, samples: list[Sample], runs: li
               f"| 첫 추론 ({timings['first_inference_clip_s']:.1f}초 클립) | {timings['first_inference_s']:.2f}초 |"]
     if "peak_vram_gb" in timings:
         lines.append(f"| 최대 VRAM | {timings['peak_vram_gb']:.2f} GB |")
+    if "mps_driver_gb" in timings:
+        lines.append(f"| MPS 메모리(끝난 시점) | {timings['mps_driver_gb']:.2f} GB |")
     lines.append("")
 
     lines += ["## 조합별 요약", "",

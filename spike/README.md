@@ -45,3 +45,14 @@ uv run --project server python spike/transcribe_matrix.py --model nano --device 
 | 35초 분할 경계의 누락·중복 | `long` 샘플 결과 |
 | 무음에서 텍스트를 만들지 않는지 | "무음 출력" |
 | 지연 시간 | "시간" 표와 "평균 지연", "평균 RTF" |
+
+## Mac 측정 (설계 §6.6.3)
+
+원격 서버로 쓸 Mac에서 MPS·CPU와 dtype별로 재고 데스크톱 CUDA 결과와 비교한다. 준비(샘플·기준 결과 복사)는 `server/deploy/macos/README.md`의 "측정".
+
+```sh
+sh spike/mac_benchmark.sh                     # mps bf16·fp16·fp32, cpu fp32 → 비교 표
+python spike/compare_results.py <기준.json> <비교.json>...   # 결과 파일끼리 직접 비교
+```
+
+`compare_results.py`는 모든 파일에 공통으로 있는 샘플·언어·모드만 비교하고, 기준과 글자가 달라진 결과를 모아 보여 준다.
