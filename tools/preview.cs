@@ -10,6 +10,11 @@
 //   remote   설정 창, 원격 서버에 연결해 둔 상태. 서버 카드를 펼친 모습
 //   pending  "원격 서버"를 골랐지만 아직 페어링하지 않은 상태
 //   status   설정 창 맨 위 카드의 서버 상태: 이 PC 서버가 모델을 받는 중, 준비됨, 오류
+//   choose   처음 실행에 이 PC에 모델이 없을 때: "어디서 받아쓸까요?" 대화 상자와 어둡게 덮인 설정 창, 고르지 않은 설정 창, 서버 카드의 받기 확인,
+//            받는 중의 "그만 받기", 받다가 오류면 "다시 시도"
+//   update   새 버전: 맨 위 카드의 알림 줄(나옴·받는 중)과 세부 조정의 "버전" 줄
+//   icon     exe·설치 파일 아이콘 voxt.ico(16~256px, 트레이의 대기 아이콘과 같은 그림)와 확인용 PNG.
+//            저장소의 app/Voxt/voxt.ico를 바꾸려면 만든 파일을 그 자리에 복사한다
 //   caption  제목 표시줄 단추의 올림·누름 (닫기 포함)
 //   tray     트레이 메뉴
 //   overlay  오버레이의 상태들 (녹음·받아쓰는 중·붙여넣음·안내·주의·오류). 테마와 관계없이 한 색이라 테마 이름이 붙지 않는다
@@ -51,7 +56,7 @@ namespace Voxt;
 
 public static class Program
 {
-    private static readonly string[] AllScenes = ["local", "remote", "pending", "status", "caption", "tray", "overlay", "a11y"];
+    private static readonly string[] AllScenes = ["local", "remote", "pending", "status", "choose", "update", "icon", "caption", "tray", "overlay", "a11y"];
     private static readonly string[] Themes = ["Light", "Dark"];
 
     [STAThread]
@@ -99,6 +104,11 @@ public static class Program
             await Tray(outDir);
             return;
         }
+        if (scene == "icon")
+        {
+            WriteIco(outDir);
+            return;
+        }
         if (scene == "overlay")
         {
             await Overlay(outDir);
@@ -107,7 +117,7 @@ public static class Program
         foreach (var theme in Themes)
         {
             if (scene == "a11y" && theme == "Dark") break; // 테마와 관계없다
-            var w = await OpenSettings(remote: scene == "remote", dark: theme == "Dark");
+            var w = await OpenSettings(remote: scene == "remote", dark: theme == "Dark", off: scene == "choose");
             var page = (ScrollViewer)w.FindName("Scroller");
             string File(string step = "") => Path.Combine(outDir, $"{scene}{(step == "" ? "" : "-" + step)}-{theme}.png");
             try
@@ -148,6 +158,69 @@ public static class Program
                             Snap(page, File(step));
                         }
                         break;
+                    case "choose":
+                    {
+                        // 미리보기 폴더에는 서버 실행 파일이 없어 model-status 대신 답을 넣는다 (받다 만 1.2GB가 남은 2.0)
+                        var f = BindingFlags.NonPublic | BindingFlags.Instance;
+                        typeof(SettingsWindow).GetField("_localModel", f)!.SetValue(w, new LocalModelStatus("2.0", false, 1_200_000_000));
+                        typeof(SettingsWindow).GetField("_localModelKey", f)!.SetValue(w, "2.0|auto");
+                        SetServerStatus(w, new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
+                        await Settle();
+                        Snap(page, File("first"));
+                        // 대화 상자: 설정 창처럼 화면 밖에, 활성화 없이 (ShowDialog는 화면에 뜨고 멈추므로 Show)
+                        var dialog = new ServerChoiceDialog(theme == "Dark")
+                        {
+                            ShowActivated = false,
+                            ShowInTaskbar = false,
+                            WindowStartupLocation = WindowStartupLocation.Manual,
+                            Left = -10000,
+                            Top = -10000,
+                        };
+                        dialog.SetLocal("모델 2.0을 이 PC로 받습니다 (2.3GB, 처음 한 번).");
+                        dialog.Show();
+                        await Settle();
+                        Snap((FrameworkElement)dialog.FindName("Root"), File("dialog"), w.Background);
+                        dialog.Close();
+                        // 대화 상자 뒤에 어둡게 덮인 설정 창
+                        var dim = (FrameworkElement)w.FindName("Dim");
+                        dim.Visibility = Visibility.Visible;
+                        await Settle();
+                        Snap((FrameworkElement)w.FindName("Frame"), File("dim"));
+                        dim.Visibility = Visibility.Collapsed;
+                        // 유형 칸에서 "이 PC"를 고름 → 받기 확인
+                        typeof(SettingsWindow).GetField("_wantLocal", f)!.SetValue(w, true);
+                        var card = (SettingExpander)w.FindName("ServerCard");
+                        card.IsExpandable = true;
+                        card.IsExpanded = true;
+                        w.RefreshModelLock();
+                        await Settle();
+                        page.ScrollToVerticalOffset(card.TranslatePoint(new Point(), (UIElement)page.Content).Y - 120);
+                        await Settle();
+                        Snap(page, File("confirm"));
+                        typeof(SettingsWindow).GetField("_wantLocal", f)!.SetValue(w, false);
+                        page.ScrollToTop();
+                        // 받기 → 받는 중
+                        var settingsObj = (Voxt.AppSettings)typeof(SettingsWindow).GetProperty("Settings", f)!.GetValue(w)!;
+                        settingsObj.Server.RunLocal = true;
+                        SetServerStatus(w, new ServerStatus(ServerState.Loading, "모델 받는 중 (1.4/2.3GB, 61%)", Downloading: true));
+                        await Settle();
+                        Snap(page, File("downloading"));
+                        SetServerStatus(w, new ServerStatus(ServerState.Error, "모델 로딩 실패: 디스크 공간이 부족합니다"));
+                        await Settle();
+                        Snap(page, File("error"));
+                        break;
+                    }
+                    case "update":
+                        SetUpdate(w, UpdatePhase.Available, "0.2.0", 0);
+                        await Settle();
+                        Snap(page, File("available"));
+                        SetUpdate(w, UpdatePhase.Downloading, "0.2.0", 42);
+                        ((SettingExpander)w.FindName("Advanced")).IsExpanded = true;
+                        await Settle();
+                        page.ScrollToEnd();
+                        await Settle();
+                        Snap(page, File("downloading"));
+                        break;
                     case "caption":
                         Caption(w, outDir, theme);
                         break;
@@ -164,12 +237,13 @@ public static class Program
     }
 
     /// <summary>설정 창을 화면 밖에 활성화 없이 띄운다. 설정 파일은 임시 폴더에 새로 만든다.</summary>
-    private static async Task<SettingsWindow> OpenSettings(bool remote, bool dark)
+    private static async Task<SettingsWindow> OpenSettings(bool remote, bool dark, bool off = false)
     {
         var path = Path.Combine(Path.GetTempPath(), "voxt-preview", "settings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.Delete(path);
         var settings = SettingsStore.Load(path, out _);
+        if (off) settings.Server.RunLocal = false;
         if (remote)
         {
             settings.Server.Url = "http://192.168.0.10:8765";
@@ -185,8 +259,9 @@ public static class Program
         // 단축키 훅은 걸지 않는다 (미리보기에서 키보드를 가로채지 않게): 맨 위 카드는 "등록되지 않음" 안내를 보인다
         var w = new SettingsWindow(service, controller, () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
             new Autostart(@"C:\voxt-preview\voxt.exe", @"Software\voxt-preview"),
-            _ => { }, () => { }, () => { }, () => { }, null)
+            _ => { }, () => { }, () => { }, () => { }, null, new Updater(Dispatcher.CurrentDispatcher))
         {
+            PromptOnOpen = false,
             ShowActivated = false,
             ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.Manual,
@@ -198,6 +273,43 @@ public static class Program
         w.Show();
         await Settle(500);
         return w;
+    }
+
+    /// <summary>여러 크기의 PNG를 담은 .ico (Windows Vista부터 읽는다).</summary>
+    private static void WriteIco(string outDir)
+    {
+        int[] sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
+        var images = new List<byte[]>();
+        foreach (int size in sizes)
+        {
+            using var bmp = TrayIcon.DrawKey(TrayState.Idle, size);
+            using var ms = new MemoryStream();
+            bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+            images.Add(ms.ToArray());
+            if (size == 256) System.IO.File.WriteAllBytes(Path.Combine(outDir, "icon-256.png"), ms.ToArray());
+        }
+        using var file = System.IO.File.Create(Path.Combine(outDir, "voxt.ico"));
+        using var w = new BinaryWriter(file);
+        w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length);
+        int offset = 6 + 16 * sizes.Length;
+        for (int i = 0; i < sizes.Length; i++)
+        {
+            w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i])); w.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
+            w.Write((byte)0); w.Write((byte)0); w.Write((short)1); w.Write((short)32);
+            w.Write(images[i].Length); w.Write(offset);
+            offset += images[i].Length;
+        }
+        foreach (var image in images) w.Write(image);
+    }
+
+    /// <summary>업데이트 상태를 흉내 낸다 (개발 빌드라 실제로는 Unavailable).</summary>
+    private static void SetUpdate(SettingsWindow w, UpdatePhase phase, string version, int percent)
+    {
+        var u = (Updater)typeof(SettingsWindow).GetField("_updater", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(w)!;
+        typeof(Updater).GetProperty(nameof(Updater.Phase))!.SetValue(u, phase);
+        typeof(Updater).GetProperty(nameof(Updater.NewVersion))!.SetValue(u, version);
+        typeof(Updater).GetProperty(nameof(Updater.Percent))!.SetValue(u, percent);
+        w.RefreshUpdate();
     }
 
     /// <summary>ServerHost의 상태를 바꾸고(이벤트는 받는 쪽이 없다) 설정 창을 새로 그린다.</summary>

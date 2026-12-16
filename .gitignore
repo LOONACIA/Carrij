@@ -14,3 +14,6 @@ spike/
 
 # macOS
 .DS_Store
+
+# 릴리스 스크립트 출력 (tools/release.ps1)
+out/
