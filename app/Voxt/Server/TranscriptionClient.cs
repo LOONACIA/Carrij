@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text.Json;
 
 namespace Voxt.Server;
@@ -81,12 +82,42 @@ internal sealed class TranscriptionClient : IDisposable
         }
         catch (HttpRequestException ex)
         {
-            throw new TranscriptionException($"서버에 연결할 수 없습니다: {ex.Message}", inner: ex);
+            throw new TranscriptionException($"서버에 연결할 수 없습니다: {DescribeError(ex)}", inner: ex);
         }
         catch (JsonException ex)
         {
             throw new TranscriptionException("서버 응답 형식이 잘못됐습니다.", inner: ex);
         }
+    }
+
+    /// <summary>
+    /// 연결 실패를 사용자에게 보여 줄 문구로 바꾼다. .NET 예외 문구("A task was canceled." 등)는 영어이고
+    /// 원인을 알기 어려워서, 흔한 경우는 원인을 짐작할 수 있게 적는다.
+    /// </summary>
+    internal static string DescribeError(Exception ex)
+    {
+        if (ex is OperationCanceledException or TimeoutException)
+            return "응답이 없습니다 (시간 초과). 서버가 꺼져 있거나 네트워크가 끊겼을 수 있습니다.";
+        if (ex is JsonException) return "서버 응답 형식이 잘못됐습니다.";
+        for (var e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is SocketException se)
+            {
+                return se.SocketErrorCode switch
+                {
+                    SocketError.ConnectionRefused => "서버가 꺼져 있거나 포트가 닫혀 있습니다 (연결 거부).",
+                    SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain => "서버 주소를 찾을 수 없습니다.",
+                    SocketError.NetworkUnreachable or SocketError.HostUnreachable or SocketError.NetworkDown
+                        => "서버까지 가는 네트워크가 없습니다.",
+                    SocketError.TimedOut => "응답이 없습니다 (시간 초과). 서버가 꺼져 있거나 네트워크가 끊겼을 수 있습니다.",
+                    SocketError.ConnectionReset or SocketError.ConnectionAborted => "서버가 연결을 끊었습니다.",
+                    _ => $"네트워크 오류 ({se.SocketErrorCode}).",
+                };
+            }
+        }
+        if (ex is HttpRequestException { HttpRequestError: HttpRequestError.ResponseEnded or HttpRequestError.InvalidResponse })
+            return "서버가 응답 도중 연결을 끊었습니다.";
+        return ex.Message; // 서버가 보낸 오류(401 토큰 등)는 이미 한국어 문구
     }
 
     private static void Authorize(HttpRequestMessage request, ServerEndpoint endpoint)

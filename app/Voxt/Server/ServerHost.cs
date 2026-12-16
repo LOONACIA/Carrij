@@ -244,7 +244,7 @@ internal sealed partial class ServerHost : IDisposable
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                var status = new ServerStatus(ServerState.Error, $"외부 서버에 연결할 수 없습니다: {ex.Message}");
+                var status = new ServerStatus(ServerState.Error, $"외부 서버에 연결할 수 없습니다: {TranscriptionClient.DescribeError(ex)}");
                 if (status != Status) SetStatus(ct, status);
             }
             await Task.Delay(Status.State == ServerState.Ready ? 5000 : 1000, ct);
