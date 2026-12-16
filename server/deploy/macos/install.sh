@@ -80,4 +80,4 @@ echo
 echo "완료. 상태 확인: curl -H \"Authorization: Bearer \$VOXT_TOKEN\" http://127.0.0.1:${VOXT_PORT}/health"
 echo "로그: $LOG"
 echo "voxt(Windows) settings.json:"
-echo "  \"server\": { \"url\": \"http://<이 Mac의 Tailscale 이름>:${VOXT_PORT}\", \"token\": \"<$CONFIG의 VOXT_TOKEN>\" }"
+echo "  \"server\": { \"url\": \"http://<이 Mac의 LAN IP>:${VOXT_PORT}\", \"token\": \"<$CONFIG의 VOXT_TOKEN>\" }"

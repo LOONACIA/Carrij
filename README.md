@@ -29,7 +29,7 @@ dotnet build -c Release
 2. 각 PC의 `settings.json`에 서버 주소와 토큰을 적는다 (`server.url`, `server.token`). 그러면 voxt가 로컬 서버를 띄우지 않는다
 3. 트레이에 "대기 중 (2.0, GPU, 외부 서버)"가 나오면 준비된 것
 
-서버는 평문 HTTP라 [Tailscale](https://tailscale.com/) 같은 사설 네트워크나 집 LAN 안에서만 쓴다. 원격 모드에서는 트레이의 모델 전환·서버 다시 시작이 막힌다 (모델은 서버 쪽에서 정함).
+서버는 평문 HTTP라 집 LAN 안에서만 쓴다. 서버 주소는 이름(`.local`) 대신 공유기에서 고정한 LAN IP로 적는다. 원격 모드에서는 트레이의 모델 전환·서버 다시 시작이 막힌다 (모델은 서버 쪽에서 정함).
 
 ## 사용법
 

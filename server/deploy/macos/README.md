@@ -16,14 +16,7 @@ Windows의 voxt는 녹음을 이 서버로 보내 텍스트를 받는다.
    xcode-select --install                              # git
    curl -LsSf https://astral.sh/uv/install.sh | sh     # uv
    ```
-4. **Tailscale** (로그인 전에도 동작하도록 시스템 데몬으로)
-   ```sh
-   brew install tailscale
-   sudo tailscaled install-system-daemon
-   sudo tailscale up                                   # 나오는 주소로 로그인
-   tailscale status                                    # 이 Mac의 이름(MagicDNS) 확인
-   ```
-   Windows PC들에도 Tailscale을 설치하고 같은 계정으로 로그인한다
+4. **LAN IP 고정**: 공유기 관리 페이지에서 이 Mac의 IP를 DHCP 예약한다. IP는 `ipconfig getifaddr en0`(유선이면 en0, Wi-Fi만 쓰면 en1일 수 있음)으로 확인
 5. 저장소 받기 (비공개 저장소라 GitHub 로그인 필요: `brew install gh && gh auth login`)
    ```sh
    gh repo clone <계정>/voxt ~/voxt
@@ -83,11 +76,13 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 
 ```json
 "server": {
-  "url": "http://<mac-이름>:8765",
+  "url": "http://<Mac의 LAN IP>:8765",
   "token": "<server.env의 VOXT_TOKEN>",
   ...
 }
 ```
+
+`<mac-이름>.local`은 쓰지 않는다. 인터넷 회사 DNS가 없는 이름에 엉뚱한 공인 IP를 돌려주면 Windows가 mDNS보다 그 답을 먼저 써서 접속이 안 된다.
 
 트레이에 "대기 중 (2.0, GPU, 외부 서버)"가 나오면 된다. 로그(`%LOCALAPPDATA%\voxt\logs\voxt.log`)의 "변환 완료" 줄에서 왕복 − 처리 시간이 네트워크 부담이다.
 
@@ -103,7 +98,7 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 
 ## 주의
 
-- **평문 HTTP**다. Tailscale이나 집 LAN 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다
+- **평문 HTTP**다. 집 LAN 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다
 - **FileVault**가 켜져 있으면 재부팅 뒤 누군가 잠금을 풀기 전까지 디스크가 잠겨 서버가 시작되지 않는다. 정전 뒤 자동 복구가 중요하면 이 점을 고려한다
 - macOS **방화벽**을 켜 두었다면 화면 없이 허용 창을 누를 수 없으니 미리 허용한다:
   `sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add ~/voxt/server/.venv/bin/python`

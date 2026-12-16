@@ -48,8 +48,8 @@ $env:VOXT_TOKEN = "<긴 무작위 문자열>"
   ```json
   "server": { "url": "http://<서버 주소>:8765", "token": "<같은 토큰>", ... }
   ```
-- 평문 HTTP다. 집 LAN이나 Tailscale 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다
-- **Mac에 상시 서버로 설치**: [`deploy/macos/README.md`](deploy/macos/README.md) (launchd 서비스, 측정, Tailscale)
+- 평문 HTTP다. 집 LAN 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다
+- **Mac에 상시 서버로 설치**: [`deploy/macos/README.md`](deploy/macos/README.md) (launchd 서비스, 측정)
 
 ## API
 
