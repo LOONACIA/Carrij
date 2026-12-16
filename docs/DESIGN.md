@@ -92,6 +92,15 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ### 4.2 UI 앱 (C# WPF)
 
+#### 코드 구조
+- 세 층으로 나눈다. 나중의 macOS 앱이 아래 두 층을 그대로 쓰고 화면과 운영체제 구현만 새로 만들게 하려는 것이다
+  - `app/Voxt.Core` (net10.0): 운영체제와 무관한 로직. 설정(`SettingsService`, 주석을 지키는 쓰기), 단축키 해석과 상태 머신, 오디오 변환, 서버 관리·찾기·페어링·명령으로 연결, 업데이트(Velopack), 받아쓰기 흐름(`DictationService`)과 앱 시작·종료(`VoxtApp`). 오버레이·트레이에 보일 문구도 여기서 정한다
+  - `app/Voxt.Presentation` (net10.0, CommunityToolkit.Mvvm): 설정 창의 ViewModel. 무엇을 보일지(글, 쓸 수 있는지, 안내 줄)와 사용자가 바꾼 값을 적용하는 일
+  - `app/Voxt` (net10.0-windows, WPF): 화면(XAML, 그리기만 하는 코드 비하인드), 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기, Job 객체, dnsapi, `Platform/`), 조립(`App`)
+- 의존은 Voxt → Presentation → Core 한 방향. Core와 Presentation은 Windows API를 참조하지 않는다 (net10.0이라 컴파일에서 막힌다)
+- 운영체제가 하는 일은 Core의 포트(`Ports/`의 인터페이스)로만 부른다: UI 스레드로 넘기기, 데이터 경로, 오버레이, 트레이 상태, 녹음기와 마이크 목록, 붙여넣기, 키보드 훅, 서버 프로세스 띄우기, mDNS 찾기, 자동 실행, 파일 열기. 설정 창만 쓰는 클립보드 복사와 대화 상자는 Presentation의 포트
+- 시간을 재는 일(설정 쓰기 모으기, 마이크 테스트 30초, 단축키 입력 10초 등)은 `TimeProvider`의 타이머로 한다 (테스트에서 시간을 돌릴 수 있게)
+
 #### 서버 프로세스 관리
 - 시작 시 서버를 `CREATE_SUSPENDED`로 생성 → `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` Job Object에 넣음 → 재개. Job 핸들은 UI만 보유해서, UI가 강제 종료돼도 서버와 그 하위 프로세스가 함께 종료되고 포트·VRAM이 해제된다
 - `/health`가 `ready`가 될 때까지 녹음 시작을 막고 오버레이와 트레이에 "로딩 중"을 표시. 로딩 실패도 즉시 표시
@@ -175,7 +184,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 ```
 voxt/
 ├── server/     # 추론 서버: VoxtServer(C#), VoxtServer.Tests, deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
-├── app/        # C# WPF (Velopack 설치·업데이트: Program.cs, Updater.cs)
+├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt(WPF 화면·Windows 구현, Velopack 진입점 Program.cs), 테스트(Voxt.Core.Tests, Voxt.Tests)
 ├── tools/      # 화면 미리보기(preview.cs), 릴리스 파일 만들기(release.ps1)
 ├── docs/
 ├── dotnet-tools.json        # vpk (Velopack 설치 파일 만들기)

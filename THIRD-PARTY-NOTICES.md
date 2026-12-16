@@ -9,6 +9,7 @@ voxt 자체의 라이선스는 `LICENSE`(MIT).
 | ONNX Runtime, ONNX Runtime WebGPU EP | 서버 | MIT. 함께 든 구성 요소의 고지: `server/ThirdPartyNotices-onnxruntime.txt` |
 | NAudio | 앱 | MIT (https://github.com/naudio/NAudio/blob/master/license.txt) |
 | Velopack | 앱, 설치 파일 | MIT (https://github.com/velopack/velopack/blob/develop/LICENSE) |
+| CommunityToolkit.Mvvm | 앱 | MIT (https://github.com/CommunityToolkit/dotnet/blob/main/License.md) |
 | MaruBuri 글꼴 (네이버) | 앱 | SIL Open Font License 1.1: `Fonts/OFL-MaruBuri.txt` |
 | Courier Prime 글꼴 | 앱 | SIL Open Font License 1.1: `Fonts/OFL-CourierPrime.txt` |
 
@@ -19,3 +20,4 @@ voxt 자체의 라이선스는 `LICENSE`(MIT).
 | 모델 | 라이선스 |
 |---|---|
 | Cohere Transcribe 2.0 (`CohereLabs/cohere-transcribe-2.0`, ONNX 변환 `onnx-community/cohere-transcribe-2.0-ONNX`) | Apache License 2.0 |
+| Cohere Transcribe 2.0 nano (`CohereLabs/cohere-transcribe-2.0-nano`, ONNX 변환 `onnx-community/cohere-transcribe-2.0-nano-ONNX`) | Apache License 2.0 |
