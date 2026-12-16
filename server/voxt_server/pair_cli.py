@@ -1,6 +1,6 @@
-"""`python -m voxt_server pair`: 원격 서버에 기기를 짝짓는 코드를 보여 준다 (설계 §6.7).
+"""`python -m voxt_server pair`: 원격 서버에 기기를 페어링하는 코드를 보여 준다 (설계 §6.7).
 
-실행 중인 서버와 직접 통신하지 않는다. 상태 폴더에 코드를 쓰고, 서버가 그 코드로 짝지으면 남기는 표시를 기다린다.
+실행 중인 서버와 직접 통신하지 않는다. 상태 폴더에 코드를 쓰고, 서버가 그 코드로 페어링하면 남기는 표시를 기다린다.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(prog="voxt_server pair", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--state-dir", type=Path, help="서버의 --state-dir과 같게")
-    p.add_argument("--list", action="store_true", help="짝지은 기기 목록")
+    p.add_argument("--list", action="store_true", help="페어링한 기기 목록")
     p.add_argument("--remove", metavar="이름", help="이 기기의 연결을 끊는다 (이름 또는 ID)")
     args = p.parse_args(argv)
     state = StateDir(args.state_dir or default_state_dir())
@@ -29,9 +29,9 @@ def main(argv: list[str]) -> int:
     if args.list:
         devices = state.devices()
         if not devices:
-            print("짝지은 기기가 없습니다.")
+            print("페어링한 기기가 없습니다.")
         for d in devices:
-            print(f"{d.name}  (ID {d.id}, 짝지음 {_when(d.paired_at)}, 마지막 사용 {_when(d.last_seen)})")
+            print(f"{d.name}  (ID {d.id}, 페어링 {_when(d.paired_at)}, 마지막 사용 {_when(d.last_seen)})")
         return 0
 
     if args.remove:
@@ -67,5 +67,5 @@ def main(argv: list[str]) -> int:
                 return 1
     except KeyboardInterrupt:
         state.close_pairing()
-        print("\n짝짓기를 닫았습니다.")
+        print("\n페어링을 닫았습니다.")
         return 130

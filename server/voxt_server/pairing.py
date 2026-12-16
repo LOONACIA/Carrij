@@ -1,7 +1,7 @@
-"""원격 서버의 짝짓기와 기기 토큰 (설계 §6.7).
+"""원격 서버의 페어링과 기기 토큰 (설계 §6.7).
 
 상태 폴더의 파일로만 주고받는다. `pair` 명령(서버 컴퓨터의 터미널)이 코드를 쓰고, 실행 중인 서버가
-`POST /v1/pair`로 받은 코드를 확인해 기기 토큰을 발급한다. 상태 폴더에 쓸 수 있는 사람만 짝짓기를 열 수 있다.
+`POST /v1/pair`로 받은 코드를 확인해 기기 토큰을 발급한다. 상태 폴더에 쓸 수 있는 사람만 페어링을 열 수 있다.
 
 - server.json   {"id": 서버 ID}
 - devices.json  {"devices": [{id, name, token_hash, paired_at, last_seen}]}  토큰은 SHA-256 해시만
@@ -175,7 +175,7 @@ class StateDir:
             _write_json(self.devices_file, {"devices": keep})
         return removed
 
-    # ---- 짝짓기 코드 ----
+    # ---- 페어링 코드 ----
 
     def open_pairing(self) -> str:
         code = "".join(secrets.choice("0123456789") for _ in range(CODE_DIGITS))
@@ -198,7 +198,7 @@ class StateDir:
             state = _read_json(self.pairing_file)
             if not state or "code_hash" not in state:
                 raise PairingError(403, "pairing_closed",
-                                   "짝짓기가 열려 있지 않습니다. 서버 컴퓨터에서 pair 명령으로 코드를 받으세요.")
+                                   "페어링이 열려 있지 않습니다. 서버 컴퓨터에서 pair 명령으로 코드를 받으세요.")
             if self.clock() > state.get("expires", 0):
                 self.close_pairing()
                 raise PairingError(403, "pairing_expired", "코드가 만료됐습니다. pair 명령을 다시 실행하세요.")

@@ -31,29 +31,29 @@ curl.exe -F file=@..\spike\samples\negation.wav -F model=voxt http://127.0.0.1:5
 | `--threads` | | CPU 추론 스레드 수 |
 | `--port` | `0` | 0이면 OS가 빈 포트를 고르고 stdout 첫 줄로 알린다 (`--remote`면 8765) |
 | `--host` | `127.0.0.1` | `--remote`면 `0.0.0.0` |
-| `--remote` | | 원격 서버: mDNS로 LAN에 알리고, 짝지은 기기의 토큰을 받는다 (`VOXT_TOKEN`은 선택) |
+| `--remote` | | 원격 서버: mDNS로 LAN에 알리고, 페어링한 기기의 토큰을 받는다 (`VOXT_TOKEN`은 선택) |
 | `--name` | 컴퓨터 이름 | `--remote`에서 같은 네트워크에 보일 이름 |
-| `--state-dir` | Mac `~/.config/voxt`, Windows `%LOCALAPPDATA%\voxt\server` | 서버 ID·짝지은 기기 목록 |
+| `--state-dir` | Mac `~/.config/voxt`, Windows `%LOCALAPPDATA%\voxt\server` | 서버 ID·페어링한 기기 목록 |
 | `--no-auth` | | 토큰 확인을 끈다. 없으면 `VOXT_TOKEN` 환경 변수가 필요 |
 
 ## 원격 서버로 실행
 
-다른 PC의 voxt가 접속하는 상시 서버 (설계 §4.1.1, §6.7). 같은 네트워크에 mDNS로 자신을 알리고, PC는 짝짓기 코드로 연결한다.
+다른 PC의 voxt가 접속하는 상시 서버 (설계 §4.1.1, §6.7). 같은 네트워크에 mDNS로 자신을 알리고, PC는 페어링 코드로 연결한다.
 
 ```powershell
 cd server
 .venv\Scripts\python.exe -m voxt_server --remote --model 2.0
-# 다른 터미널에서: PC를 짝짓는 코드 (5분 유효)
+# 다른 터미널에서: PC를 페어링하는 코드 (5분 유효)
 .venv\Scripts\python.exe -m voxt_server pair
 ```
 
 - 접속하는 PC: voxt 설정 창 → 받아쓰기 → 음성 인식 서버 → "바꾸기" → 목록에서 서버를 고르고 코드 입력
-- `pair --list`로 짝지은 기기 목록, `pair --remove <이름>`으로 연결 끊기 (서버 재시작 없이 반영)
+- `pair --list`로 페어링한 기기 목록, `pair --remove <이름>`으로 연결 끊기 (서버 재시작 없이 반영)
 - Windows 서버의 mDNS 광고(Python zeroconf)는 실제 기기에서 아직 확인하지 않았다. 목록에 안 나오면 PC에서 "주소 직접 입력"을 쓴다
 
 - Windows에서 다른 PC가 접속하려면 방화벽 규칙이 필요하다 (관리자 PowerShell, 개인 네트워크만):
   `New-NetFirewallRule -DisplayName "voxt server" -Direction Inbound -Protocol TCP -LocalPort 8765 -Profile Private -Action Allow`
-- 짝짓기 대신 고정 토큰을 쓰려면 서버에 `VOXT_TOKEN`을 주고, 접속하는 쪽 `settings.json`에 적는다:
+- 페어링 대신 고정 토큰을 쓰려면 서버에 `VOXT_TOKEN`을 주고, 접속하는 쪽 `settings.json`에 적는다:
   ```json
   "server": { "url": "http://<서버 주소>:8765", "token": "<같은 토큰>", ... }
   ```
@@ -62,7 +62,7 @@ cd server
 
 ## API
 
-모든 요청에 `Authorization: Bearer <토큰>`이 필요하다 (`--no-auth` 제외). 토큰은 `VOXT_TOKEN`, 또는 `--remote`에서 짝짓기로 받은 기기 토큰.
+모든 요청에 `Authorization: Bearer <토큰>`이 필요하다 (`--no-auth` 제외). 토큰은 `VOXT_TOKEN`, 또는 `--remote`에서 페어링으로 받은 기기 토큰.
 
 - `POST /v1/pair` (`--remote`만, 토큰 없이) `{"code": "123456", "device_name": "..."}` → `{"token", "device_id", "server_id", "server_name"}`. 코드는 한 번만 쓰이고, 5번 틀리면 폐기
 

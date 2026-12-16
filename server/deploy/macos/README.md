@@ -69,9 +69,9 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 # "status":"ready", "device":"mps:0" (또는 cpu)
 ```
 
-## 4. Windows 연결 (짝짓기)
+## 4. Windows 연결 (페어링)
 
-서버는 같은 네트워크에 mDNS(`_voxt._tcp`)로 자신을 알린다. PC마다 한 번 짝지으면 그 PC 전용 토큰이 저장된다.
+서버는 같은 네트워크에 mDNS(`_voxt._tcp`)로 자신을 알린다. PC마다 한 번 페어링하면 그 PC 전용 토큰이 저장된다.
 
 1. Mac에서 코드를 받는다 (SSH로 접속해서 해도 된다):
    ```sh
@@ -81,7 +81,7 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 2. Windows의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**의 "바꾸기" → 목록에서 이 Mac을 고르고 코드를 입력한다
 3. 바로 연결된다. 트레이에 "대기 중 (2.0, GPU, <Mac 이름>)"이 나오면 된다
 
-- 목록에 없으면 "주소 직접 입력"에 Mac의 LAN IP(`ipconfig getifaddr en0`, Wi-Fi만 쓰면 en1)를 적고 같은 코드로 짝짓는다
+- 목록에 없으면 "주소 직접 입력"에 Mac의 LAN IP(`ipconfig getifaddr en0`, Wi-Fi만 쓰면 en1)를 적고 같은 코드로 페어링한다
 - Mac의 IP가 바뀌어도 voxt가 mDNS로 같은 서버를 다시 찾아 새 주소로 붙는다. 공유기에서 IP를 고정하지 않아도 된다
 - 이름(`<mac-이름>.local`)은 쓰지 않는다. 인터넷 회사 DNS가 없는 이름에 엉뚱한 공인 IP를 돌려주면 Windows가 그 답을 먼저 써서 접속이 안 된다
 - 이전처럼 `settings.json`의 `server.url`·`server.token`에 `server.env`의 `VOXT_TOKEN`을 직접 적어도 동작한다
@@ -96,13 +96,13 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 | 다시 시작 | `sudo launchctl kickstart -k system/com.voxt.server` |
 | 상태 | `sudo launchctl print system/com.voxt.server \| head -20` |
 | 업데이트 | `cd ~/voxt && git pull && (cd server && uv sync --locked) && sudo launchctl kickstart -k system/com.voxt.server` |
-| 짝지은 기기 목록 | `sh ~/voxt/server/deploy/macos/pair.sh --list` |
+| 페어링한 기기 목록 | `sh ~/voxt/server/deploy/macos/pair.sh --list` |
 | 기기 연결 끊기 | `sh ~/voxt/server/deploy/macos/pair.sh --remove <PC 이름>` (재시작 없이 바로 반영) |
 | 제거 | `sh server/deploy/macos/uninstall.sh` (설정 파일·모델 캐시는 남김) |
 
 ## 주의
 
-- **평문 HTTP**다. 집 LAN 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다. 짝짓는 순간 같은 네트워크에서 엿보면 코드를 가로챌 수 있으니 믿을 수 있는 네트워크에서 짝짓는다
+- **평문 HTTP**다. 집 LAN 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다. 페어링하는 순간 같은 네트워크에서 엿보면 코드를 가로챌 수 있으니 믿을 수 있는 네트워크에서 페어링한다
 - mDNS 광고는 Mac의 mDNSResponder에 `dns-sd`로 맡긴다 (`ps aux | grep dns-sd`로 확인). 서버를 SSH 세션에서 직접 띄우면 Python 소켓이 다른 기기의 mDNS 질의를 받지 못하는 일이 있어서다
 - **FileVault**가 켜져 있으면 재부팅 뒤 누군가 잠금을 풀기 전까지 디스크가 잠겨 서버가 시작되지 않는다. 정전 뒤 자동 복구가 중요하면 이 점을 고려한다
 - macOS **방화벽**을 켜 두었다면 화면 없이 허용 창을 누를 수 없으니 미리 허용한다:

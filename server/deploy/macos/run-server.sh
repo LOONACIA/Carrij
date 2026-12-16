@@ -12,11 +12,11 @@ if [ ! -r "$CONFIG" ]; then
 fi
 . "$CONFIG"
 
-# VOXT_TOKEN은 선택: 있으면 짝지은 기기 토큰과 함께 이 토큰도 받는다 (curl 확인용, 이전 설정 호환)
+# VOXT_TOKEN은 선택: 있으면 페어링한 기기 토큰과 함께 이 토큰도 받는다 (curl 확인용, 이전 설정 호환)
 if [ -n "${VOXT_TOKEN:-}" ]; then export VOXT_TOKEN; fi
 export PYTORCH_ENABLE_MPS_FALLBACK=1  # MPS가 지원하지 않는 연산은 CPU로
 
-# --remote: mDNS로 LAN에 알리고 짝지은 기기를 받는다. 서버 ID·기기 목록은 ~/.config/voxt/ (설계 §6.7)
+# --remote: mDNS로 LAN에 알리고 페어링한 기기를 받는다. 서버 ID·기기 목록은 ~/.config/voxt/ (설계 §6.7)
 exec "$SERVER_DIR/.venv/bin/python" -m voxt_server --remote \
   --name "${VOXT_NAME:-}" \
   --model "${VOXT_MODEL:-2.0}" \

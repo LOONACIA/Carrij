@@ -1,8 +1,8 @@
 """서버 실행. stdout 첫 줄로 `VOXT_LISTENING port=<포트>`를 알린다.
 
     VOXT_TOKEN=<토큰> python -m voxt_server --model 2.0
-    python -m voxt_server --remote                              # 원격 서버: LAN에 알리고 짝지은 기기를 받는다
-    python -m voxt_server pair                                  # 원격 서버에 기기를 짝짓는 코드 받기
+    python -m voxt_server --remote                              # 원격 서버: LAN에 알리고 페어링한 기기를 받는다
+    python -m voxt_server pair                                  # 원격 서버에 기기를 페어링하는 코드 받기
     python -m voxt_server --model nano --device cpu --no-auth   # 수동 테스트용
 """
 
@@ -30,7 +30,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--dtype", choices=["auto", "bfloat16", "float16", "float32"], default="auto")
     p.add_argument("--threads", type=int, help="CPU 추론 스레드 수")
     p.add_argument("--remote", action="store_true",
-                   help="원격 서버로 실행: mDNS로 LAN에 알리고 짝지은 기기의 토큰을 받는다. "
+                   help="원격 서버로 실행: mDNS로 LAN에 알리고 페어링한 기기의 토큰을 받는다. "
                         "--host 기본값 0.0.0.0, --port 기본값 8765")
     p.add_argument("--name", help="원격 서버 이름 (기본값: 컴퓨터 이름)")
     p.add_argument("--state-dir", type=Path, help="원격 서버의 서버 ID·기기 목록 폴더")

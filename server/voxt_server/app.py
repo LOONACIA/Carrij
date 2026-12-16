@@ -138,9 +138,9 @@ def create_app(engine: Engine, token: str | None, max_body: int = DEFAULT_MAX_BO
             try:
                 token_, device = state.pair(body.code, body.device_name)
             except PairingError as e:
-                log.warning("짝짓기 거부: %s", e.type)
+                log.warning("페어링 거부: %s", e.type)
                 return JSONResponse(error_body(e.status, str(e), e.type), e.status)
-            log.info("짝짓기 완료: %s (%s)", device.name, device.id)
+            log.info("페어링 완료: %s (%s)", device.name, device.id)
             return {"token": token_, "device_id": device.id, "server_id": server_id, "server_name": server_name}
 
     @app.post("/v1/audio/transcriptions")
