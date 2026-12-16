@@ -456,11 +456,12 @@ internal sealed class DictationController : IDisposable
         return s.State == ServerState.Ready ? $"대기 중 ({ShortModel(s)})" : s.Message;
     }
 
-    private static string ShortModel(ServerStatus s)
+    /// <summary>예: "2.0, GPU". 외부 서버면 "2.0, GPU, 외부 서버" (로컬 서버와 구분).</summary>
+    private string ShortModel(ServerStatus s)
     {
         var model = s.Model?.Split('/').LastOrDefault()?.Replace("cohere-transcribe-", "") ?? "?";
         var device = s.Device?.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) == true ? "GPU" : "CPU";
-        return $"{model}, {device}";
+        return string.IsNullOrWhiteSpace(_settings.Server.Url) ? $"{model}, {device}" : $"{model}, {device}, 외부 서버";
     }
 
     public void Dispose()
