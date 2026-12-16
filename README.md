@@ -11,16 +11,16 @@ Ctrl+Win을 누른 채 말하면 [Cohere Transcribe 2](https://huggingface.co/Co
 아직 배포 파일이 없어 소스에서 빌드해야 합니다. 필요한 도구와 명령은 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)에 있습니다.
 
 - Windows 10/11
-- NVIDIA GPU가 있으면 `2.0`(2B) 모델을 CUDA로, 없으면 `nano`(450M) 모델을 CPU로 씁니다.
+- 이 PC에서 돌릴 때는 CPU로 받아씁니다. 처음 설정은 NVIDIA GPU가 있는 PC면 `2.0`(2B), 없으면(노트북 등) `nano`(450M) 모델입니다.
 
-처음 실행할 때는 모델을 내려받느라 몇 분 걸릴 수 있습니다. 트레이 아이콘이 회색이 되면 쓸 수 있습니다.
+처음 실행할 때는 모델(2.0은 약 2.3GB)을 내려받느라 몇 분 걸릴 수 있습니다. 트레이 아이콘이 회색이 되면 쓸 수 있습니다.
 
 ### 원격 모드
 
 음성 인식 서버를 다른 컴퓨터에서 계속 실행해 두면, 여러 PC의 voxt가 녹음을 그 서버로 보냅니다. GPU가 없는 노트북 같은 환경에서도 큰 모델(2.0)을 쓸 수 있습니다.
 
 1. 서버를 실행합니다. Mac은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md)를 따라 launchd 서비스로 설치하고, Windows는 [`server/README.md`](server/README.md)의 "원격 서버로 실행"을 따릅니다.
-2. 서버 컴퓨터에서 페어링 코드를 받습니다 (Mac: `sh server/deploy/macos/pair.sh`). 코드는 숫자 6자리이고 5분 동안 유효합니다.
+2. 서버 컴퓨터에서 페어링 코드를 받습니다 (Mac: 서버 폴더의 `sh pair.sh`). 코드는 숫자 6자리이고 5분 동안 유효합니다.
 3. 각 PC의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**에서 "원격 서버"를 고르고, "찾기"로 찾은 서버를 골라 코드를 입력합니다.
 4. 트레이에 "준비됨 (2.0, GPU, <서버 이름>)"이 나오면 연결된 것입니다. "이 PC"를 고르면 로컬 모드로 돌아갑니다.
 

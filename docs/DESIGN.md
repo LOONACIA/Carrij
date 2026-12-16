@@ -1,6 +1,6 @@
 # voxt 설계안
 
-> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md` · 상태: 1단계 검증 완료, 2·3단계 구현 완료, 4단계(LLM 정리) 보류, 마이크 선택·설정 창 추가 · 수동 검증 중(`docs/VERIFY.md`) · 2026-12-16 원격 서버 구조로 전환 시작(§6.6) · 추론 서버를 C#(ONNX Runtime)으로 바꾸는 계획(§7.1)
+> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md` · 상태: 1단계 검증 완료, 2·3단계 구현 완료, 4단계(LLM 정리) 보류, 마이크 선택·설정 창 추가 · 수동 검증 중(`docs/VERIFY.md`) · 2026-12-16 원격 서버 구조로 전환 시작(§6.6) · 2026-12-16 추론 서버를 C#(ONNX Runtime)으로 바꿈(§4.1, 남은 일 §7.1)
 
 ## 1. 목적
 
@@ -16,9 +16,9 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 | 기기 | OS | 하드웨어 | 모델 | 추론 장치 |
 |---|---|---|---|---|
-| 데스크톱 | Windows 11 | NVIDIA GPU | `CohereLabs/cohere-transcribe-2.0` (2B) | CUDA |
+| 데스크톱 | Windows 11 | NVIDIA GPU | `CohereLabs/cohere-transcribe-2.0` (2B) | CPU (ONNX, §4.1) |
 | 노트북 | Windows | 내장 그래픽만 (NVIDIA GPU 없음) | `CohereLabs/cohere-transcribe-2.0-nano` (450M) | CPU (느려도 감수) |
-| 원격 서버 | macOS, 모니터 없이 상시 가동 | Apple Silicon Mac | `cohere-transcribe-2.0` (2B) | MPS 또는 CPU (측정 후 결정, §6.6) |
+| 원격 서버 | macOS, 모니터 없이 상시 가동 | Apple Silicon Mac | `cohere-transcribe-2.0` (2B) | 인코더 GPU(WebGPU) + 디코더 CPU (§4.1) |
 
 **원격 모드**: 음성 인식 엔진은 원격 서버(Mac)에서 상시 실행하고, 데스크톱과 노트북의 voxt는 녹음한 WAV를 서버로 보내 텍스트를 받아 붙여넣는다.
 - 로컬 모드(voxt가 서버를 자식 프로세스로 실행)도 있다. `settings.json`의 `server.url`이 있으면 원격, 없으면 로컬
@@ -51,27 +51,36 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
                 │ 로컬 모드: 자식 프로세스 (Job Object로 수명 묶음) · 실행별 토큰 · 127.0.0.1
                 │ 원격 모드: Mac의 상시 서버 · 고정 토큰 · 집 LAN
                 │ HTTP: POST /v1/audio/transcriptions (OpenAI 호환 multipart)
-┌───────────────▼──────────── 추론 서버 (Python 3.12, FastAPI) ────────────────────┐
-│ uv.lock + transformers 전체 Git SHA 고정 · 모델 상주 · 메모리 처리                    │
+┌───────────────▼──────────── 추론 서버 (C# .NET 10, ONNX Runtime) ────────────────┐
+│ ONNX 변환본(리비전·해시 고정) · 모델 상주 · 메모리 처리                               │
 └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 4.1 추론 서버
 
-- FastAPI + uvicorn. 로컬 모드는 `127.0.0.1`에만 바인딩
-- **환경**: 의존성은 `uv.lock`으로, transformers는 전체 Git SHA로 고정. `uv sync`는 초기 설정 때만 실행하고, 평소에는 준비된 `.venv`의 Python으로 바로 실행 (로그인 직후 동기화로 시작이 늦어지는 것 방지)
-- **포트와 신원 확인**: OS가 고른 빈 포트(port 0)에 바인딩하고, 정해진 형식의 첫 줄(예: `VOXT_LISTENING port=12345`)을 stdout에 출력해 UI에 포트를 알린다. UI는 실행마다 무작위 토큰을 환경 변수로 넘기고, 서버는 모든 요청에서 `Authorization: Bearer <토큰>`을 확인한다. 이전 실행의 서버를 새 서버로 오인하지 않게 하기 위함
+`server/VoxtServer` (C#, ASP.NET Core Kestrel, ONNX Runtime). 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
+- 로컬 모드는 `127.0.0.1`에만 바인딩. 앱을 빌드하면 출력 폴더의 `server\voxt-server.exe`로 함께 빌드되고, 앱이 그것을 띄운다 (설정 `server.directory`로 다른 폴더를 줄 수 있음)
+- **포트와 신원 확인**: OS가 고른 빈 포트(port 0)에 바인딩하고, 정해진 형식의 첫 줄(예: `VOXT_LISTENING port=12345`)을 stdout에 출력해 UI에 포트를 알린다. 포트는 모델 로딩 전에 연다. UI는 실행마다 무작위 토큰을 환경 변수로 넘기고, 서버는 모든 요청에서 `Authorization: Bearer <토큰>`을 확인한다. 이전 실행의 서버를 새 서버로 오인하지 않게 하기 위함. 로그는 stderr(`시각 수준 voxt: 메시지`)
 - **엔드포인트**
-  - `POST /v1/audio/transcriptions`: OpenAI 호환 multipart (`file`, `model`), 확장 필드 `language`(`auto`|`ko`|...), `transcript_mode`(`clean`|`verbatim`)
-  - `GET /health`: 상태(`loading`/`ready`/`error`), 로드된 모델, 장치(CUDA/CPU)
-- **오디오는 메모리에서만 처리**: 요청 크기를 파싱 전에 제한(예: 16MB, 5분 16kHz mono PCM16 WAV는 약 9.6MB)하고, Starlette multipart가 디스크 임시 파일로 넘어가는 기준 크기를 이보다 크게 올린다. 텍스트도 디스크에 저장하지 않음
-- 모델은 시작 시 로딩해 상주 (유휴 언로드 없음). 모델 전환 시 UI가 서버 프로세스를 재시작
-- 장치: CUDA 가능하면 CUDA, 아니면 CPU. CPU로 대체됐으면 `/health`에 표시. 맥에서는 MPS 추가 예정(§6.6)
-- 모델 로딩 시 `use_kernels=False` 필수: transformers가 기본으로 받아 쓰는 Hub 커널(liger)이 triton을 요구해 Windows에서 로딩이 실패함 (2026-12-09 확인)
+  - `POST /v1/audio/transcriptions`: OpenAI 호환 multipart (`file`, `model`), 확장 필드 `language`(`auto`|`ko`|...), `transcript_mode`(`clean`|`verbatim`). 오디오는 WAV(PCM·float, 다채널은 평균, 16kHz가 아니면 Hann 창 sinc로 다시 표본화)
+  - `GET /health`: 상태(`loading`/`ready`/`error`), 모델, 장치(`webgpu`/`cpu`), 모델을 받는 중이면 진행(§6.7)
+- **오디오는 메모리에서만 처리**: 요청 크기를 파싱 전에 제한(16MB, 5분 16kHz mono PCM16 WAV는 약 9.6MB)하고, multipart가 디스크 임시 파일로 넘어가는 기준 크기를 이보다 크게 올린다. 텍스트도 디스크에 저장하지 않음
+- 모델은 시작 시 로딩해 상주 (유휴 언로드 없음). 모델 전환 시 UI가 서버 프로세스를 재시작. 첫 추론이 느려서 로딩 끝에 무음 1초로 한 번 돌린다
+- **모델**: `onnx-community/cohere-transcribe-2.0-ONNX`(nano는 `-nano-ONNX`)를 첫 실행 때 받는다. 리비전을 고정하고 파일마다 크기와 SHA-256(LFS)·git blob SHA-1(tokenizer.json)을 확인한다. 받는 중에는 `.part`로 두고 다 받은 뒤 이름을 바꾸며, 끊기면 다음 실행 때 이어 받는다(`Range`). 위치: Windows `%LOCALAPPDATA%\voxt\models`, Mac·Linux `~/.cache/voxt/models`. 필요한 파일만 받는다 (인코더 q4f16(WebGPU) 또는 q4(CPU), 디코더 q4, tokenizer.json. 2.0 CPU 약 2.3GB)
+  - 4비트 행렬곱(`MatMulNBits`)의 `accuracy_level`을 4로 바꾼 그래프 사본(`*.a4.onnx`, 수 MB)을 받은 파일 옆에 만들어 CPU 세션에 쓴다. protobuf에서 필요한 필드(그래프 → 노드 → 속성, If 노드의 서브그래프)만 읽어 고친다. 가중치(`.onnx_data`)는 받은 그대로
+  - 개발용으로 `--model <변환본 폴더>`도 받는다
+- **실행 장치**: 인코더는 WebGPU 또는 CPU, 디코더는 늘 CPU(int8 계산). `auto`면 Mac은 WebGPU(Metal), Windows는 CPU. WebGPU 장치가 없으면 CPU로. 예전 값 `cuda`·`mps`는 `auto`로 본다
+  - Windows WebGPU는 쓰지 않는다: NuGet 플러그인이 셰이더 컴파일러 버전 문제와 D3D12 Agility SDK가 없으면 프로세스가 죽는 문제가 있다 (§7.1). CUDA·DirectML은 쓰지 않는다
+- **추론 과정** (transformers의 `CohereAsrFeatureExtractor`·`generate`와 같은 계산)
+  - log-mel: 디더(1e-5, 표본 수로 시드) → 프리엠퍼시스 0.97 → 양쪽 256 영 패딩 → 512 FFT(hop 160, Hann 400을 가운데에) → 파워 → 128 mel(slaney) → log(x + 2^-24) → 유효 프레임으로 mel 빈마다 평균·표준편차 정규화
+  - 30초를 넘으면 35초마다 끝 5초 안의 0.1초 창 중 가장 조용한 곳에서 나눠 차례로 받아쓰고 공백으로 잇는다
+  - 프롬프트 `▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|clean·verbatim|> <|언어 또는 unklang|>`, 탐욕 디코딩(512 토큰까지, `present.*` 캐시를 다음 호출의 `past_key_values.*`로), BPE 토큰 복원(`▁` → 공백, `<0xNN>` 바이트, 특수 토큰 빼기)
+  - 추론은 한 번에 한 건. `InferenceSession.Run`에 넘기는 `RunOptions`는 필드로 붙잡아 둔다 (호출마다 새로 만들면 네이티브 호출 중에 GC가 정리해 프로세스가 죽었다)
+- **명령줄**: 예전 Python 서버의 옵션을 그대로 받는다 (`--dtype`은 받기만). `voxt-server pair`로 페어링 코드(§6.7)
 
 ### 4.1.1 원격 모드 서버 (Mac)
 
-- 같은 서버 코드를 고정 포트(예: 8765)와 고정 토큰(`VOXT_TOKEN`)으로 실행한다. 클라이언트는 `settings.json`의 `server.url`·`server.token`으로 연결 (이미 구현됨, `ServerHost.RunExternalAsync`)
+- 같은 서버를 `--remote`로, 고정 포트(8765)에서 실행한다 (osx-arm64 빌드, .NET 런타임 포함). 클라이언트는 `settings.json`의 `server.url`·`server.token`으로 연결 (이미 구현됨, `ServerHost.RunExternalAsync`)
 - **접속 경로**: 집 LAN, 평문 HTTP + 토큰. 앱이 mDNS로 서버를 찾고 페어링 코드로 기기 토큰을 받는다(§6.7). 서버는 공유기 포트 포워딩 등으로 밖에 열지 않는다
 - **상시 실행**: launchd로 부팅 시 시작, 오류로 죽으면(0이 아닌 종료 코드, SIGKILL 등) 다시 실행. SIGTERM은 일부러 끈 것으로 보고 서버가 종료 코드 0으로 끝나므로 다시 띄우지 않는다 (재부팅하면 다시 시작). 잠자기 끔(`pmset`). 모델은 로딩 후 계속 상주
 - 오디오·텍스트는 메모리에서만 처리하는 원칙은 그대로 (서버 디스크에도 남기지 않음)
@@ -160,7 +169,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ```
 voxt/
-├── server/     # Python (uv 프로젝트, uv.lock)
+├── server/     # 추론 서버: VoxtServer(C#), VoxtServer.Tests, deploy/macos(launchd 설치)
 ├── app/        # C# WPF
 ├── tools/      # 화면 미리보기
 ├── docs/
@@ -245,7 +254,7 @@ voxt/
 - 확인할 위험: LaunchDaemon(로그인 세션 밖)에서 MPS를 쓸 수 있는지, FileVault가 켜져 있으면 재부팅 뒤 잠금 해제 전까지 서버가 시작되지 않음
 
 #### 6.6.3 Mac에서 측정 — 2026-12-16 완료
-- Mac 서버는 기본값(`auto`)대로 MPS·bfloat16을 쓴다. 측정 결과와 이유는 `docs/DECISIONS.md` 2026-12-16
+- Python 서버로는 기본값(`auto`)대로 MPS·bfloat16을 썼다. 이후 C# 서버(ONNX, 인코더 WebGPU)로 바꿨다 (§4.1). 측정 결과와 이유는 `docs/DECISIONS.md` 2026-12-16
 
 ### 6.7 연결 편의 (공개 배포 준비)
 
@@ -255,16 +264,18 @@ voxt/
 #### 서버
 - **`--remote` 플래그**: 원격 서버로 실행. 기본값을 `--host 0.0.0.0 --port 8765`로 바꾸고, 아래 광고·페어링·기기 토큰을 켠다. 앱이 띄우는 로컬 서버(`127.0.0.1`, 실행별 토큰)는 지금과 같다
 - **상태 폴더**: 서버 ID(처음 실행 때 만든 무작위 값, 바뀌지 않음), 페어링한 기기 목록, 대기 중인 페어링 코드를 둔다. Mac `~/.config/voxt/`(지금의 `server.env`와 같은 곳), Windows `%LOCALAPPDATA%\voxt\server\`. `--state-dir`로 바꿀 수 있음. 파일 권한 600
-- **mDNS 광고**: `_voxt._tcp.local`, 인스턴스 이름은 서버 이름(기본값: 컴퓨터 이름). TXT에 `id`(서버 ID), `v`(서버 버전), `model`. 광고는 서버가 사는 동안만. 사설 LAN 주소(10/8, 172.16/12, 192.168/16)가 있으면 그것만 알린다(VPN 주소는 LAN의 PC에서 닿지 않음)
-  - macOS: 시스템 mDNSResponder에 `dns-sd -R`로 등록 (자식 프로세스, 죽으면 30초 안에 다시 실행). mDNSResponder는 IP가 바뀌어도 알아서 다시 알린다. Python `zeroconf`는 Mac에서 쓰지 않는다 (`docs/DECISIONS.md`)
-  - 그 밖(Windows·Linux 서버): Python `zeroconf`. 호스트 이름은 `voxt-<서버 ID>.local`. 30초마다 주소를 확인해 바뀌면 다시 알린다. Windows 서버에서는 아직 실제로 확인하지 않음
-- **페어링 코드**: 서버 컴퓨터의 터미널에서 `python -m voxt_server pair` (Mac은 `sh server/deploy/macos/pair.sh`로 감쌈)
+- **mDNS 광고**: `_voxt._tcp.local`, 인스턴스 이름은 서버 이름(기본값: 컴퓨터 이름, `.`은 `-`로). TXT에 `id`(서버 ID), `v`(서버 버전), `model`. 광고는 서버가 사는 동안만. 운영체제의 mDNS 응답기에 맡긴다
+  - macOS: 시스템 mDNSResponder에 `dns-sd -R`로 등록 (자식 프로세스, 죽으면 30초 안에 다시 실행). mDNSResponder는 IP가 바뀌어도 알아서 다시 알린다
+  - Windows: `DnsServiceRegister`(dnsapi.dll). 호스트 이름은 `voxt-<서버 ID>.local`. 사설 LAN 주소(10/8, 172.16/12, 192.168/16)가 있으면 그것을 알린다(VPN 주소는 LAN의 PC에서 닿지 않음). 30초마다 주소를 확인해 바뀌면 다시 등록한다. 2026-12-16 Mac의 `dns-sd -B`·`-L`에서 찾고 TXT까지 읽음, 서버를 끄면 사라짐
+  - Linux: 알리지 않는다 (앱에서 주소 직접 입력)
+- **페어링 코드**: 서버 컴퓨터의 터미널에서 `voxt-server pair` (Mac은 `sh pair.sh`로 감쌈)
   - 6자리 숫자를 만들어 해시와 만료 시각(5분)을 상태 폴더에 쓰고, 코드를 크게 보여 준 뒤 기기가 페어링될 때까지 기다린다(연결된 기기 이름을 보여 주고 끝남). 실행 중인 서버와 따로 통신하지 않고 파일로만 주고받는다. 상태 폴더에 쓸 수 있는 사람(서버 컴퓨터의 그 사용자)만 페어링을 열 수 있다는 점이 보안의 근거
   - `POST /v1/pair` `{code, device_name, previous_device_id?}` → `{token, device_id, server_id, server_name}`. 토큰 없이 부를 수 있는 유일한 엔드포인트. 코드는 한 번 쓰면 끝, 틀리면 5번까지(넘으면 그 코드 폐기), 만료되면 거부
   - 기기별 토큰: 무작위 32바이트. 서버는 SHA-256 해시만 저장. 기기 목록 `{id, name, token_hash, paired_at, last_seen}`
   - 다시 페어링: 앱은 받은 `device_id`를 `settings.json`의 `server.deviceId`에 두었다가 다음 페어링에 `previous_device_id`로 보낸다. 서버는 그 ID가 목록에 있으면 같은 ID의 항목을 새 이름·토큰으로 바꾸고(이전 토큰은 끊김), 없으면 새로 더한다. 코드가 맞아야 하므로 남의 항목을 지울 수 없다. 옛 앱은 보내지 않아 항상 더하고, 옛 서버는 이 필드를 무시한다. "이 PC"로 바꿔도 `deviceId`는 지우지 않는다
   - `pair --list`로 기기 목록, `pair --remove <이름>`으로 연결 끊기. 서버는 목록 파일이 바뀌면 다시 읽어 재시작 없이 반영
   - 상태 파일(`server.json`, `devices.json`)이 깨져 있으면 덮어쓰지 않는다: 페어링·`--remove`는 오류로 멈추고 기기 토큰은 받지 않는다 (덮어쓰면 다른 기기의 연결과 서버 ID를 잃는다). `pairing.json`은 잃어도 되므로 깨지면 닫힌 것으로 본다
+- **`GET /health`의 `download`**: 첫 실행에 모델 파일을 받는 동안 `{"done": 받은 바이트, "total": 전체 바이트}`를 더한다 (2026-12-16, C# 서버). 앱은 이것으로 "모델 받는 중 (1.2/2.3GB, 52%)"을 보여 준다. 받는 중이 아니면 없다. 옛 앱은 무시하고, 옛 서버는 보내지 않는다
 - **인증**: `VOXT_TOKEN`(있으면) 또는 페어링한 기기 토큰 중 하나면 통과. 기존 설정(`server.token`에 `VOXT_TOKEN`)은 그대로 동작한다. `--remote`에서는 `VOXT_TOKEN`이 없어도 된다(페어링한 기기만 받음)
 - 평문 HTTP라 같은 LAN에서 페어링 순간을 엿보면 코드를 가로챌 수 있다. LAN만 쓰는 전제에서 지금의 고정 토큰과 같은 수준으로 보고 받아들인다
 
@@ -291,26 +302,19 @@ voxt/
 
 ## 7. 해야 할 일
 
-### 7.1 추론 서버를 C#(ONNX Runtime)으로
-지금의 Python 서버(`server/`, FastAPI + PyTorch)를 C# 서버로 바꾼다. 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
-- **모델**: `onnx-community/cohere-transcribe-2.0-ONNX`(Hugging Face). 인코더는 q4f16(WebGPU) 또는 q4(CPU), 디코더는 q4. 첫 실행 때 받는다 (약 2.3GB). 같은 형식의 `cohere-transcribe-2.0-nano-ONNX`도 있다
-  - 4비트 행렬곱의 `accuracy_level`을 4로 바꾼 그래프(`.onnx`, 수 MB)를 쓴다. 가중치(`.onnx_data`)는 받은 그대로. 바꾼 그래프를 어떻게 내려줄지(릴리스에 넣기 또는 받은 뒤 고쳐 쓰기)는 구현 때 정한다
-- **실행 장치**: 인코더 WebGPU, 디코더 CPU(int8). WebGPU를 쓸 수 없으면 둘 다 CPU
-  - Mac: WebGPU(Metal). CoreML은 쓰지 않는다
-  - Windows: 기본은 CPU. WebGPU는 NuGet 플러그인 문제(셰이더 컴파일러 버전, Agility SDK가 없으면 프로세스 종료)가 풀리거나 WebGPU 내장 빌드를 쓸 방법을 찾으면 켠다. 서버가 별도 프로세스라 GPU 쪽이 죽어도 앱은 살아 있고 CPU로 다시 띄울 수 있다
-  - CUDA·DirectML은 쓰지 않는다 (CUDA는 DLL이 1GB 이상, DirectML은 느림)
-- **추론 과정**: 지금 서버와 같은 계산을 옮긴다. log-mel 특징(디더·프리엠퍼시스·512 FFT·128 멜·프레임별 정규화), 35초를 넘으면 끝 5초 안의 가장 조용한 0.1초에서 자르기, 언어·방식 프롬프트 토큰, 탐욕 디코딩(캐시를 다음 호출로), BPE 토큰 복원(`▁` → 공백, `<0xNN>` 바이트)
-  - `InferenceSession.Run`에 넘기는 `RunOptions`는 필드로 붙잡아 둔다 (호출마다 새로 만들면 네이티브 호출 중에 GC가 정리할 수 있다)
-- **구조**: 서버는 지금처럼 별도 프로세스. 로컬 모드는 앱이 자식 프로세스로 띄우고, 원격 모드는 Mac에서 launchd로 띄운다. HTTP API(§6.7, OpenAI 호환 받아쓰기·`/health`·`/v1/pair`), 페어링·기기 토큰, 상태 폴더, mDNS 광고(Mac `dns-sd`, Windows `DnsServiceRegister`), `pair` 명령은 그대로 옮긴다. 옛 앱과의 호환도 그대로
-  - 서버 테스트(페어링 코드, 기기 토큰, 상태 파일)도 C#으로 옮긴다
-- **Python 서버를 지우는 때**: C# 서버가 Mac 원격 모드와 Windows 로컬 모드에서 위 측정과 같은 정확도·속도로 돌고, 페어링·인증 흐름이 가짜 모델로 확인된 뒤
-- **아직 확인하지 않은 것**: LaunchDaemon(로그인하지 않은 상태)에서 WebGPU(Metal)를 쓸 수 있는지, 노트북 CPU 속도, NVIDIA가 아닌 GPU
+### 7.1 추론 서버를 C#(ONNX Runtime)으로: 남은 일
+서버는 옮겼다 (§4.1, 2026-12-16). 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
+- 확인한 것: Windows 로컬(CPU)과 Mac(WebGPU + CPU)에서 spike 측정과 같은 결과·속도, 가짜 모델로 페어링·인증·받아쓰기·프로세스 수명, Windows mDNS 광고, 모델 첫 내려받기와 이어 받기
+- **Mac 원격 서버를 C# 서버로 바꾸기**: 새 빌드로 `install.sh`를 다시 실행한다 (상태 폴더는 그대로라 다시 페어링하지 않음). 로그인하지 않은 상태(LaunchDaemon)에서 WebGPU(Metal)를 쓰는지 `/health`의 `device`로 확인
+- **Python 서버(`server/voxt_server`, `server/tests`, `pyproject.toml`, `uv.lock`)를 지우는 때**: 위 Mac 확인이 끝난 뒤
+- Windows WebGPU: NuGet 플러그인 문제(셰이더 컴파일러 버전, Agility SDK가 없으면 프로세스 종료)가 풀리거나 WebGPU 내장 빌드를 쓸 방법을 찾으면 켠다. 서버가 별도 프로세스라 GPU 쪽이 죽어도 앱은 살아 있고 CPU로 다시 띄울 수 있다
+- **아직 확인하지 않은 것**: 노트북 CPU 속도, NVIDIA가 아닌 GPU
 
 ### 7.2 배포 파일 (GitHub Release zip)
 압축을 풀고 `voxt.exe`를 실행하면 끝나도록 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` 2026-12-16).
 - **Windows zip**: `voxt.exe`와 서버(둘 다 .NET 런타임 포함, win-x64), ONNX Runtime 네이티브 파일, 라이선스(`LICENSE`, 글꼴 OFL, ONNX Runtime)
 - **Mac 서버**: osx-arm64 빌드(.NET 런타임 포함)와 launchd 설치 스크립트
-- **모델**: 첫 실행 때 Hugging Face에서 `%LOCALAPPDATA%\voxt\`(Mac은 서버 상태 폴더 옆) 아래로 받는다. 다 받은 뒤에만 쓰고, 끊기면 이어 받는다
+- **모델**: 첫 실행 때 서버가 Hugging Face에서 받는다 (§4.1, 구현함)
 - **첫 실행**: 설정 창을 열어 진행 상황(모델 받는 중 → 준비됨)과 단축키 안내를 보여 준다. 사용자가 방금 exe를 실행한 직후라 포커스를 가져가도 된다. 트레이도 로딩(파랑)
 - **릴리스 스크립트**: `dotnet publish`(self-contained) → 라이선스 복사 → zip. 올리기는 손으로
 - **문서**: README 설치를 "zip 받기 → 실행"으로, 저장소 루트 `LICENSE`(MIT), 모델 라이선스(Apache 2.0) 안내

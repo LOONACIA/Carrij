@@ -132,3 +132,18 @@
   - C#에서 `InferenceSession.Run`에 넘기는 `RunOptions`를 호출마다 새로 만들어 넘기면 네이티브 호출 중에 GC가 정리해 프로세스가 죽었다. 붙잡아 두면 된다
 - 측정 스크립트·C# 시험 프로그램은 저장소에 넣지 않았다 (로컬 `spike/`, .gitignore)
 - 노트북 CPU와 NVIDIA가 아닌 GPU는 재지 않았다
+
+### C# 서버 구현에서 정한 것
+- **바꾼 그래프(`accuracy_level` 4)**: 릴리스에 넣지 않고 서버가 받은 그래프 파일을 고쳐 옆에 둔다(`*.a4.onnx`). 그래프 파일만 수 MB라 몇 초면 되고, 따로 올려 둘 곳이 필요 없으며, 받은 원본의 해시 확인과 섞이지 않는다
+- **모델 위치**: Windows `%LOCALAPPDATA%\voxt\models`, Mac·Linux `~/.cache/voxt/models`. 처음 계획(DESIGN §7.2)은 Mac에서 서버 상태 폴더 옆이었으나, 설정 폴더(`~/.config/voxt`)에 2GB를 두지 않으려고 캐시 폴더로 바꿨다. 리비전과 파일별 해시를 코드에 고정해, 변환본이 바뀌어도 확인한 파일만 쓴다
+- **받는 파일**: 장치에 맞는 인코더 하나(WebGPU q4f16, CPU q4)와 디코더 q4만 받는다. WebGPU를 쓸 수 없게 되면 그때 q4 인코더를 받는다
+- **Windows 기본 장치는 CPU**: WebGPU 플러그인 문제(위 항목) 때문. 데스크톱에서 CPU만으로 PyTorch CUDA보다 빠르다
+- **오디오 형식**: WAV만 받는다 (이전: libsndfile로 WAV·FLAC·OGG 등). 앱은 늘 WAV를 보내고, 다른 형식을 읽으려면 네이티브 라이브러리가 더 필요해서다. 16kHz가 아니면 Hann 창 sinc 보간으로 바꾼다(이전: soxr)
+- **mDNS 광고**: Windows는 Python zeroconf → 시스템의 `DnsServiceRegister`. Linux는 알리지 않는다 (Python 서버는 zeroconf로 알렸다)
+- **`/health`의 `download`**: 첫 실행에 2GB를 받는 몇 분 동안 앱이 진행을 보여 줄 수 있게 더했다 (DESIGN §6.7)
+- **앱이 서버를 찾는 곳**: `server/` 위쪽 폴더의 Python 환경 → 앱 실행 파일 옆 `server\voxt-server.exe`. 앱을 빌드하면 서버도 그 자리에 함께 빌드된다 (`app/BundleServer.targets`). 배포 zip도 같은 배치로 한다
+- **실제 서버로 잰 결과** (spike와 같은 13개 녹음, ko·auto, clean)
+  - 데스크톱 CPU 8스레드: 10초 이하 0.4~1.2초(대개 0.8~0.9초), 40초 4.9~5.2초, 모델 로딩 4.6초. spike C# 결과와 26건 중 23건 같음 (다른 3건은 auto의 띄어쓰기·영어 표기 "use effect/use 이펙트")
+  - Mac 인코더 WebGPU + 디코더 CPU: 10초 이하 0.12~0.28초, 40초 1.2초, footprint 2.0GB, 로딩 2.3초. spike와 26건 중 22건 같음 (다른 것은 같은 종류)
+  - 인코더의 `accuracy_level` 4는 데스크톱 CPU에서 속도·결과 모두 차이가 없었다. Mac CPU(WebGPU를 못 쓸 때)에서 2~3배 빨라서 같이 쓴다
+  - 첫 실행 내려받기: 2.0 CPU용 2.29GB를 91초에 받고 로딩까지 끝남. 중간에 서버를 끄고 다시 띄우면 받던 파일에서 이어 받는다

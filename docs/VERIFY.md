@@ -135,7 +135,7 @@
 Mac에서 확인할 항목:
 - [x] `uv sync --locked`로 설치, MPS 사용 가능 (서버 로그 `mps:0, bfloat16`)
 - [x] MPS bf16·fp16·fp32, CPU fp32 측정: 네 조합 모두 끝까지 돎, 데스크톱 기준과 다른 결과 4~6/52건(띄어쓰기 수준) → 기본값(`auto` = MPS·bfloat16) 유지 (`docs/DECISIONS.md` 2026-12-16)
-- [ ] `install.sh` → 재부팅 → 로그인하지 않은 상태에서 `/health`가 ready, `device`가 고른 장치(LaunchDaemon에서 MPS 사용 가능 여부)
+- [ ] `install.sh` → 재부팅 → 로그인하지 않은 상태에서 `/health`가 ready, `device`가 고른 장치 (C# 서버: LaunchDaemon에서 `webgpu`를 쓰는지)
 - [x] 서버 프로세스가 신호로 죽으면 launchd가 10초 안에 다시 실행 (2026-12-16: SIGTERM으로 끈 서버가 약 10초 뒤 다시 뜸. 이때 uvicorn이 SIGTERM을 다시 일으켜 종료 코드 143이었음)
 - [x] SIGTERM은 종료 코드 0이라 다시 띄워지지 않음, SIGKILL은 137이라 다시 띄워짐. SIGTERM 때 mDNS 광고(`dns-sd`)도 정리됨 (2026-12-16, `--model fake --remote`로 확인)
 - [ ] 고친 서버로 서비스 다시 켠 뒤 `kill <pid>` → 다시 뜨지 않음, `kill -9 <pid>` → 10초 안에 다시 뜸
@@ -183,3 +183,19 @@ Mac에서 확인할 항목:
 - [ ] 노트북(다른 PC)에서도 같은 서버를 찾아 페어링, 두 기기가 `pair.sh --list`에 따로 보임
 - [x] 같은 PC가 다시 페어링하면 `pair --list`의 항목이 하나로 유지되고 이전 토큰은 401 (앱의 페어링 요청으로 가짜 서버에 세 번, `test_pairing.py`)
 - [ ] 실제 앱: 설정 창에서 같은 서버에 다시 페어링 → `settings.json`에 `server.deviceId`, Mac의 `pair.sh --list`에 PC가 한 줄
+
+## C# 추론 서버 (설계 §4.1, §7.1)
+
+자동 확인 (2026-12-16):
+- [x] 서버 테스트 23개 (`server/VoxtServer.Tests`): 실행별 토큰, 크기 제한(413·411), 잘못된 요청은 모델에 닿지 않음, 페어링 코드(만료·한 번만·5번 틀림·띄어쓰기), 기기 토큰과 다시 페어링, `pair --remove` 즉시 반영, 깨진 상태 파일, 상태 폴더 경로, WAV 형식·다시 표본화(12kHz가 접혀 들어오지 않음), mDNS 주소 고르기. 만료 확인·다시 읽기·다시 표본화의 저역 통과를 되돌리면 해당 테스트가 실패하는 것도 확인
+- [x] 앱 테스트 129개: 앱이 빌드 폴더의 `server\voxt-server.exe`(가짜 모델)를 띄워 받아쓰고, 끝나거나 다시 시작하면 프로세스가 남지 않음
+- [x] `--model fake`로 curl: 토큰 없이 401, 받아쓰기 json·text, 잘못된 language 400, 404·411·413의 오류 형식, `--remote`에서 페어링 → 기기 토큰 → 다시 페어링(같은 ID, 옛 토큰 401) → `pair --list`·`--remove` → 401
+- [x] 실제 모델: 데스크톱 CPU와 Mac WebGPU에서 13개 녹음을 받아쓰고 spike 결과와 비교 (`docs/DECISIONS.md` "C# 서버 구현에서 정한 것")
+- [x] Windows 서버의 mDNS 광고를 Mac(`dns-sd -B`, `-L`)에서 찾고 TXT(id, v, model)까지 읽음. 서버를 끄면 사라짐
+- [x] 첫 실행 내려받기 2.29GB, 도중에 서버를 죽이고 다시 띄우면 이어 받음, 해시 확인 뒤 준비됨. 받는 동안 `/health`에 `download`
+- [x] 특징 추출의 mel 필터·창이 transformers 값과 같음 (차이 4e-9)
+
+직접 확인할 것:
+- [ ] 이 PC 모드로 실제 voxt 실행: 첫 실행이면 트레이·설정 창에 "모델 받는 중 (x/2.3GB)" → 준비됨 (2.0, CPU) → 받아쓰기
+- [ ] Mac: 새 빌드로 `install.sh` 다시 실행 → 기존 페어링 그대로 연결, `/health`의 `device`가 `webgpu`, 로그인하지 않은 상태(재부팅 뒤)에서도
+- [ ] 노트북 CPU에서 2.0·nano 속도
