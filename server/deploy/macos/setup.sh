@@ -1,0 +1,55 @@
+#!/bin/sh
+# voxt 원격 서버를 GitHub Release에서 받아 Mac에 설치하거나 업데이트한다 (설계 §7.2). 저장소나 .NET이 필요 없다.
+#   curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh
+# 처음이면 서비스를 등록하고 바로 페어링 코드를 보여 준다. 다시 실행하면 새 버전으로 바꾸고 서비스를 다시 띄운다
+# (설정·토큰·페어링한 기기·모델은 그대로). sudo가 필요 없다 (예전 시스템 서비스를 지울 때만 한 번).
+#   VOXT_DIR      설치 폴더 (기본 ~/voxt-server)
+#   VOXT_RELEASE  받을 곳 (기본 최신 릴리스. 예: https://github.com/LOONACIA/voxt/releases/download/v0.1.0)
+set -eu
+
+OUT="${VOXT_DIR:-$HOME/voxt-server}"
+BASE="${VOXT_RELEASE:-https://github.com/LOONACIA/voxt/releases/latest/download}"
+ASSET="voxt-server-macos-arm64.tar.gz"
+LABEL="com.voxt.server"
+
+[ "$(uname -s)" = "Darwin" ] && [ "$(uname -m)" = "arm64" ] || { echo "Apple Silicon Mac에서만 설치합니다." >&2; exit 1; }
+[ "$(id -u)" -ne 0 ] || { echo "sudo 없이 일반 사용자로 실행하세요." >&2; exit 1; }
+
+FIRST=1
+[ -f "$HOME/Library/LaunchAgents/$LABEL.plist" ] || [ -f "/Library/LaunchDaemons/$LABEL.plist" ] && FIRST=0
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+echo "== 받는 중: $BASE/$ASSET"
+curl -fL --progress-bar -o "$TMP/$ASSET" "$BASE/$ASSET"
+curl -fsSL -o "$TMP/$ASSET.sha256" "$BASE/$ASSET.sha256"
+(cd "$TMP" && shasum -a 256 -c "$ASSET.sha256" >/dev/null) || { echo "받은 파일의 해시가 맞지 않습니다. 다시 실행하세요." >&2; exit 1; }
+
+# 돌고 있는 서버가 쓰는 파일을 덮어쓰지 않도록 옆 폴더에 푼 뒤 폴더째 바꾼다 (build.sh와 같다)
+rm -rf "$OUT.new"
+mkdir -p "$OUT.new"
+tar -xzf "$TMP/$ASSET" -C "$OUT.new"
+chmod +x "$OUT.new/voxt-server" "$OUT.new"/*.sh
+rm -rf "$OUT.old"
+[ ! -d "$OUT" ] || mv "$OUT" "$OUT.old"
+mv "$OUT.new" "$OUT"
+echo "   $OUT ($("$OUT/voxt-server" --version 2>/dev/null || echo '?'))"
+
+# 서비스 등록·다시 시작. 다시 실행해도 된다 (설정 파일은 그대로)
+sh "$OUT/install.sh"
+
+if ! launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+  echo
+  echo "Mac에 로그인하면 서버가 시작됩니다. 그 뒤 'sh $OUT/pair.sh'로 페어링 코드를 받으세요."
+elif [ "$FIRST" -eq 1 ]; then
+  echo
+  echo "== Windows PC 연결"
+  echo "voxt 설정 창 → 음성 인식 서버 → '원격 서버' → '찾기' → 이 Mac을 골라 '연결' → 아래 코드를 입력하세요."
+  echo "(다른 PC를 더 연결할 때: sh $OUT/pair.sh)"
+  # 서버가 상태 폴더를 만들 때까지 잠깐 기다린다. 모델을 받는 중에도 페어링은 된다
+  sleep 3
+  sh "$OUT/pair.sh" || echo "코드를 받지 못했습니다. 잠시 뒤 'sh $OUT/pair.sh'를 실행하세요."
+else
+  echo
+  echo "업데이트했습니다. 페어링한 PC는 그대로 연결됩니다."
+fi

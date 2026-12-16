@@ -17,7 +17,11 @@ if [ -n "${VOXT_TOKEN:-}" ]; then export VOXT_TOKEN; fi
 
 # --remote: mDNS로 LAN에 알리고 페어링한 기기를 받는다. 서버 ID·기기 목록은 ~/.config/voxt/ (설계 §6.7)
 # 모델은 처음 실행할 때 ~/.cache/voxt/models/로 받는다 (약 1.7GB)
-exec "$HERE/voxt-server" --remote \
+# 서버가 도는 동안 Mac이 잠들지 않게 한다 (sudo 없이: pmset 대신 caffeinate. 화면은 꺼져도 된다).
+# -w: exec 뒤 이 PID가 voxt-server가 되므로 서버가 끝나면 caffeinate도 끝난다. 신호는 서버가 직접 받는다
+/usr/bin/caffeinate -ims -w $$ &
+# VOXT_STATE_DIR: 서버 ID·기기 목록 폴더 (기본 ~/.config/voxt. 시험용 서버를 따로 띄울 때)
+exec "$HERE/voxt-server" --remote ${VOXT_STATE_DIR:+--state-dir "$VOXT_STATE_DIR"} \
   --name "${VOXT_NAME:-}" \
   --model "${VOXT_MODEL:-2.0}" \
   --device "${VOXT_DEVICE:-auto}" \
