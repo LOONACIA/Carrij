@@ -6,16 +6,18 @@
 //   dotnet run tools/preview.cs -- <출력 폴더> [장면...]
 //
 // 장면 (생략하면 전부):
-//   local    설정 창, 이 PC 서버. 세부 조정을 펼쳐 맨 아래까지
-//   remote   설정 창, 원격 서버에 연결해 둔 상태. 서버 카드를 펼친 모습
-//   pending  "원격 서버"를 골랐지만 아직 페어링하지 않은 상태
+//   local    설정 창, 이 PC 서버. 세부 조정과 고급을 펼쳐 맨 아래까지 (받은 모델 목록, 지우기 확인)
+//   remote   설정 창, 원격 서버에 연결해 둔 상태(모델 칸에서 서버의 모델을 고름). 서버 카드를 펼친 모습과 "연결 끊기" 확인
+//   pending  "원격 서버"를 골랐지만 아직 페어링하지 않은 상태, "명령 복사"를 누른 뒤(명령 두 줄과 남은 시간),
+//            찾은 서버에서 "연결"을 누른 뒤(짧은 명령과 코드 칸)
 //   status   설정 창 맨 위 카드의 서버 상태: 이 PC 서버가 모델을 받는 중, 준비됨, 오류
-//   choose   처음 실행에 이 PC에 모델이 없을 때: "어디서 받아쓸까요?" 대화 상자와 어둡게 덮인 설정 창, 고르지 않은 설정 창, 서버 카드의 받기 확인,
+//   choose   처음 실행에 이 PC에 모델이 없을 때: "어디서 받아쓸까요?" 대화 상자(이 PC를 고른 뒤 모델 고르기)와 어둡게 덮인 설정 창, 고르지 않은 설정 창, 서버 카드의 받기 확인,
 //            받는 중의 "그만 받기", 받다가 오류면 "다시 시도"
-//   update   새 버전: 맨 위 카드의 알림 줄(나옴·받는 중)과 세부 조정의 "버전" 줄
+//   update   새 버전: 맨 위 카드의 알림 줄(나옴·받는 중)과 고급의 "버전" 줄
 //   icon     exe·설치 파일 아이콘 voxt.ico(16~256px, 트레이의 대기 아이콘과 같은 그림)와 확인용 PNG.
 //            저장소의 app/Voxt/voxt.ico를 바꾸려면 만든 파일을 그 자리에 복사한다
 //   caption  제목 표시줄 단추의 올림·누름 (닫기 포함)
+//   combo    고르기 목록(ComboBox)을 펼친 모습 (팝업을 열지 않고 화면 밖 창에 옮겨 그림. 닫힌 모습은 local)
 //   tray     트레이 메뉴
 //   overlay  오버레이의 상태들 (녹음·받아쓰는 중·붙여넣음·안내·주의·오류). 테마와 관계없이 한 색이라 테마 이름이 붙지 않는다
 //   a11y     설정 창의 UI 자동화 트리(스크린리더가 읽는 이름·도움말)를 a11y.txt로
@@ -56,7 +58,7 @@ namespace Voxt;
 
 public static class Program
 {
-    private static readonly string[] AllScenes = ["local", "remote", "pending", "status", "choose", "update", "icon", "caption", "tray", "overlay", "a11y"];
+    private static readonly string[] AllScenes = ["local", "remote", "pending", "status", "choose", "update", "icon", "caption", "combo", "tray", "overlay", "a11y"];
     private static readonly string[] Themes = ["Light", "Dark"];
 
     [STAThread]
@@ -125,24 +127,64 @@ public static class Program
                 switch (scene)
                 {
                     case "local":
+                    {
                         Snap(page, File());
                         ((SettingExpander)w.FindName("Advanced")).IsExpanded = true;
+                        ((SettingExpander)w.FindName("Maintenance")).IsExpanded = true;
+                        await Settle(1500); // 받은 모델 확인 (미리보기에는 서버 실행 파일이 없어 실패) 뒤에 목록을 넣는다
+                        var f = BindingFlags.NonPublic | BindingFlags.Instance;
+                        var render = typeof(SettingsWindow).GetMethod("RenderInstalledModels", f)!;
+                        var models = new InstalledModels("2.0", [new("2.0", 2_290_000_000), new("nano", 610_000_000)]);
+                        render.Invoke(w, [models, null]);
                         await Settle();
                         page.ScrollToEnd();
                         await Settle();
                         Snap(page, File("advanced"));
+                        // "지우기"를 한 번 누른 뒤: 한 번 더 눌러 확인
+                        typeof(SettingsWindow).GetField("_confirmDelete", f)!.SetValue(w, "nano");
+                        render.Invoke(w, [models, null]);
+                        await Settle();
+                        page.ScrollToEnd();
+                        await Settle();
+                        Snap(page, File("delete"));
                         break;
+                    }
                     case "remote":
+                        // 원격 서버가 준비됨: 모델 칸에서 서버의 모델을 고른다
+                        SetServerStatus(w, new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "webgpu"));
+                        await Settle();
                         Snap(page, File());
                         ((SettingExpander)w.FindName("ServerCard")).IsExpanded = true;
                         await Settle();
                         Snap(page, File("expanded"));
+                        // "연결 끊기"를 한 번 누른 뒤: 한 번 더 눌러 확인
+                        var hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+                        typeof(SettingsWindow).GetField("_confirmDisconnect", hidden)!.SetValue(w, true);
+                        typeof(SettingsWindow).GetMethod("RenderServerList", hidden)!.Invoke(w, null);
+                        await Settle();
+                        Snap(page, File("disconnect"));
                         break;
                     case "pending":
+                    {
                         ((ComboBox)w.FindName("ServerKindCombo")).SelectedIndex = 1; // 원격 서버
                         await Settle();
                         Snap(page, File());
+                        // "명령 복사"를 누른 뒤: 기다리기는 돌리지 않고(실제 서버에 보내지 않게) 명령과 남은 시간만 보인다
+                        var f = BindingFlags.NonPublic | BindingFlags.Instance;
+                        var controller = (DictationController)typeof(SettingsWindow).GetField("_controller", f)!.GetValue(w)!;
+                        typeof(DictationController).GetField("<Invite>k__BackingField", f)!
+                            .SetValue(controller, new ServerInvite((_, _, _) => throw new InvalidOperationException()));
+                        typeof(SettingsWindow).GetField("_inviteOpen", f)!.SetValue(w, true);
+                        typeof(SettingsWindow).GetMethod("RenderInvite", f)!.Invoke(w, null);
+                        await Settle();
+                        Snap(page, File("invite"));
+                        // 찾은 서버에서 "연결"을 누른 뒤: 짧은 명령과 코드 칸 (위의 비밀값을 쓰므로 실제 서버에 보내지 않는다)
+                        typeof(SettingsWindow).GetField("_inviteOpen", f)!.SetValue(w, false);
+                        typeof(SettingsWindow).GetMethod("BeginPairing", f)!.Invoke(w, [new Uri("http://192.168.0.10:8765/"), "Mac"]);
+                        await Settle();
+                        Snap(page, File("pair"));
                         break;
+                    }
                     case "status":
                         // 서버를 띄우지 않고 ServerHost가 알리는 상태를 그대로 흉내 낸다 (앱의 StatusChanged 처리와 같은 순서)
                         (string Step, ServerStatus Status)[] steps =
@@ -162,13 +204,13 @@ public static class Program
                     {
                         // 미리보기 폴더에는 서버 실행 파일이 없어 model-status 대신 답을 넣는다 (받다 만 1.2GB가 남은 2.0)
                         var f = BindingFlags.NonPublic | BindingFlags.Instance;
-                        typeof(SettingsWindow).GetField("_localModel", f)!.SetValue(w, new LocalModelStatus("2.0", false, 1_200_000_000));
+                        typeof(SettingsWindow).GetField("_localModel", f)!.SetValue(w, new LocalModelStatus("2.0", false, 1_200_000_000, []));
                         typeof(SettingsWindow).GetField("_localModelKey", f)!.SetValue(w, "2.0|auto");
                         SetServerStatus(w, new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
                         await Settle();
                         Snap(page, File("first"));
                         // 대화 상자: 설정 창처럼 화면 밖에, 활성화 없이 (ShowDialog는 화면에 뜨고 멈추므로 Show)
-                        var dialog = new ServerChoiceDialog(theme == "Dark")
+                        var dialog = new ServerChoiceDialog(theme == "Dark", "2.0")
                         {
                             ShowActivated = false,
                             ShowInTaskbar = false,
@@ -176,10 +218,14 @@ public static class Program
                             Left = -10000,
                             Top = -10000,
                         };
-                        dialog.SetLocal("모델 2.0을 이 PC로 받습니다 (2.3GB, 처음 한 번).");
+                        dialog.SetModelText("2.0", "정확합니다. CPU가 넉넉한 데스크톱에 · 2.3GB 받기");
+                        dialog.SetModelText("nano", "가볍고 빠릅니다. 노트북에 · 이미 받아 둠, 바로 시작");
                         dialog.Show();
                         await Settle();
                         Snap((FrameworkElement)dialog.FindName("Root"), File("dialog"), w.Background);
+                        dialog.ShowModelStep(); // "이 PC에서"를 누른 뒤: 받을 모델 고르기
+                        await Settle();
+                        Snap((FrameworkElement)dialog.FindName("Root"), File("dialog-model"), w.Background);
                         dialog.Close();
                         // 대화 상자 뒤에 어둡게 덮인 설정 창
                         var dim = (FrameworkElement)w.FindName("Dim");
@@ -215,7 +261,7 @@ public static class Program
                         await Settle();
                         Snap(page, File("available"));
                         SetUpdate(w, UpdatePhase.Downloading, "0.2.0", 42);
-                        ((SettingExpander)w.FindName("Advanced")).IsExpanded = true;
+                        ((SettingExpander)w.FindName("Maintenance")).IsExpanded = true;
                         await Settle();
                         page.ScrollToEnd();
                         await Settle();
@@ -223,6 +269,9 @@ public static class Program
                         break;
                     case "caption":
                         Caption(w, outDir, theme);
+                        break;
+                    case "combo":
+                        await Combo(w, outDir, theme);
                         break;
                     case "a11y":
                         System.IO.File.WriteAllText(Path.Combine(outDir, "a11y.txt"), DumpAutomation(w), Encoding.UTF8);
@@ -408,6 +457,41 @@ public static class Program
         Part<FrameworkElement>(close, "Shade").Opacity = 0.2;
         Part<TextBlock>(close, "Glyph").RenderTransform = new ScaleTransform(0.85, 0.85);
         Snap(bar, Path.Combine(outDir, $"caption-pressed-{theme}.png"));
+    }
+
+    /// <summary>
+    /// 고르기 목록을 펼친 모습. 팝업을 열면 사용자 화면에 뜨므로(팝업은 화면 안으로 옮겨진다)
+    /// 열지 않고 팝업의 내용을 화면 밖 창으로 옮겨 그린다. 가리킨 항목(마우스 올림)은 두 번째 항목에 둔다.
+    /// </summary>
+    private static async Task Combo(SettingsWindow w, string outDir, string theme)
+    {
+        var kind = (ComboBox)w.FindName("ServerKindCombo");
+
+        var popup = (System.Windows.Controls.Primitives.Popup)kind.Template.FindName("PART_Popup", kind);
+        var list = (FrameworkElement)popup.Child;
+        popup.Child = null;
+        var host = new Window
+        {
+            WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false,
+            ShowActivated = false, Left = -20000, Top = -20000, SizeToContent = SizeToContent.WidthAndHeight,
+            Content = new Border { Padding = new Thickness(0), Child = list, Width = kind.ActualWidth + 20 },
+        };
+        host.Resources.MergedDictionaries.Add(w.Resources);
+        host.Show();
+        try
+        {
+            await Settle();
+            var items = kind.Items.OfType<ComboBoxItem>().ToList();
+            typeof(ComboBoxItem).GetProperty("IsHighlighted")!.SetValue(items[^1], true);
+            await Settle();
+            Snap((FrameworkElement)host.Content, Path.Combine(outDir, $"combo-open-{theme}.png"), (Brush)w.FindResource("PaperDesk"));
+        }
+        finally
+        {
+            ((Border)host.Content).Child = null;
+            host.Close();
+            popup.Child = list;
+        }
     }
 
     /// <summary>스크린리더가 보는 컨트롤 트리: 종류, 이름, 도움말, 키보드 포커스, 값.</summary>
