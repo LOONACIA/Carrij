@@ -6,7 +6,7 @@
 
 - 아이보리 종이(어두운 테마는 밤의 수첩)에 잉크 글자, 빨강은 타자기 리본
 - 색은 `UI/Paper.cs`가 창 리소스에 넣는다 (`PaperDesk`·`PaperSheet`·`Ink`·`InkSoft`·`InkFaint`·`Ribbon`·`Danger` 등, Fluent 기본 키도 덮어씀). XAML에서는 `DynamicResource`로만 가리킨다 (테마가 바뀌면 다시 넣으므로)
-- 공용 스타일은 `UI/PaperStyles.xaml` (종이 `Sheet`, 잉크 단추 `InkButton`, 선택지 `Segment`, 키캡, 포커스 테두리). 새 창도 이것을 합쳐 쓴다
+- 공용 스타일은 `UI/PaperStyles.xaml` (종이 `Sheet`, 잉크 단추 `InkButton`, 선택지 `Segment`, 고르기 목록 `PaperCombo`(합친 창의 ComboBox에 저절로), 키캡, 포커스 테두리). 새 창도 이것을 합쳐 쓴다
 - 글꼴: 본문 Segoe UI·맑은 고딕, 제목은 세리프(`Serif`), 작은 머리글·숫자는 타자기(`Typewriter`)
 
 ## 색
