@@ -88,8 +88,8 @@ sudo pmset -a sleep 0 disksleep 0 autorestart 1
 
 . "$CONFIG"
 echo
-echo "완료. 상태 확인: curl -H \"Authorization: Bearer \$VOXT_TOKEN\" http://127.0.0.1:${VOXT_PORT}/health"
+echo "완료. 상태 확인: . $CONFIG && curl -H \"Authorization: Bearer \$VOXT_TOKEN\" http://127.0.0.1:${VOXT_PORT}/health"
 echo "로그: $LOG"
 echo
 echo "Windows PC 연결: 이 Mac에서 'sh $HERE/pair.sh'를 실행해 코드를 받고,"
-echo "voxt 설정 창의 '음성 인식 서버' → '바꾸기'에서 이 Mac을 골라 코드를 입력한다."
+echo "voxt 설정 창의 '음성 인식 서버'에서 '원격 서버' → '찾기' → 이 Mac을 골라 '연결' → 코드를 입력한다."

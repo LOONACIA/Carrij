@@ -22,7 +22,7 @@ chmod +x "$OUT.new/voxt-server" "$OUT.new"/*.sh
 rm -rf "$OUT.old"
 [ ! -d "$OUT" ] || mv "$OUT" "$OUT.old"
 mv "$OUT.new" "$OUT"
-rm -rf "$OUT.old"
+# $OUT.old는 다음 빌드 때 지운다: 돌고 있는 서버가 다시 시작하기 전까지 거기서 라이브러리를 더 읽을 수 있다
 
 echo "빌드했습니다: $OUT ($("$OUT/voxt-server" --version))"
 if [ -f /Library/LaunchDaemons/com.voxt.server.plist ] && grep -q "$OUT/run-server.sh" /Library/LaunchDaemons/com.voxt.server.plist; then

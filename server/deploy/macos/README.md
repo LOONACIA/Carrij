@@ -23,6 +23,7 @@ Windows의 voxt는 녹음을 이 서버로 보내 텍스트를 받는다.
      dotnet publish server/VoxtServer -c Release -r osx-arm64 --self-contained -o out/voxt-server-osx
      scp -r out/voxt-server-osx <mac>:voxt-server
      ```
+     처음 한 번의 방법이다. 이미 `~/voxt-server`가 있으면 그 안에 폴더째 들어가므로, 업데이트는 Mac에서 `build.sh`로 하거나 Mac의 폴더를 먼저 지운다
    - 이 폴더에 `voxt-server`와 라이브러리, 아래 스크립트(`install.sh`, `pair.sh`, `run-server.sh`, `uninstall.sh`)가 함께 있다
 
 ## 2. 서비스 설치
