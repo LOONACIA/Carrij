@@ -5,8 +5,12 @@
 # (설정·토큰·페어링한 기기·모델은 그대로). sudo가 필요 없다 (예전 시스템 서비스를 지울 때만 한 번).
 #   VOXT_DIR      설치 폴더 (기본 ~/voxt-server)
 #   VOXT_RELEASE  받을 곳 (기본 최신 릴리스. 예: https://github.com/LOONACIA/voxt/releases/download/v0.1.0)
+#   VOXT_MODEL    서버가 쓸 모델 (2.0|nano). PC의 voxt가 복사해 준 명령에 들어 있다. 나중에는 PC 설정 창의 모델 칸에서 바꾼다
+#   VOXT_PAIR     PC의 voxt가 복사해 준 명령에 든 비밀값. 있으면 코드 없이 그 PC와 연결한다 (설계 §6.7)
+#                 예: curl -fsSL …/voxt-server-setup.sh | VOXT_PAIR=… sh
 set -eu
 
+PAIR="${VOXT_PAIR:-}"
 OUT="${VOXT_DIR:-$HOME/voxt-server}"
 BASE="${VOXT_RELEASE:-https://github.com/LOONACIA/voxt/releases/latest/download}"
 ASSET="voxt-server-macos-arm64.tar.gz"
@@ -35,16 +39,28 @@ rm -rf "$OUT.old"
 mv "$OUT.new" "$OUT"
 echo "   $OUT ($("$OUT/voxt-server" --version 2>/dev/null || echo '?'))"
 
+# 고른 모델은 서비스가 (다시) 뜨기 전에 정해 둔다: 다른 모델을 먼저 받지 않게
+if [ -n "${VOXT_MODEL:-}" ]; then
+  "$OUT/voxt-server" set-model "$VOXT_MODEL" || echo "모델을 정하지 못했습니다 ($VOXT_MODEL). PC 설정 창의 모델 칸에서 고르세요."
+fi
+
 # 서비스 등록·다시 시작. 다시 실행해도 된다 (설정 파일은 그대로)
 sh "$OUT/install.sh"
 
-if ! launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
+if [ -n "$PAIR" ]; then
+  # PC가 같은 네트워크에서 이 서버를 찾아 저절로 연결한다. 서비스가 아직 안 떴어도 열어 둘 수 있다 (상태 폴더의 파일)
+  echo
+  echo "== Windows PC 연결"
+  launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1 || echo "Mac에 로그인하면 서버가 시작되고, 그때 PC가 연결합니다."
+  sh "$OUT/pair.sh" --accept "$PAIR" || echo "연결하지 못했습니다. PC의 voxt 설정 창에서 명령을 다시 복사해 실행하세요."
+elif ! launchctl print "gui/$(id -u)/$LABEL" >/dev/null 2>&1; then
   echo
   echo "Mac에 로그인하면 서버가 시작됩니다. 그 뒤 'sh $OUT/pair.sh'로 페어링 코드를 받으세요."
 elif [ "$FIRST" -eq 1 ]; then
   echo
   echo "== Windows PC 연결"
   echo "voxt 설정 창 → 음성 인식 서버 → '원격 서버' → '찾기' → 이 Mac을 골라 '연결' → 아래 코드를 입력하세요."
+  echo "(그 화면의 명령 'pair.sh --accept …'을 새 터미널에 붙여 넣어도 됩니다)"
   echo "(다른 PC를 더 연결할 때: sh $OUT/pair.sh)"
   # 서버가 상태 폴더를 만들 때까지 잠깐 기다린다. 모델을 받는 중에도 페어링은 된다
   sleep 3

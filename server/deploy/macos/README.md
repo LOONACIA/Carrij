@@ -11,7 +11,8 @@ Mac의 터미널(또는 SSH)에 붙여 넣는다:
 curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh
 ```
 
-최신 릴리스의 서버를 `~/voxt-server`에 받고 아래 "2. 서비스 설치"를 한 뒤, 처음이면 바로 페어링 코드를 보여 준다(→ "3. Windows 연결"의 2번부터). 비밀번호를 묻지 않고, .NET이나 저장소도 필요 없다.
+PC의 voxt 설정 창(음성 인식 서버 → 원격 서버 → **명령 복사**)이 이 명령에 일회용 값(`VOXT_PAIR=…`)을 붙여 준다. 그 명령을 붙여 넣으면 설치가 끝난 뒤 PC가 저절로 연결된다 (코드 없음, 30분 유효).
+값 없이 실행하면 최신 릴리스의 서버를 `~/voxt-server`에 받고 아래 "2. 서비스 설치"를 한 뒤, 처음이면 바로 페어링 코드를 보여 준다(→ "3. Windows 연결"의 2번부터). 비밀번호를 묻지 않고, .NET이나 저장소도 필요 없다.
 같은 명령을 다시 실행하면 새 버전으로 바꾸고 서비스를 다시 띄운다. 설정·토큰·페어링한 PC·모델은 그대로다.
 
 나머지는 직접 빌드하거나 무엇을 하는지 보고 싶을 때의 단계별 설명이다.
@@ -64,6 +65,8 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 # "status":"ready", "device":"webgpu" (GPU를 못 쓰면 "cpu")
 ```
 
+모델은 PC의 voxt 설정 창 모델 칸에서 바꾼다 (서버가 받아 다시 불러오고, 고른 것은 `~/.config/voxt/server.json`에 남는다). `server.env`의 `VOXT_MODEL`은 처음 값이고, 터미널에서는 `~/voxt-server/voxt-server set-model nano` 뒤 다시 시작한다. 쓰지 않는 모델은 설정 창의 고급 → "받은 모델"에서 지운다.
+
 장치는 기본값(`auto`)이면 인코더를 GPU(WebGPU, Metal)에서, 디코더를 CPU에서 돌린다. 바꾸려면 `server.env`의 `VOXT_DEVICE`(`webgpu`, `cpu`)를 고치고 다시 시작한다 (`launchctl kickstart -k gui/$(id -u)/com.voxt.server`).
 
 예전 Python 서버를 쓰던 Mac이면 새 폴더에서 `install.sh`를 다시 실행하면 된다. `server.env`, 서버 ID와 페어링한 기기(`~/.config/voxt/`)는 그대로 쓰므로 PC를 다시 페어링하지 않아도 된다. 예전 저장소 폴더와 Hugging Face 캐시(`~/.cache/huggingface/`)는 지워도 된다.
@@ -71,6 +74,8 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 ## 3. Windows 연결 (페어링)
 
 서버는 같은 네트워크에 mDNS(`_voxt._tcp`)로 자신을 알린다. PC마다 한 번 페어링하면 그 PC 전용 토큰이 저장된다.
+
+가장 쉬운 방법: PC의 voxt 설정 창 → 음성 인식 서버 → "원격 서버" → 찾은 목록에서 이 Mac을 골라 **연결** → 그 화면의 명령(`sh ~/voxt-server/pair.sh --accept …`)을 복사해 Mac에 붙여 넣는다. PC가 저절로 연결한다. 아래는 코드로 하는 방법이다 (같은 화면에 입력한다).
 
 1. Mac에서 코드를 받는다 (SSH로 접속해서 해도 된다):
    ```sh

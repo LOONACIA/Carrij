@@ -32,6 +32,7 @@ if [ ! -f "$CONFIG" ]; then
   cat > "$CONFIG" <<CONF
 # voxt 원격 서버 설정. 바꾼 뒤: launchctl kickstart -k gui/\$(id -u)/$LABEL
 VOXT_TOKEN=$(openssl rand -hex 24)
+# 처음 쓸 모델. 그 뒤로는 PC의 voxt 설정 창 모델 칸(또는 voxt-server set-model)에서 고른 것이 앞선다
 VOXT_MODEL=2.0
 # 같은 네트워크에 보일 이름. 비우면 컴퓨터 이름
 VOXT_NAME=
@@ -114,5 +115,5 @@ fi
 echo "로그: $LOG"
 echo "Mac이 정전 뒤 저절로 켜지게 하려면 (선택, sudo): sudo pmset -a autorestart 1"
 echo
-echo "Windows PC 연결: 이 Mac에서 'sh $HERE/pair.sh'를 실행해 코드를 받고,"
-echo "voxt 설정 창의 '음성 인식 서버'에서 '원격 서버' → '찾기' → 이 Mac을 골라 '연결' → 코드를 입력한다."
+echo "Windows PC 연결: voxt 설정 창의 '음성 인식 서버'에서 '원격 서버' → '찾기' → 이 Mac을 골라 '연결'."
+echo "그 화면의 명령(sh $HERE/pair.sh --accept …)을 이 Mac 터미널에 붙여 넣거나, 'sh $HERE/pair.sh'가 보여 주는 코드를 입력한다."
