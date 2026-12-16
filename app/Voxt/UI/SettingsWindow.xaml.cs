@@ -18,7 +18,7 @@ namespace Voxt.UI;
 internal partial class SettingsWindow : Window
 {
     private const string HoldTapHint = "누른 채 말하고 떼면 끝 · 짧게 눌렀다 떼면 다시 누를 때까지 받아쓰기";
-    private const string NoHookHint = "단축키가 등록되지 않아 지금은 받아쓸 수 없습니다 · '다시 등록'을 눌러 보세요";
+    private const string NoHookHint = "단축키가 등록되지 않아 받아쓸 수 없습니다 · '다시 등록'을 눌러 보세요";
 
     private readonly SettingsService _service;
     private readonly DictationController _controller;
@@ -284,10 +284,10 @@ internal partial class SettingsWindow : Window
         ServerDot.SetResourceReference(Shape.FillProperty, state switch
         {
             ServerState.Ready => "SystemFillColorSuccessBrush",
-            ServerState.Error => "SystemFillColorCriticalBrush",
+            ServerState.Error => "Danger",
             _ => "SystemFillColorCautionBrush",
         });
-        if (state == ServerState.Error) ServerStatus.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
+        if (state == ServerState.Error) ServerStatus.SetResourceReference(ForegroundProperty, "Danger");
         else ServerStatus.ClearValue(ForegroundProperty);
         RefreshServerCard();
     }
@@ -435,9 +435,7 @@ internal partial class SettingsWindow : Window
     /// <param name="transient">true면 잠시 뒤 기본 안내(누르는 방식)로 돌아간다.</param>
     private void ShowHotkeyHint(string text, bool error = false, bool transient = true)
     {
-        HotkeyHint.Text = text;
-        if (error) HotkeyHint.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
-        else HotkeyHint.ClearValue(ForegroundProperty); // 스타일의 테마 색으로
+        SetHint(HotkeyHint, text, error ? HintTone.Error : HintTone.Normal);
         _hintReset.Stop();
         if (transient) _hintReset.Start();
     }
@@ -523,15 +521,37 @@ internal partial class SettingsWindow : Window
     {
         var chosen = Settings.Microphone;
         bool fallback = chosen.Id is not null && AudioDevices.Resolve(chosen, _activeMics) is null;
-        ShowMicHint(fallback ? $"고른 마이크({chosen.Name ?? "알 수 없는 장치"})가 연결돼 있지 않아 Windows 기본 마이크로 녹음합니다." : "",
+        ShowMicHint(fallback ? $"고른 마이크({chosen.Name ?? "알 수 없는 장치"})가 연결돼 있지 않아 기본 마이크로 녹음합니다" : "",
             warning: fallback);
     }
 
-    private void ShowMicHint(string text, bool warning = false)
+    private void ShowMicHint(string text, bool warning = false) => SetHint(MicHint, text, warning ? HintTone.Warning : HintTone.Normal);
+
+    private enum HintTone { Normal, Warning, Error }
+
+    /// <summary>
+    /// 안내 줄에 글을 쓴다. 경고·오류는 색만이 아니라 앞에 아이콘을 붙여 구분한다
+    /// (빨강은 고른 것·녹음에도 쓰이므로 색만으로는 오류인지 알기 어렵다).
+    /// </summary>
+    private void SetHint(TextBlock hint, string text, HintTone tone)
     {
-        MicHint.Text = text;
-        if (warning) MicHint.SetResourceReference(ForegroundProperty, "InkAmber");
-        else MicHint.ClearValue(ForegroundProperty);
+        if (tone == HintTone.Normal || text.Length == 0)
+        {
+            hint.Text = text;
+            hint.ClearValue(ForegroundProperty); // 스타일의 테마 색으로
+            hint.ClearValue(VisibilityProperty); // 비면 숨기는 Caption 스타일에 맡긴다
+            return;
+        }
+        hint.SetResourceReference(ForegroundProperty, tone == HintTone.Error ? "Danger" : "InkAmber");
+        hint.Inlines.Clear();
+        hint.Inlines.Add(new System.Windows.Documents.Run(tone == HintTone.Error ? "\uE783" : "\uE7BA")
+        {
+            FontFamily = (System.Windows.Media.FontFamily)FindResource("Icons"),
+            BaselineAlignment = BaselineAlignment.Center,
+        });
+        hint.Inlines.Add(new System.Windows.Documents.Run("  " + text));
+        // Inlines로 채우면 Text 속성은 비어 있는 채라 Caption 스타일이 숨겨 버리므로 직접 보이게 한다
+        hint.Visibility = Visibility.Visible;
     }
 
     private const int MicTickCount = 48;

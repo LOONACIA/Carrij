@@ -152,9 +152,9 @@
                                     </Setter.Value>
                                 </Setter>
                             </Trigger>
+                            <!-- 펼친 상태(서버 '닫기' 등)는 눌린 종이로만: 빨강은 녹음과 고른 것, 오류에만 쓴다 -->
                             <Trigger Property="ToggleButton.IsChecked" Value="True">
-                                <Setter Property="Foreground" Value="{DynamicResource Ribbon}" />
-                                <Setter Property="BorderBrush" Value="{DynamicResource Ribbon}" />
+                                <Setter TargetName="Face" Property="Background" Value="{DynamicResource PaperSheetPressed}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45" />
@@ -163,6 +163,16 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- 녹음하는 동안 빨간 리본색 (마이크 테스트: 오버레이의 녹음 점과 같은 뜻) -->
+        <Style x:Key="RecordButton" TargetType="ToggleButton" BasedOn="{StaticResource InkButton}">
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Ribbon}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Ribbon}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- ───────── 설정 한 줄: 종이 위의 줄, 아래에 연한 괘선 ───────── -->
@@ -437,7 +447,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ComboBox x:Name="MicCombo" />
-                            <ToggleButton x:Name="MicTestButton" Style="{StaticResource InkButton}" Grid.Column="1" Content="테스트"
+                            <ToggleButton x:Name="MicTestButton" Style="{StaticResource RecordButton}" Grid.Column="1" Content="테스트"
                                           MinWidth="80" Margin="10,0,0,0" />
                         </Grid>
                         <!-- 음량: 자의 눈금처럼, 소리가 큰 만큼 빨간 잉크로 채운다 -->

@@ -311,9 +311,7 @@ internal partial class SettingsWindow
 
     private void ShowPairHint(string text, bool error = false)
     {
-        PairHint.Text = text;
-        if (error) PairHint.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
-        else PairHint.ClearValue(ForegroundProperty);
+        SetHint(PairHint, text, error ? HintTone.Error : HintTone.Normal);
     }
 
     /// <summary>코드 6자리를 타자기 키로 그린다. 입력 칸에 포커스가 있으면 다음 칸 테를 빨갛게.</summary>
