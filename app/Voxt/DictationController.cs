@@ -305,7 +305,6 @@ internal sealed class DictationController : IDisposable
     /// <summary>모델을 바꿀 수 없으면 그 이유.</summary>
     public string? ModelLockReason()
     {
-        if (IsRemote) return "원격 서버를 쓰는 중이라 바꿀 수 없음";
         if (_recording || _machine.Phase != HotkeyPhase.Idle) return "받아쓰는 중에는 바꿀 수 없음";
         return null;
     }
@@ -319,6 +318,7 @@ internal sealed class DictationController : IDisposable
             return;
         }
         if (string.Equals(model, _settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
+        if (IsRemote) return; // 원격 서버의 모델은 SetRemoteModelAsync로 (이 PC의 서버를 다시 띄우지 않는다)
         Log.Info($"모델 전환: {_settings.Server.Model} → {model}");
         _settingsService.Set(["server", "model"], model, s => s.Server.Model = model);
         if (!_settings.Server.RunLocal) return; // 서버를 고르기 전: 받을 모델만 바꾼다 (설정 창이 크기를 다시 보인다)
@@ -327,13 +327,151 @@ internal sealed class DictationController : IDisposable
         _server.Restart();
     }
 
+    // ---- 원격 서버의 모델, 받은 모델 지우기 (설계 §6.7) ----
+
+    private ServerEndpoint? RemoteEndpoint()
+    {
+        if (!IsRemote) return null;
+        if (_server.Endpoint is { } current) return current;
+        return ServerDiscovery.ParseAddress(_settings.Server.Url!) is { } uri ? new ServerEndpoint(uri, _settings.Server.Token) : null;
+    }
+
+    /// <summary>원격 서버가 쓸 모델을 바꾼다 (그 서버를 쓰는 모든 PC에 적용). 서버가 받고 불러오는 동안은 "로딩 중"으로 보인다.</summary>
+    public async Task SetRemoteModelAsync(string model, CancellationToken ct)
+    {
+        var endpoint = RemoteEndpoint() ?? throw new InvalidOperationException("원격 서버에 연결돼 있지 않습니다.");
+        Log.Info($"원격 서버의 모델 바꾸기: {model}");
+        await _client.SetModelAsync(endpoint, model, ct);
+        _readyAnnounced = false; // 준비되면 다시 알린다
+    }
+
+    /// <summary>받아 둔 모델: 원격이면 그 서버에, 아니면 이 PC에 (서버 실행 파일로) 묻는다. Current는 지금 쓰는 모델 (지울 수 없음).</summary>
+    public async Task<InstalledModels?> ListModelsAsync(CancellationToken ct)
+    {
+        if (RemoteEndpoint() is { } endpoint) return await _client.ListModelsAsync(endpoint, ct);
+        var local = await ServerHost.QueryLocalModelAsync(_settings.Server, ct);
+        return local is null ? null : new InstalledModels(_settings.Server.RunLocal ? _settings.Server.Model : null, local.Installed);
+    }
+
+    public async Task DeleteModelAsync(string model, CancellationToken ct)
+    {
+        if (RemoteEndpoint() is { } endpoint)
+        {
+            await _client.DeleteModelAsync(endpoint, model, ct);
+            return;
+        }
+        if (_settings.Server.RunLocal && string.Equals(model, _settings.Server.Model, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("지금 쓰는 모델은 지울 수 없습니다. 다른 모델로 바꾼 뒤 지우세요.");
+        await ServerHost.DeleteLocalModelAsync(_settings.Server, model);
+    }
+
+    /// <summary>이 PC에 받을 모델만 정한다 (서버는 다시 띄우지 않음). 원격을 쓰는 중이거나 아직 고르기 전에 받기 확인에서 고를 때.</summary>
+    public void ChooseLocalModel(string model)
+    {
+        if (string.Equals(model, _settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
+        _settingsService.Set(["server", "model"], model, s => s.Server.Model = model);
+    }
+
     /// <summary>서버를 바꿀 수 없는 이유. 녹음·변환 중이면 막는다 (끝나기 전에 서버가 바뀌면 결과를 잃는다).</summary>
     public string? ServerLockReason() =>
         _recording || _machine.Phase != HotkeyPhase.Idle ? "받아쓰는 중에는 바꿀 수 없음" : null;
 
+    /// <summary>
+    /// 기억해 둔 원격 서버에 저장된 토큰으로 다시 붙어 본다 (코드 없이). 서버가 토큰을 받으면 연결하고 true.
+    /// 서버가 이 PC를 목록에서 지웠으면(401) 기억을 지우고 false: 그때만 페어링한다.
+    /// </summary>
+    /// <param name="baseUri">찾은 주소 (기억한 주소에서 바뀌었을 수 있다). null이면 기억한 주소.</param>
+    public async Task<bool> ReconnectRememberedAsync(Uri? baseUri, CancellationToken ct)
+    {
+        if (_settings.Server.Remembered is not { Token: { Length: > 0 } token } r) return false;
+        var uri = baseUri ?? (r.Url is { } u ? ServerDiscovery.ParseAddress(u) : null);
+        if (uri is null) return false;
+        ServerHealth health;
+        try
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(TimeSpan.FromSeconds(5));
+            health = await _client.GetHealthAsync(new ServerEndpoint(uri, token), cts.Token);
+        }
+        catch (ServerRejectedException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            Log.Info($"기억한 원격 서버가 이 PC의 토큰을 받지 않음 (연결 해제됨): {r.Name ?? r.Url}");
+            ServerConnection.Forget(_settingsService);
+            return false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            if (ct.IsCancellationRequested) throw;
+            Log.Info($"기억한 원격 서버에 다시 붙지 못함: {r.Name ?? r.Url}: {ex.Message}");
+            return false;
+        }
+        Log.Info($"기억한 원격 서버에 코드 없이 다시 연결: {r.Name ?? r.Url} ({uri})");
+        UseServer(uri.GetLeftPart(UriPartial.Authority), token, r.Id ?? health.ServerId, r.Name ?? health.ServerName);
+        return true;
+    }
+
     /// <summary>원격 서버에 페어링 코드를 보내 이 기기 토큰을 받는다 (설계 §6.7).</summary>
     public Task<PairResult> PairAsync(Uri baseUri, string code, CancellationToken ct) =>
         _client.PairAsync(baseUri, code, Environment.MachineName, _settings.Server.DeviceId, ct);
+
+    /// <summary>
+    /// 명령으로 연결하기(<see cref="ServerInvite"/>)를 기다리는 중이면 그것. 설정 창을 닫아도 계속 기다린다
+    /// (Mac에서 설치가 끝나기까지 몇 분 걸린다).
+    /// </summary>
+    public ServerInvite? Invite { get; private set; }
+
+    /// <summary>명령으로 연결하기가 시작·끝났을 때. 끝났으면 <see cref="LastInviteServer"/>에 연결한 서버 이름 (만료·취소면 null).</summary>
+    public event Action? InviteChanged;
+
+    public string? LastInviteServer { get; private set; }
+
+    /// <summary>비밀값을 만들어 기다리기 시작한다. 기다리는 중이면 그것을 그대로 (명령을 다시 복사해도 같은 값).</summary>
+    /// <param name="target">코드 입력 화면을 연 서버: 찾기에 보이지 않아도 이 주소에는 매번 보내 본다.</param>
+    public ServerInvite StartInvite(Uri? target = null, string? targetName = null)
+    {
+        if (Invite is { Expired: false } current)
+        {
+            if (target is not null) current.AddTarget(target, targetName ?? target.Host);
+            return current;
+        }
+        Invite?.Cancel();
+        var invite = Invite = new ServerInvite(PairAsync);
+        if (target is not null) invite.AddTarget(target, targetName ?? target.Host);
+        LastInviteServer = null;
+        Log.Info("명령으로 연결: 기다리기 시작");
+        InviteChanged?.Invoke();
+        _ = RunInviteAsync(invite);
+        return invite;
+    }
+
+    public void CancelInvite()
+    {
+        if (Invite is null) return;
+        Invite.Cancel();
+        Invite = null;
+        LastInviteServer = null; // 취소를 "연결됨"으로 읽지 않게
+        Log.Info("명령으로 연결: 취소");
+        InviteChanged?.Invoke();
+    }
+
+    private async Task RunInviteAsync(ServerInvite invite)
+    {
+        var paired = await invite.RunAsync();
+        if (Invite != invite) return; // 취소했거나 새로 시작했다
+        if (paired is { } p)
+        {
+            // 토큰은 이미 받았다. 받아쓰는 중이면 끝난 뒤에 바꾼다 (녹음 중 서버를 바꾸지 않게)
+            while (ServerLockReason() is not null) await Task.Delay(500);
+            var name = p.Result.ServerName ?? p.Name;
+            Log.Info($"명령으로 연결: 페어링 완료: {name} ({p.BaseUri})");
+            UseServer(p.BaseUri.GetLeftPart(UriPartial.Authority), p.Result.Token, p.Result.ServerId, name, p.Result.DeviceId);
+            LastInviteServer = name;
+            _tray.ShowNotice("원격 서버에 연결했습니다", $"{name}에서 받아씁니다.");
+        }
+        else Log.Info("명령으로 연결: 만료");
+        Invite = null;
+        InviteChanged?.Invoke();
+    }
 
     /// <summary>
     /// 연결할 서버를 바꾸고 서버 관리를 다시 시작한다. <paramref name="url"/>이 null이면 이 PC에서 실행(로컬 모드).
@@ -342,14 +480,7 @@ internal sealed class DictationController : IDisposable
     public void UseServer(string? url, string? token, string? id, string? name, string? deviceId = null)
     {
         Log.Info(url is null ? "서버 연결: 이 PC에서 실행" : $"서버 연결: {name ?? url} ({url})");
-        // 이 PC를 고른 것은 모델을 받는 데 동의한 것 (설정 창이 크기를 보이고 물은 뒤에 부른다)
-        if (url is null && !_settings.Server.RunLocal) _settingsService.Set(["server", "runLocal"], true, s => s.Server.RunLocal = true);
-        _settingsService.Set(["server", "url"], url, s => s.Server.Url = url);
-        _settingsService.Set(["server", "token"], token, s => s.Server.Token = token);
-        _settingsService.Set(["server", "id"], id, s => s.Server.Id = id);
-        _settingsService.Set(["server", "name"], name, s => s.Server.Name = name);
-        if (deviceId is not null) _settingsService.Set(["server", "deviceId"], deviceId, s => s.Server.DeviceId = deviceId);
-        _settingsService.Flush(); // 토큰을 잃지 않게 바로 저장
+        ServerConnection.Connect(_settingsService, url, token, id, name, deviceId); // 원격 → 이 PC면 원격 연결은 기억해 둔다
         _readyAnnounced = false; // 준비되면 알린다
         _server.Restart();
     }
@@ -458,10 +589,46 @@ internal sealed class DictationController : IDisposable
         _server.Restart();
     }
 
+    /// <summary>원격 서버가 이 PC의 토큰을 받지 않는다 (서버에서 연결을 해제함).</summary>
+    public bool IsRevoked => IsRemote && _server.Status.Revoked;
+
+    /// <summary>
+    /// "연결 끊기": 원격 서버에서 이 PC의 페어링을 지우고(되면) 이 PC의 주소·토큰도 지워 고르기 전 상태로.
+    /// 돌려주는 값은 서버 쪽 결과: Removed(지움·이미 해제), Outdated(옛 서버라 이 PC에서만 잊음), Unreachable(서버에 닿지 못해 이 PC에서만 잊음).
+    /// </summary>
+    public async Task<UnpairOutcome> DisconnectAsync(CancellationToken ct)
+    {
+        if (RemoteEndpoint() is not { } endpoint) return UnpairOutcome.Removed;
+        var name = _settings.Server.Name ?? _settings.Server.Url;
+        UnpairOutcome outcome;
+        try
+        {
+            outcome = await _client.UnpairAsync(endpoint, ct) ? UnpairOutcome.Removed : UnpairOutcome.Outdated;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            Log.Warn($"원격 서버에서 페어링을 지우지 못함 ({name}): {TranscriptionClient.DescribeError(ex)}");
+            outcome = UnpairOutcome.Unreachable;
+        }
+        Log.Info($"원격 서버 연결 끊기: {name} ({outcome})");
+        ServerConnection.Disconnect(_settingsService);
+        _readyAnnounced = false;
+        _server.Restart();
+        return outcome;
+    }
+
     /// <summary>"그만 받기": 이 PC의 서버를 멈추고 고르기 전 상태로. 받다 만 모델 파일은 남아 다음에 이어 받는다.</summary>
     public void StopLocal()
     {
         if (IsRemote) return;
+        // 원격 서버에서 이 PC로 바꿨다가 그만두면 그 원격 서버로 되돌린다
+        if (_settings.Server.Remembered is { } previous && ServerConnection.RestoreRemembered(_settingsService))
+        {
+            Log.Info($"이 PC 서버 멈춤 (모델 받기 그만) → 이전 원격 서버로: {previous.Name ?? previous.Url}");
+            _readyAnnounced = false;
+            _server.Restart();
+            return;
+        }
         Log.Info("이 PC 서버 멈춤 (모델 받기 그만)");
         _settingsService.Set(["server", "runLocal"], false, s => s.Server.RunLocal = false);
         _settingsService.Flush();
@@ -483,6 +650,11 @@ internal sealed class DictationController : IDisposable
 
     /// <summary>준비된 서버가 쓰는 모델의 짧은 이름 (예: "2.0", "nano"). 준비 전이면 null.</summary>
     public string? ServerModelName => _server.Status.State == ServerState.Ready ? ModelName(_server.Status) : null;
+
+    /// <summary>준비된 서버가 쓰는 모델의 별칭 (2.0·nano, 설정 창 모델 칸의 값). 준비 전이거나 모르는 모델이면 null.</summary>
+    public string? ServerModelAlias => _server.Status is { State: ServerState.Ready, Model: { } m }
+        ? m.Contains("nano", StringComparison.OrdinalIgnoreCase) ? "nano" : m.Contains("transcribe-2.0", StringComparison.OrdinalIgnoreCase) ? "2.0" : null
+        : null;
 
     /// <summary>설정 창 머리에 보일 서버 상태 (예: "준비됨 · 2.0, GPU", "모델 로딩 중").</summary>
     public (ServerState State, string Text) ServerSummary()
@@ -515,6 +687,9 @@ internal sealed class DictationController : IDisposable
     public void Dispose()
     {
         _tick.Stop();
+        Invite?.Cancel();
         _recorder.Dispose();
     }
 }
+
+internal enum UnpairOutcome { Removed, Outdated, Unreachable }

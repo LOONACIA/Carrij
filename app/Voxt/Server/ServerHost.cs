@@ -7,10 +7,13 @@ namespace Voxt.Server;
 internal enum ServerState { Starting, Loading, Ready, Error, Off }
 
 /// <param name="Downloading">이 PC의 서버가 모델 파일을 받는 중 ("그만 받기"를 보일 때).</param>
-internal sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null, bool Downloading = false);
+/// <param name="Revoked">원격 서버가 이 PC의 토큰을 받지 않는다 (서버에서 연결을 해제함): 다시 페어링해야 한다.</param>
+internal sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null, bool Downloading = false,
+    bool Revoked = false);
 
 /// <summary>이 PC에 모델을 다 받아 두었는지와 더 받을 바이트 (<c>voxt-server model-status</c>).</summary>
-internal sealed record LocalModelStatus(string Model, bool Ready, long DownloadBytes);
+/// <param name="Installed">이 PC에 받아 둔(받다 만 것 포함) 모델과 크기. 옛 서버 실행 파일은 알려 주지 않아 빈 목록.</param>
+internal sealed record LocalModelStatus(string Model, bool Ready, long DownloadBytes, IReadOnlyList<InstalledModel> Installed);
 
 /// <summary>
 /// 추론 서버를 자식 프로세스로 실행하고 상태를 추적한다.
@@ -283,7 +286,7 @@ internal sealed partial class ServerHost : IDisposable
             {
                 var status = new ServerStatus(ServerState.Error, string.IsNullOrEmpty(_settings.Id)
                     ? $"{label}가 토큰을 받지 않습니다: {ex.Message}"
-                    : $"{label}와의 연결이 해제됐습니다. 설정 창의 '음성 인식 서버'에서 다시 페어링해 주세요.");
+                    : $"{label}와의 연결이 해제됐습니다. 설정 창의 '음성 인식 서버'에서 다시 페어링해 주세요.") { Revoked = true };
                 if (status != Status) SetStatus(ct, status);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -327,15 +330,17 @@ internal sealed partial class ServerHost : IDisposable
     /// <summary>
     /// 이 PC에 지금 설정의 모델이 다 있는지 서버 실행 파일에 묻는다 (0.3초쯤). 실행 파일이 없거나 답이 이상하면 null.
     /// </summary>
-    public static async Task<LocalModelStatus?> QueryLocalModelAsync(ServerSettings settings, CancellationToken ct = default)
+    /// <param name="model">이 모델을 받으려면 얼마나 받아야 하는지 (생략하면 설정의 모델). 받기 전에 모델을 고를 때 둘 다 묻는다.</param>
+    public static async Task<LocalModelStatus?> QueryLocalModelAsync(ServerSettings settings, CancellationToken ct = default, string? model = null)
     {
         var exe = FindServerExecutable(settings.Directory);
         if (exe is null) return null;
+        model ??= settings.Model;
         try
         {
             using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
             {
-                ArgumentList = { "model-status", "--model", settings.Model, "--device", settings.Device },
+                ArgumentList = { "model-status", "--model", model, "--device", settings.Device },
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -349,7 +354,10 @@ internal sealed partial class ServerHost : IDisposable
             if (p.ExitCode != 0) return null;
             using var doc = System.Text.Json.JsonDocument.Parse(output);
             var root = doc.RootElement;
-            return new LocalModelStatus(settings.Model, root.GetProperty("ready").GetBoolean(), root.GetProperty("download_bytes").GetInt64());
+            IReadOnlyList<InstalledModel> installed = root.TryGetProperty("installed", out var list) && list.ValueKind == System.Text.Json.JsonValueKind.Array
+                ? [.. list.EnumerateArray().Select(m => new InstalledModel(m.GetProperty("model").GetString() ?? "?", m.GetProperty("bytes").GetInt64()))]
+                : [];
+            return new LocalModelStatus(model, root.GetProperty("ready").GetBoolean(), root.GetProperty("download_bytes").GetInt64(), installed);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -357,6 +365,28 @@ internal sealed partial class ServerHost : IDisposable
             Log.Warn($"모델 상태를 확인하지 못함: {ex.Message}");
             return null;
         }
+    }
+
+    /// <summary>이 PC에 받은 모델을 지운다 (<c>voxt-server model-delete</c>). 쓰는 중인 모델은 부르는 쪽이 막는다.</summary>
+    public static async Task<bool> DeleteLocalModelAsync(ServerSettings settings, string model)
+    {
+        var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException("서버 실행 파일을 찾지 못했습니다.");
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
+        {
+            ArgumentList = { "model-delete", model },
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+        })!;
+        var output = p.StandardOutput.ReadToEndAsync();
+        var error = await p.StandardError.ReadToEndAsync();
+        await p.WaitForExitAsync();
+        if (p.ExitCode != 0) throw new IOException(string.IsNullOrWhiteSpace(error) ? $"지우지 못했습니다 (코드 {p.ExitCode})" : error.Trim());
+        Log.Info($"이 PC의 받은 모델을 지움: {model} {(await output).Trim()}");
+        return true;
     }
 
     internal static string? FindServerExecutable(string? configured)

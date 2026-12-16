@@ -14,7 +14,7 @@ namespace Voxt.UI;
 
 /// <summary>
 /// 설정 창. 바꾸는 즉시 적용·저장한다 (트레이 메뉴와 같은 <see cref="SettingsService"/>를 쓴다).
-/// 맨 위에 단축키와 마이크, 그 아래 자주 바꾸는 설정, 숫자로 조정하는 값은 접힌 "세부 조정" 안에 둔다.
+/// 맨 위에 단축키와 마이크, 그 아래 자주 바꾸는 설정, 숫자로 조정하는 값은 접힌 "세부 조정", 문제 해결·받은 모델·버전은 접힌 "고급" 안에 둔다.
 /// 서버 연결(같은 네트워크의 원격 서버 찾기·페어링)은 SettingsWindow.Server.cs. 서버 폴더·장치·시간 제한은 settings.json에서만.
 /// </summary>
 internal partial class SettingsWindow : Window
@@ -73,7 +73,7 @@ internal partial class SettingsWindow : Window
         // 접힌 상태가 스크롤 없이 다 보이는 높이로 열되, 작은 화면에서는 화면 안에 들어오게
         Height = Math.Max(MinHeight, Math.Min(Height, SystemParameters.WorkArea.Height - 40));
 
-        // 업데이트: 맨 위 카드의 알림 줄과 세부 조정의 "버전" 줄이 같은 일을 한다
+        // 업데이트: 맨 위 카드의 알림 줄과 고급의 "버전" 줄이 같은 일을 한다
         UpdateButton.Click += (_, _) => applyUpdate?.Invoke();
         VersionButton.Click += (_, _) =>
         {
@@ -161,6 +161,7 @@ internal partial class SettingsWindow : Window
         };
         OpenLogsButton.Click += (_, _) => openLogs();
         InitServerPicker();
+        InitModelsCard();
 
         Activated += (_, _) =>
         {
@@ -289,8 +290,17 @@ internal partial class SettingsWindow : Window
 
     // ---------------- 모델·서버 상태·자동 실행 ----------------
 
+    /// <summary>원격 서버에 바꾸라고 보낸 모델 (서버가 준비될 때까지 모델 칸에 이것을 고른 채로 둔다).</summary>
+    private string? _remoteModelRequested;
+    private string? _modelNotice;
+
     private void OnModelChanged(string model)
     {
+        if (_controller.IsRemote)
+        {
+            SetRemoteModel(model);
+            return;
+        }
         if (string.Equals(model, Settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
         if (_controller.ModelLockReason() is not null)
         {
@@ -298,6 +308,34 @@ internal partial class SettingsWindow : Window
             return;
         }
         _controller.SwitchModel(model);
+    }
+
+    /// <summary>원격 서버의 모델을 바꾼다: 그 서버를 쓰는 모든 PC에 적용되고, 서버가 받고 불러오는 동안은 받아쓸 수 없다.</summary>
+    private async void SetRemoteModel(string model)
+    {
+        var current = _remoteModelRequested ?? _controller.ServerModelAlias;
+        if (string.Equals(model, current, StringComparison.OrdinalIgnoreCase)) return;
+        if (_controller.ModelLockReason() is { } reason)
+        {
+            _modelNotice = reason;
+            RefreshModelLock();
+            return;
+        }
+        _remoteModelRequested = model;
+        _modelNotice = $"서버에 {model}로 바꾸라고 보내는 중…";
+        RefreshModelLock();
+        try
+        {
+            await _controller.SetRemoteModelAsync(model, CancellationToken.None);
+            _modelNotice = null;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"원격 서버의 모델을 바꾸지 못함: {ex.Message}");
+            _remoteModelRequested = null;
+            _modelNotice = ex is ServerRejectedException rejected ? WithoutStatus(rejected.Message) : $"바꾸지 못했습니다: {TranscriptionClient.DescribeError(ex)}";
+        }
+        RefreshModelLock();
     }
 
     /// <summary>모델을 바꿀 수 있는지와 서버 상태(로딩 중 등)를 보여 준다. 서버 상태가 바뀔 때도 불린다.</summary>
@@ -308,15 +346,35 @@ internal partial class SettingsWindow : Window
         // 원격 서버의 모델을 바꾸는 것처럼 보이고 곧 쓰지 않을 로컬 서버만 다시 시작하므로 고르지 못하게 한다
         bool remote = _controller.IsRemote;
         bool pending = !remote && _wantRemote;
-        ModelSegments.Visibility = remote || pending ? Visibility.Collapsed : Visibility.Visible;
-        ModelRemote.Visibility = remote || pending ? Visibility.Visible : Visibility.Collapsed;
+        // 원격 서버의 모델: 서버가 쓰는 모델을 고른 채로 보이고, 바꾸면 서버에 보낸다 (그 서버를 쓰는 모든 PC에 적용)
+        var alias = remote ? _controller.ServerModelAlias : null;
+        if (alias is not null && (_remoteModelRequested is null || string.Equals(alias, _remoteModelRequested, StringComparison.OrdinalIgnoreCase)))
+            _remoteModelRequested = null; // 서버가 바꾼 모델로 준비됐다
+        var shown = _remoteModelRequested ?? alias;
+        bool segments = !pending && (!remote || shown is not null);
+        ModelSegments.Visibility = segments ? Visibility.Visible : Visibility.Collapsed;
+        ModelRemote.Visibility = segments ? Visibility.Collapsed : Visibility.Visible;
         if (remote || pending)
         {
-            var name = remote ? _controller.ServerModelName : null;
-            ModelRemote.Text = name ?? (pending ? "연결 전" : "확인 중");
-            AutomationProperties.SetName(ModelRemote, $"모델: {ModelRemote.Text}");
-            ModelRemote.SetResourceReference(ForegroundProperty, name is null ? "InkFaint" : "Ink");
-            ModelCard.Description = pending ? "원격 서버에 연결되면 그 서버의 모델을 씁니다" : "원격 서버에 설정된 모델을 씁니다";
+            if (segments)
+            {
+                bool wasLoading = _loading;
+                _loading = true; // 고른 표시만 바꾼다 (다시 보내지 않게)
+                Select(ModelSegments, shown!);
+                _loading = wasLoading;
+                ModelSegments.IsEnabled = _controller.ModelLockReason() is null;
+            }
+            else
+            {
+                var name = remote ? _controller.ServerModelName : null;
+                ModelRemote.Text = name ?? (pending ? "연결 전" : "확인 중");
+                AutomationProperties.SetName(ModelRemote, $"모델: {ModelRemote.Text}");
+                ModelRemote.SetResourceReference(ForegroundProperty, name is null ? "InkFaint" : "Ink");
+            }
+            ModelCard.Description = _modelNotice
+                ?? (pending ? "원격 서버에 연결되면 그 서버의 모델을 씁니다"
+                    : _remoteModelRequested is not null ? $"서버가 {_remoteModelRequested}을 준비하는 중입니다 (처음이면 받는 동안 받아쓸 수 없음)"
+                    : "이 서버를 쓰는 모든 PC에 적용됩니다. 바꾸면 서버가 모델을 받아 다시 불러옵니다");
         }
         else
         {
@@ -378,7 +436,7 @@ internal partial class SettingsWindow : Window
         UpdateButton.Content = phase == UpdatePhase.Ready ? "다시 시작" : "업데이트";
         UpdateButton.IsEnabled = phase != UpdatePhase.Downloading;
 
-        // 세부 조정의 버전 줄
+        // 고급의 버전 줄
         VersionCard.Description = phase switch
         {
             UpdatePhase.Unavailable => $"voxt {current} · 설치 파일로 설치하지 않아 업데이트를 확인하지 않습니다",

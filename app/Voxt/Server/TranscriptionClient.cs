@@ -23,6 +23,11 @@ internal sealed class ServerRejectedException(string message, HttpStatusCode sta
     public string? Type { get; } = type;
 }
 
+internal sealed record InstalledModel(string Model, long Bytes);
+
+/// <param name="Current">지금 쓰는 모델 (이 PC면 설정의 모델).</param>
+internal sealed record InstalledModels(string? Current, IReadOnlyList<InstalledModel> Models);
+
 internal sealed record TranscriptionResult(string Text, double DurationSeconds, string Language, int ProcessingMs);
 
 internal sealed class TranscriptionException(string message, bool timedOut = false, Exception? inner = null, bool unauthorized = false)
@@ -92,6 +97,67 @@ internal sealed class TranscriptionClient : IDisposable
         var token = Str(root, "token");
         if (string.IsNullOrEmpty(token)) throw new JsonException("token 없음");
         return new PairResult(token, Str(root, "server_id"), Str(root, "server_name"), Str(root, "device_id"));
+    }
+
+    // ---- 원격 서버의 모델 (설계 §6.7). 옛 서버에는 없어 404: 앱은 "서버 업데이트 필요"로 본다 ----
+
+    /// <summary>원격 서버가 쓸 모델을 바꾼다. 서버는 그 모델을 받아(없으면) 다시 불러온다. 그 서버를 쓰는 모든 PC에 적용된다.</summary>
+    public async Task SetModelAsync(ServerEndpoint endpoint, string model, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint.BaseUri, "v1/model"))
+        {
+            Content = JsonContent(new Dictionary<string, string> { ["model"] = model }),
+        };
+        await SendModelRequestAsync(request, endpoint, ct);
+    }
+
+    /// <summary>원격 서버가 받아 둔 모델과 크기, 지금 쓰는 모델.</summary>
+    public async Task<InstalledModels> ListModelsAsync(ServerEndpoint endpoint, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint.BaseUri, "v1/models"));
+        using var doc = JsonDocument.Parse(await SendModelRequestAsync(request, endpoint, ct));
+        var root = doc.RootElement;
+        var current = Str(root, "current");
+        return new InstalledModels(current, [.. root.GetProperty("models").EnumerateArray()
+            .Select(m => new InstalledModel(Str(m, "model") ?? "?", m.GetProperty("bytes").GetInt64()))]);
+    }
+
+    /// <summary>원격 서버의 받은 모델을 지운다 (지금 쓰는 모델은 서버가 409로 거부).</summary>
+    public async Task DeleteModelAsync(ServerEndpoint endpoint, string model, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(endpoint.BaseUri, $"v1/models/{Uri.EscapeDataString(model)}"));
+        await SendModelRequestAsync(request, endpoint, ct);
+    }
+
+    /// <summary>
+    /// 원격 서버에서 이 PC의 페어링을 지운다 (<c>DELETE /v1/pair</c>, 이 PC의 토큰으로 자기 자신만).
+    /// true: 서버에서 지웠거나 이미 해제돼 있었다(401). false: 옛 서버라 지울 수 없다(404, Mac에서 pair --remove).
+    /// </summary>
+    public async Task<bool> UnpairAsync(ServerEndpoint endpoint, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(endpoint.BaseUri, "v1/pair"));
+        Authorize(request, endpoint);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(5));
+        using var response = await _http.SendAsync(request, cts.Token);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return false;
+        if (response.StatusCode == HttpStatusCode.Unauthorized) return true;
+        if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, await response.Content.ReadAsStringAsync(cts.Token));
+        return true;
+    }
+
+    private async Task<string> SendModelRequestAsync(HttpRequestMessage request, ServerEndpoint endpoint, CancellationToken ct)
+    {
+        Authorize(request, endpoint);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(15)); // 지우기는 몇 GB를 지우므로 조금 넉넉히
+        using var response = await _http.SendAsync(request, cts.Token);
+        var text = await response.Content.ReadAsStringAsync(cts.Token);
+        // 새 서버는 이 경로들에서 404를 내지 않는다 (없는 모델을 지우면 200 deleted=false)
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new ServerRejectedException("이 서버는 모델을 바꾸거나 지울 수 없는 예전 버전입니다. 서버를 업데이트하세요.", response.StatusCode, "server_outdated");
+        if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
+        return text;
     }
 
     private static StringContent JsonContent(object value) =>

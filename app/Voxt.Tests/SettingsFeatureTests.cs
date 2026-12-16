@@ -154,6 +154,29 @@ public class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Switching_to_this_pc_keeps_the_remote_token_on_disk_until_it_is_restored()
+    {
+        Directory.CreateDirectory(_dir);
+        var service = new SettingsService(new AppSettings(), FilePath, TimeSpan.Zero);
+        Voxt.Server.ServerConnection.Connect(service, "http://192.0.2.10:8765", "tok-1", "srv-1", "맥", "dev-1");
+        Voxt.Server.ServerConnection.Connect(service, null, null, null, null); // 이 PC로
+
+        var onDisk = SettingsStore.Load(FilePath, out _).Server;
+        Assert.Null(onDisk.Url);
+        Assert.Null(onDisk.Token);
+        Assert.Equal(("http://192.0.2.10:8765", "tok-1", "srv-1"), (onDisk.Remembered?.Url, onDisk.Remembered?.Token, onDisk.Remembered?.Id));
+
+        // 다시 이 PC로 가도(원격이 아니므로) 기억은 그대로
+        Voxt.Server.ServerConnection.Connect(service, null, null, null, null);
+        Assert.Equal("tok-1", SettingsStore.Load(FilePath, out _).Server.Remembered?.Token);
+
+        Assert.True(Voxt.Server.ServerConnection.RestoreRemembered(service));
+        onDisk = SettingsStore.Load(FilePath, out _).Server;
+        Assert.Equal(("http://192.0.2.10:8765", "tok-1", "srv-1", "dev-1"), (onDisk.Url, onDisk.Token, onDisk.Id, onDisk.DeviceId));
+        Assert.Null(onDisk.Remembered);
+    }
+
+    [Fact]
     public void Old_file_without_microphone_loads_default_device()
     {
         Directory.CreateDirectory(_dir);

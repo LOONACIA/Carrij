@@ -46,6 +46,14 @@ internal sealed class MicrophoneSettings
     public string? Name { get; set; }
 }
 
+internal sealed class RememberedServer
+{
+    public string? Url { get; set; }
+    public string? Token { get; set; }
+    public string? Id { get; set; }
+    public string? Name { get; set; }
+}
+
 internal sealed class ServerSettings
 {
     /// <summary>외부 서버 주소. 지정하면 서버를 직접 실행하지 않는다 (예: http://127.0.0.1:8765).</summary>
@@ -71,6 +79,12 @@ internal sealed class ServerSettings
     /// 처음 실행에 이 PC에 모델이 없으면 false로 두고 받을지 묻는다 (설계 §7.2). 이 값이 없는 예전 설정은 지금처럼 띄운다.
     /// </summary>
     public bool RunLocal { get; set; } = true;
+
+    /// <summary>
+    /// "이 PC"로 바꾸기 전에 쓰던 원격 서버 (주소·토큰). 원격으로 다시 바꾸거나 "그만 받기"를 하면 코드 없이 이것으로 다시 붙는다
+    /// (설계 §6.7). 원격 서버에 연결하면 비운다.
+    /// </summary>
+    public RememberedServer? Remembered { get; set; }
 
     /// <summary>서버 실행 파일(voxt-server.exe)이 있는 폴더. 비우면 voxt.exe 옆 server 폴더.</summary>
     public string? Directory { get; set; }
@@ -188,9 +202,13 @@ internal static class SettingsStore
     public static AppSettings CreateDefaults()
     {
         var settings = new AppSettings();
-        // NVIDIA 드라이버가 없으면(노트북) CPU로도 빠른 nano를 기본으로
-        if (!File.Exists(Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe")))
-            settings.Server.Model = "nano";
+        settings.Server.Model = RecommendedLocalModel();
         return settings;
     }
+
+    /// <summary>
+    /// 이 PC에 추천하는 모델. Windows에서는 인코더도 CPU로 돌리므로(설계 §4.1) GPU가 아니라 CPU 코어 수로 가른다:
+    /// 8개 이상이면 2.0, 아니면 가벼운 nano. 처음 받기 전에 묻는 창에 "추천"으로 보일 뿐, 사용자가 고른다.
+    /// </summary>
+    public static string RecommendedLocalModel() => Environment.ProcessorCount >= 8 ? "2.0" : "nano";
 }

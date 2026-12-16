@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Voxt.Server;
@@ -9,6 +10,7 @@ namespace Voxt.UI;
 /// <summary>
 /// 설정 창의 "음성 인식 서버" (설계 §6.7): 같은 네트워크의 원격 서버를 mDNS로 찾아 보여 주고,
 /// 고르면 서버 컴퓨터의 pair 명령이 보여 주는 6자리 코드로 페어링해 이 기기 전용 토큰을 받는다.
+/// 또는 명령: "Mac에 새로 설치"의 설치 명령이나 코드 입력 화면의 짧은 명령을 Mac에 붙여 넣으면 코드 없이 저절로 페어링한다 (<see cref="ServerInvite"/>).
 /// </summary>
 internal partial class SettingsWindow
 {
@@ -53,6 +55,7 @@ internal partial class SettingsWindow
             }
         };
         LocalConfirmButton.Click += (_, _) => StartLocal();
+        Segments.Wire(LocalModelSegments, model => { _controller.ChooseLocalModel(model); RenderLocalModel(); }, () => false);
         LocalCancelButton.Click += (_, _) => CancelLocal();
         StopDownloadButton.Click += (_, _) => StopLocal();
         RetryServerButton.Click += (_, _) => _controller.RestartServer();
@@ -75,7 +78,95 @@ internal partial class SettingsWindow
         CodeInput.GotKeyboardFocus += (_, _) => RenderCode();
         CodeInput.LostKeyboardFocus += (_, _) => RenderCode();
         PairCancelButton.Click += (_, _) => ClosePairing();
+        CopyPairPanelButton.Click += (_, _) => { if (_controller.Invite is { } i) CopyCommand(i.PairCommand, PairHint); };
         RenderCode();
+
+        InviteButton.Click += (_, _) =>
+        {
+            var invite = _controller.StartInvite();
+            _inviteOpen = true;
+            CopyCommand(invite.InstallCommand(_inviteModel), InviteHint);
+            Dispatcher.BeginInvoke(() => InvitePanel.BringIntoView());
+        };
+        CopyInstallButton.Click += (_, _) => { if (_controller.Invite is { } i) CopyCommand(i.InstallCommand(_inviteModel), InviteHint); };
+        // 서버가 쓸 모델: 명령의 VOXT_MODEL. 기본은 2.0 (Mac은 GPU로 돌려 넉넉하다)
+        Segments.Select(InviteModelSegments, _inviteModel);
+        Segments.Wire(InviteModelSegments, model => { _inviteModel = model; RenderInvite(); }, () => false);
+        CopyPairButton.Click += (_, _) => { if (_controller.Invite is { } i) CopyCommand(i.PairCommand, InviteHint); };
+        InviteCancelButton.Click += (_, _) =>
+        {
+            _inviteOpen = false;
+            if (_pairTarget is null) _controller.CancelInvite(); // 코드 입력 화면이 열려 있으면 그쪽 명령은 계속 기다린다
+            RenderInvite();
+        };
+        _controller.InviteChanged += OnInviteChanged;
+        _inviteTimer.Tick += (_, _) => RenderInvite();
+        RenderInvite();
+    }
+
+    private readonly System.Windows.Threading.DispatcherTimer _inviteTimer = new() { Interval = TimeSpan.FromSeconds(10) };
+
+    private void OnInviteChanged()
+    {
+        RenderInvite();
+        if (_controller.Invite is null && _controller.LastInviteServer is not null)
+        {
+            _inviteOpen = false;
+            if (_pairTarget is not null) ClosePairing();
+            _serverNotice = null;
+            ServerCard.IsExpanded = false; // 연결했으니 접는다 (페어링과 같게)
+            RefreshModelLock();
+        }
+    }
+
+    /// <summary>
+    /// 명령으로 연결. "명령 복사"를 눌렀으면 설치 명령 두 줄과 남은 시간을, 아니면 "Mac에 새로 설치" 줄을 보인다.
+    /// 코드 입력 화면이 열려 있으면 그 화면에도 같은 비밀값의 짧은 명령을 보인다.
+    /// </summary>
+    private void RenderInvite()
+    {
+        var invite = _controller.Invite;
+        if (invite is null) _inviteOpen = false;
+        InviteRow.Visibility = _inviteOpen ? Visibility.Collapsed : Visibility.Visible;
+        InvitePanel.Visibility = _inviteOpen ? Visibility.Visible : Visibility.Collapsed;
+        PairPanelCommandText.Text = invite?.PairCommand ?? "";
+        if (invite is null)
+        {
+            _inviteTimer.Stop();
+            return;
+        }
+        InstallCommandText.Text = invite.InstallCommand(_inviteModel);
+        PairCommandText.Text = invite.PairCommand;
+        var left = Math.Max(1, (int)Math.Ceiling((invite.Expires - DateTime.UtcNow).TotalMinutes));
+        if (!_inviteTimer.IsEnabled) _inviteTimer.Start();
+        if (!_inviteCopied && _inviteOpen) SetHint(InviteHint, $"이 PC가 서버를 기다리는 중… {left}분 남음", HintTone.Normal, announce: false);
+    }
+
+    /// <summary>"명령 복사"로 설치 명령 칸을 펼쳤는지 (코드 입력 화면만 열려 기다리는 것과 구분).</summary>
+    private bool _inviteOpen;
+
+    private bool _inviteCopied;
+    private string _inviteModel = "2.0";
+
+    private void CopyCommand(string command, TextBlock hint)
+    {
+        try
+        {
+            Clipboard.SetText(command);
+            _inviteCopied = true;
+            SetHint(hint, "복사했습니다", HintTone.Normal);
+            // 잠시 뒤 기다리는 중으로 되돌린다
+            Dispatcher.InvokeAsync(async () =>
+            {
+                await Task.Delay(2000);
+                _inviteCopied = false;
+                RenderInvite();
+            });
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            SetHint(hint, "클립보드를 쓸 수 없습니다. 위의 명령을 직접 골라 복사하세요", HintTone.Error);
+        }
     }
 
     /// <summary>
@@ -112,7 +203,7 @@ internal partial class SettingsWindow
 
         // 서버 상태는 모델을 받는 동안 0.5초마다 바뀐다. 목록을 매번 새로 만들면 누르려던 "연결" 단추와 키보드 포커스가 사라지므로
         // 목록에 보이는 것(고른 서버와 그 연결 상태)이 바뀔 때만 다시 그린다
-        var listKey = $"{s.Url}|{s.Id}|{(remote ? ConnectionText() : "")}";
+        var listKey = $"{s.Url}|{s.Id}|{(remote ? ConnectionText() : "")}|{_controller.IsRevoked}";
         if (ServerCard.IsExpanded && listKey != _renderedListKey) RenderServerList();
     }
 
@@ -157,8 +248,8 @@ internal partial class SettingsWindow
             _wantRemote = true;
             _wantLocal = false;
             ServerCard.IsExpandable = true;
-            ServerCard.IsExpanded = true; // 고르자마자 서버 찾기를 펼치고 한 번 찾는다
-            if (!_searching && !_controller.IsRemote) SearchServers();
+            ServerCard.IsExpanded = true; // 고르자마자 서버 찾기를 펼치고, 전에 쓰던 서버에 다시 붙어 보거나 한 번 찾는다
+            if (!_controller.IsRemote) BeginRemote();
         }
         else
         {
@@ -188,6 +279,7 @@ internal partial class SettingsWindow
 
     private void CloseServerPicker()
     {
+        _reconnectCts?.Cancel();
         _searchCts?.Cancel();
         _searchCts = null;
         _searching = false;
@@ -245,9 +337,22 @@ internal partial class SettingsWindow
 
     private void RenderServerList()
     {
-        _renderedListKey = $"{Settings.Server.Url}|{Settings.Server.Id}|{(_controller.IsRemote ? ConnectionText() : "")}";
+        _renderedListKey = $"{Settings.Server.Url}|{Settings.Server.Id}|{(_controller.IsRemote ? ConnectionText() : "")}|{_controller.IsRevoked}";
         ServerList.Children.Clear();
         UpdateSearchHint();
+        // 지금 쓰는 서버가 찾은 목록에 없으면(주소로 연결했거나 아직 못 찾음) 맨 위에 따로 보인다: 연결 끊기가 늘 보이게
+        if (_controller.IsRemote && !_found.Values.Any(IsCurrent) && ServerDiscovery.ParseAddress(Settings.Server.Url!) is { } currentUri)
+        {
+            var s = Settings.Server;
+            var name = string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name;
+            ServerList.Children.Add(new SettingCard
+            {
+                Style = Res("InnerRow"),
+                Header = name,
+                Description = $"{HostOf(s.Url!)} · {ConnectionText()}",
+                Content = ServerButton(true, currentUri, name, s.Id),
+            });
+        }
         if (_found.Count == 0)
         {
             ServerList.Children.Add(new TextBlock
@@ -264,13 +369,7 @@ internal partial class SettingsWindow
         foreach (var server in _found.Values.OrderBy(s => s.Name, StringComparer.CurrentCulture))
         {
             bool current = IsCurrent(server);
-            var button = new Button
-            {
-                Style = Res("InkButton"),
-                Content = current ? "다시 페어링" : "연결",
-                MinWidth = 70,
-            };
-            button.Click += (_, _) => BeginPairing(server.BaseUri, server.Name);
+            var button = ServerButton(current, server.BaseUri, server.Name, server.Id);
             var parts = new List<string>();
             if (server.Model is { } model) parts.Add(model);
             parts.Add(server.Address.ToString());
@@ -296,6 +395,64 @@ internal partial class SettingsWindow
         _ => "연결하는 중",
     };
 
+    private bool _confirmDisconnect;
+
+    /// <summary>
+    /// 서버 줄의 단추. 지금 쓰는 서버는 "연결 끊기"(한 번 더 눌러 확인), 서버가 이 PC의 연결을 해제했으면 "다시 페어링".
+    /// 그 밖에는 "연결": 기억한 토큰으로 먼저 붙어 본다.
+    /// </summary>
+    private Button ServerButton(bool current, Uri baseUri, string name, string? serverId)
+    {
+        bool revoked = current && _controller.IsRevoked;
+        var button = new Button
+        {
+            Style = Res("InkButton"),
+            Content = !current ? "연결" : revoked ? "다시 페어링" : _confirmDisconnect ? "정말 끊기" : "연결 끊기",
+            MinWidth = 70,
+        };
+        if (current && !revoked)
+        {
+            AutomationProperties.SetHelpText(button, "서버에서 이 PC의 페어링을 지우고 연결을 끊습니다. 다시 쓰려면 페어링해야 합니다");
+            if (_confirmDisconnect) button.SetResourceReference(ForegroundProperty, "Danger");
+        }
+        button.Click += (_, _) =>
+        {
+            if (!current) ConnectTo(baseUri, name, serverId);
+            else if (revoked) BeginPairing(baseUri, name);
+            else Disconnect();
+        };
+        return button;
+    }
+
+    /// <summary>"연결 끊기": 첫 번째 누름은 "정말 끊기"로 바꾸기만, 두 번째에 끊는다 (다시 쓰려면 페어링해야 하므로).</summary>
+    private async void Disconnect()
+    {
+        if (_controller.ServerLockReason() is { } reason)
+        {
+            SetHint(ServerSearchHint, reason, HintTone.Error);
+            return;
+        }
+        if (!_confirmDisconnect)
+        {
+            _confirmDisconnect = true;
+            RenderServerList();
+            return;
+        }
+        _confirmDisconnect = false;
+        var name = string.IsNullOrWhiteSpace(Settings.Server.Name) ? "원격 서버" : Settings.Server.Name;
+        var outcome = await _controller.DisconnectAsync(CancellationToken.None);
+        _wantRemote = true; // 서버 찾기를 펼친 채로 두어 다른 서버를 고르거나 다시 연결할 수 있게
+        _serverNotice = outcome switch
+        {
+            UnpairOutcome.Removed => $"{name}와 연결을 끊었습니다 · 서버를 골라 페어링하면 다시 연결됩니다",
+            UnpairOutcome.Outdated => $"이 PC에서 {name}의 연결을 지웠습니다 · 예전 서버라 서버 목록에는 남아 있습니다 (Mac에서 pair --remove)",
+            _ => $"{name}에 닿지 못해 이 PC에서만 연결을 지웠습니다 · 서버 목록에서 지우려면 Mac에서 pair --remove",
+        };
+        RefreshModelLock();
+        RenderServerList();
+        SetHint(ServerSearchHint, "연결을 끊었습니다", HintTone.Normal);
+    }
+
     private bool IsCurrent(DiscoveredServer server)
     {
         var s = Settings.Server;
@@ -306,6 +463,65 @@ internal partial class SettingsWindow
     }
 
     // ---------------- 연결 ----------------
+
+    private CancellationTokenSource? _reconnectCts;
+
+    /// <summary>
+    /// "원격 서버"를 골랐을 때: 전에 쓰던 원격 서버가 있으면 저장된 토큰으로 먼저 다시 붙어 본다 (원격 → 이 PC → 원격).
+    /// 안 되면(꺼졌거나 주소가 바뀜, 연결이 해제됨) 같은 네트워크를 한 번 찾는다.
+    /// </summary>
+    private async void BeginRemote()
+    {
+        if (Settings.Server.Remembered is { } r && await TryReconnectAsync(null, r.Name ?? "이전 서버")) return;
+        if (!_searching) SearchServers();
+    }
+
+    /// <summary>목록이나 주소 칸에서 "연결": 기억해 둔 그 서버면 토큰으로 먼저 붙고, 처음이거나 연결이 해제됐을 때만 페어링한다.</summary>
+    private async void ConnectTo(Uri baseUri, string name, string? serverId)
+    {
+        if (Remembers(baseUri, serverId) && await TryReconnectAsync(baseUri, name)) return;
+        BeginPairing(baseUri, name);
+    }
+
+    private bool Remembers(Uri baseUri, string? serverId)
+    {
+        if (Settings.Server.Remembered is not { Token.Length: > 0 } r) return false;
+        if (!string.IsNullOrEmpty(r.Id) && serverId is not null) return string.Equals(r.Id, serverId, StringComparison.OrdinalIgnoreCase);
+        return r.Url is not null && string.Equals(HostOf(r.Url), HostOf(baseUri.ToString()), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<bool> TryReconnectAsync(Uri? baseUri, string name)
+    {
+        if (_controller.ServerLockReason() is { } reason)
+        {
+            SetHint(ServerSearchHint, reason, HintTone.Error);
+            return false;
+        }
+        _reconnectCts?.Cancel();
+        var cts = _reconnectCts = new CancellationTokenSource();
+        SetHint(ServerSearchHint, $"{name}에 다시 연결하는 중…", HintTone.Normal);
+        bool hadToken = Settings.Server.Remembered is not null;
+        bool ok;
+        try
+        {
+            ok = await _controller.ReconnectRememberedAsync(baseUri, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return true; // 창을 닫았거나 접었다: 더 하지 않는다
+        }
+        if (cts.IsCancellationRequested) return true;
+        if (ok)
+        {
+            SetHint(ServerSearchHint, "", HintTone.Normal, announce: false);
+            ServerCard.IsExpanded = false; // 연결했으니 접는다
+            return true;
+        }
+        // 기억이 지워졌으면 서버가 이 PC의 연결을 끊은 것: 페어링으로 넘어간다
+        SetHint(ServerSearchHint, hadToken && Settings.Server.Remembered is null
+            ? "서버에서 이 PC의 연결이 해제돼 다시 페어링해야 합니다" : "", HintTone.Normal);
+        return false;
+    }
 
     // ---------------- 이 PC에서 (모델 받기) ----------------
 
@@ -386,8 +602,8 @@ internal partial class SettingsWindow
     public void PromptServerChoice()
     {
         if (!ServerOff || _wantRemote || _wantLocal || _choiceDialog is not null || !IsVisible) return;
-        var dialog = _choiceDialog = new ServerChoiceDialog(Paper.SystemIsDark()) { Owner = this };
-        RenderLocalModel();
+        var dialog = _choiceDialog = new ServerChoiceDialog(Paper.SystemIsDark(), SettingsStore.RecommendedLocalModel()) { Owner = this };
+        _ = FillModelSizesAsync(dialog);
         Dim.Visibility = Visibility.Visible; // 뒤의 설정 창은 어둡게: 먼저 고를 것은 대화 상자
         try
         {
@@ -401,6 +617,7 @@ internal partial class SettingsWindow
         switch (dialog.Choice)
         {
             case ServerChoice.Local:
+                _controller.ChooseLocalModel(dialog.Model ?? Settings.Server.Model);
                 StartLocal();
                 break;
             case ServerChoice.Remote:
@@ -412,7 +629,21 @@ internal partial class SettingsWindow
         }
     }
 
-    /// <summary>고르기 대화 상자와 받기 확인 줄에 이 PC에 받을 크기를 보인다 (모르면 확인한다).</summary>
+    /// <summary>고르기 대화 상자의 모델 단계에 모델마다 받을 크기를 채운다.</summary>
+    private async Task FillModelSizesAsync(ServerChoiceDialog dialog)
+    {
+        (string Model, string What)[] models = [("2.0", "정확합니다. CPU가 넉넉한 데스크톱에"), ("nano", "가볍고 빠릅니다. 노트북에")];
+        foreach (var (m, what) in models) dialog.SetModelText(m, $"{what} · 크기 확인 중");
+        foreach (var (m, what) in models)
+        {
+            var status = await ServerHost.QueryLocalModelAsync(Settings.Server, model: m);
+            dialog.SetModelText(m, status is null ? what
+                : status.Ready ? $"{what} · 이미 받아 둠, 바로 시작"
+                : $"{what} · {status.DownloadBytes / 1e9:0.0}GB 받기");
+        }
+    }
+
+    /// <summary>받기 확인 줄에 이 PC에 받을 크기를 보인다 (모르면 확인한다).</summary>
     private void RenderLocalModel()
     {
         if (_localModelKey != LocalModelKey) _ = QueryLocalModelAsync();
@@ -423,9 +654,7 @@ internal partial class SettingsWindow
             : m is null ? "크기를 확인하지 못함"
             : $"{m.DownloadBytes / 1e9:0.0}GB";
         bool ready = known && m is { Ready: true };
-        _choiceDialog?.SetLocal(ready
-            ? $"모델 {model}이 이미 이 PC에 있습니다. 바로 시작합니다."
-            : $"모델 {model}을 이 PC로 받습니다 ({size}, 처음 한 번).");
+        Segments.Select(LocalModelSegments, model);
         LocalConfirmText.Text = ready
             ? $"모델 {model}이 이미 이 PC에 있습니다."
             : $"이 PC에서 받아쓰려면 모델 {model}을 받아야 합니다 ({size}). 받는 동안은 받아쓸 수 없습니다.";
@@ -442,16 +671,19 @@ internal partial class SettingsWindow
             SetHint(ServerSearchHint, "주소 형식이 잘못됐습니다", HintTone.Error);
             return;
         }
-        BeginPairing(uri, uri.Host);
+        ConnectTo(uri, uri.Host, null);
     }
 
     private void BeginPairing(Uri baseUri, string name)
     {
         _pairCts?.Cancel();
         _pairTarget = (baseUri, name);
-        PairTitle.Text = $"페어링 · {name}";
+        PairTitle.Text = $"{name}와 연결";
         PairPanel.Visibility = Visibility.Visible;
         ShowPairHint("");
+        // 코드 대신 붙여 넣을 짧은 명령: 같은 비밀값을 이 서버에 계속 보내 본다 (찾기에 안 보이는 주소여도)
+        _controller.StartInvite(baseUri, name);
+        RenderInvite();
         _normalizingCode = true;
         CodeInput.Text = "";
         _normalizingCode = false;
@@ -469,6 +701,7 @@ internal partial class SettingsWindow
         _pairCts = null;
         _pairTarget = null;
         PairPanel.Visibility = Visibility.Collapsed;
+        if (!_inviteOpen) _controller.CancelInvite(); // 코드 입력 화면이 연 명령은 함께 거둔다 (설치 명령 칸이 열려 있으면 둔다)
     }
 
     private void OnCodeChanged()
@@ -603,7 +836,12 @@ internal partial class SettingsWindow
 
     private void StopServerPicker()
     {
+        _confirmDisconnect = false;
+        _reconnectCts?.Cancel();
         _searchCts?.Cancel();
         _pairCts?.Cancel();
+        // 명령으로 연결은 창을 닫아도 계속 기다린다 (컨트롤러가 가진다). 창은 알림만 뗀다
+        _controller.InviteChanged -= OnInviteChanged;
+        _inviteTimer.Stop();
     }
 }
