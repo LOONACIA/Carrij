@@ -45,11 +45,23 @@ dotnet test app                   # 앱과 서버 테스트 (app/voxt.slnx에 �
 
   받은 오디오의 길이·언어·방식을 문장으로 돌려준다. 앱이 띄우는 이 PC 서버를 가짜로 하려면 `settings.json`의 `server.model`을 `"fake"`로
 
+## 릴리스 파일
+
+```powershell
+pwsh tools/release.ps1
+```
+
+앱과 서버 csproj의 `<Version>`이 같아야 한다 (다르면 멈춤. 새 버전이면 두 곳을 먼저 고친다). `out/release/dist`에 Windows 설치 파일(`voxt-app-win-Setup.exe`, Velopack), 설치 없이 쓰는 zip, 업데이트용 파일(`releases.win.json`, `*.nupkg`), Mac 서버 묶음과 한 줄 설치 스크립트가 생긴다. 무엇이 들어 있어야 하는지 확인하고, 빠지면 멈춘다. Velopack의 `vpk`는 `dotnet-tools.json`에 있어 스크립트가 복원한다.
+
+올리기는 손으로: `gh release create v<버전> out/release/dist/* --title "voxt <버전>"`. 앱의 업데이트 확인과 Mac 한 줄 설치가 "최신 릴리스"를 보므로, 시험용이면 `--prerelease`나 `--draft`로 올린다.
+
+설치 파일로 설치한 voxt는 `%LOCALAPPDATA%\voxt-app`에 있고, 데이터(`%LOCALAPPDATA%\voxt`)는 소스에서 빌드한 voxt와 같이 쓴다. 둘을 함께 실행할 수는 없다 (하나만 뜸).
+
 ## 폴더
 
 | 폴더 | |
 |---|---|
-| `server/` | 추론 서버 (`VoxtServer/`: C#, ONNX Runtime, OpenAI 호환 `/v1/audio/transcriptions`, `VoxtServer.Tests/`). `deploy/macos/`: Mac 상시 서버 설치 |
+| `server/` | 추론 서버 (`VoxtServer/`: C#, ONNX Runtime, OpenAI 호환 `/v1/audio/transcriptions`, `VoxtServer.Tests/`). `deploy/macos/`: Mac 상시 서버 설치 (`setup.sh`는 릴리스의 한 줄 설치) |
 | `app/` | C# WPF 트레이 앱 (단축키, 녹음, 오버레이, 붙여넣기, 서버 프로세스 관리) |
-| `tools/` | 화면 미리보기 (`preview.cs`) |
+| `tools/` | 화면 미리보기 (`preview.cs`), 릴리스 파일 만들기 (`release.ps1`) |
 | `docs/` | 설계와 결정 기록, 개발 문서 |

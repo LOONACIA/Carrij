@@ -8,19 +8,30 @@ Ctrl+Win을 누른 채 말하면 [Cohere Transcribe 2](https://huggingface.co/Co
 
 ## 설치
 
-아직 배포 파일이 없어 소스에서 빌드해야 합니다. 필요한 도구와 명령은 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)에 있습니다.
+[GitHub Release](https://github.com/LOONACIA/voxt/releases/latest)에서 `voxt-app-win-Setup.exe`를 받아 실행합니다.
 
-- Windows 10/11
+- Windows 10/11 (64비트). 관리자 권한이 필요 없고, .NET 등을 따로 설치하지 않아도 됩니다
+- 설치 파일에 서명이 없어 처음에 "Windows의 PC 보호" 창이 뜹니다. **추가 정보 → 실행**을 누르세요
+- 설치가 끝나면 voxt가 바로 실행되고 설정 창이 열립니다. 시작 메뉴에도 voxt가 생깁니다
+- 새 버전이 나오면 알림이 뜹니다. 설정 창의 **업데이트**를 누르면 받아서 다시 시작합니다 (저절로 바뀌지 않음)
+- 지우기: Windows 설정 → 앱 → 설치된 앱 → voxt. 설정과 모델(`%LOCALAPPDATA%\voxt`)은 남으니 필요 없으면 직접 지우세요
+- 설치 없이 쓰려면 `voxt-app-win-Portable.zip`을 풀어 `voxt.exe`를 실행합니다
 - 이 PC에서 돌릴 때는 CPU로 받아씁니다. 처음 설정은 NVIDIA GPU가 있는 PC면 `2.0`(2B), 없으면(노트북 등) `nano`(450M) 모델입니다.
 
-처음 실행할 때는 모델(2.0은 약 2.3GB)을 내려받느라 몇 분 걸릴 수 있습니다. 트레이 아이콘에 마우스를 올리면 "모델 받는 중 (…%)"처럼 진행이 보이고, "준비됨"이 되면 쓸 수 있습니다.
+처음 실행하면 설정 창이 "어디서 받아쓸까요?"를 묻습니다. 고르기 전에는 아무것도 받지 않습니다.
+- **이 PC에서**: 모델(2.0은 약 2.3GB)을 받습니다. 몇 분 걸리고, 트레이 아이콘에 마우스를 올리면 "모델 받는 중 (…%)"처럼 진행이 보이며 "준비됨"이 되면 쓸 수 있습니다. 받는 중에 "그만 받기"를 누르면 멈추고, 나중에 다시 고르면 받은 데서부터 이어 받습니다
+- **다른 컴퓨터의 서버**: 아래 "원격 모드"처럼 연결합니다. 이 PC에는 모델을 받지 않습니다
 
 ### 원격 모드
 
 음성 인식 서버를 다른 컴퓨터에서 계속 실행해 두면, 여러 PC의 voxt가 녹음을 그 서버로 보냅니다. GPU가 없는 노트북 같은 환경에서도 큰 모델(2.0)을 쓸 수 있습니다.
 
-1. 서버를 실행합니다. Mac은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md)를 따라 launchd 서비스로 설치하고, Windows는 [`server/README.md`](server/README.md)의 "원격 서버로 실행"을 따릅니다.
-2. 서버 컴퓨터에서 페어링 코드를 받습니다 (Mac: 서버 폴더의 `sh pair.sh`). 코드는 숫자 6자리이고 5분 동안 유효합니다.
+1. 서버를 설치합니다. Apple Silicon Mac이면 터미널에 한 줄을 붙여 넣습니다 (자세한 것은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md)):
+   ```sh
+   curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh
+   ```
+   비밀번호 없이 서비스로 등록해 로그인하면 켜지고(재부팅 뒤에도), 끝나면 바로 페어링 코드를 보여 줍니다. 같은 명령을 다시 실행하면 새 버전으로 업데이트합니다. Windows 서버는 [`server/README.md`](server/README.md)의 "원격 서버로 실행"을 따릅니다.
+2. 서버 컴퓨터에서 페어링 코드를 받습니다 (Mac: 설치가 끝나면 나오고, 다른 PC를 더 연결할 때는 `sh ~/voxt-server/pair.sh`). 코드는 숫자 6자리이고 5분 동안 유효합니다.
 3. 각 PC의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**에서 "원격 서버"를 고르고, "찾기"로 찾은 서버를 골라 코드를 입력합니다.
 4. 트레이에 "준비됨 (2.0, GPU, <서버 이름>)"이 나오면 연결된 것입니다. "이 PC"를 고르면 로컬 모드로 돌아갑니다.
 
@@ -55,7 +66,11 @@ Ctrl+Win을 누른 채 말하면 [Cohere Transcribe 2](https://huggingface.co/Co
 
 ## 개발
 
-빌드, 테스트, 폴더 구조는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를 보세요.
+빌드, 테스트, 릴리스 파일 만들기, 폴더 구조는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를 보세요.
+
+## 라이선스
+
+voxt는 MIT 라이선스입니다 ([LICENSE](LICENSE)). 함께 배포하는 구성 요소와 글꼴의 라이선스는 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있습니다. 음성 인식 모델(Cohere Transcribe 2.0)은 배포 파일에 들어 있지 않고 처음 실행할 때 Hugging Face에서 받으며, Apache License 2.0을 따릅니다.
 
 ## 글꼴
 

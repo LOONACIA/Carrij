@@ -8,7 +8,7 @@
 AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 위한 Windows 받아쓰기 앱.
 말하면 Cohere Transcribe 모델이 텍스트로 바꿔 지금 포커스된 입력창에 붙여넣는다.
 
-- 사용자: 개인용으로 시작, GitHub 공개. 배포는 GitHub Release의 zip (설치 프로그램 없음, §7)
+- 사용자: 개인용으로 시작, GitHub 공개. 배포는 GitHub Release의 설치 파일(Velopack)과 Mac 서버 한 줄 설치 (§7.2)
 - 발화 특성: 한국어 + 영어 기술 용어 혼용 (예: "이 함수 refactor해서 useEffect 의존성 정리해줘"), 5~60초
 - 출력: 기본은 **모델 출력을 그대로** 넣는다. 받는 쪽이 LLM이라 사소한 오류에 관대함. 한국어 군더더기("음", "어", "그")도 그대로 둔다 (`clean` 모드가 한국어 군더더기는 지우지 않음, 1단계 검증)
 - 로컬 LLM 정리(한글로 적힌 영어 용어 되돌리기, §4.3)는 **보류**
@@ -83,7 +83,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 - 같은 서버를 `--remote`로, 고정 포트(8765)에서 실행한다 (osx-arm64 빌드, .NET 런타임 포함). 클라이언트는 `settings.json`의 `server.url`·`server.token`으로 연결 (이미 구현됨, `ServerHost.RunExternalAsync`)
 - **접속 경로**: 집 LAN, 평문 HTTP + 토큰. 앱이 mDNS로 서버를 찾고 페어링 코드로 기기 토큰을 받는다(§6.7). 서버는 공유기 포트 포워딩 등으로 밖에 열지 않는다
-- **상시 실행**: launchd로 부팅 시 시작, 오류로 죽으면(0이 아닌 종료 코드, SIGKILL 등) 다시 실행. SIGTERM은 일부러 끈 것으로 보고 서버가 종료 코드 0으로 끝나므로 다시 띄우지 않는다 (재부팅하면 다시 시작). 잠자기 끔(`pmset`). 모델은 로딩 후 계속 상주
+- **상시 실행**: launchd 사용자 서비스로 로그인 때 시작, 오류로 죽으면(0이 아닌 종료 코드, SIGKILL 등) 다시 실행. SIGTERM은 일부러 끈 것으로 보고 서버가 종료 코드 0으로 끝나므로 다시 띄우지 않는다 (재부팅하면 다시 시작). 서버가 도는 동안 잠자기를 막는다(`caffeinate`, sudo 없이). 모델은 로딩 후 계속 상주
 - 오디오·텍스트는 메모리에서만 처리하는 원칙은 그대로 (서버 디스크에도 남기지 않음)
 - 한 번에 한 건: 서버가 요청을 하나씩 처리하므로 두 기기가 동시에 보내면 뒤의 요청은 기다린다. 개인용이라 허용
 - 원격 모드에서 설정 창의 모델 전환·서버 다시 시작은 막혀 있다 (모델은 서버 쪽 설정으로 바꿈)
@@ -140,7 +140,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - **트레이 아이콘 색**: 대기 / 녹음 / 변환 / 로딩 / 오류
 
 #### 트레이 메뉴와 설정
-- 트레이 메뉴: **설정·종료 두 줄**짜리 작은 종이 메뉴 (UI/TrayFlyout, Windows 기본 메뉴 대신). 아이콘을 누르면(왼쪽·오른쪽 모두) 작업 표시줄 위로 뜬다
+- 트레이 메뉴: **설정·종료 두 줄**짜리 작은 종이 메뉴 (UI/TrayFlyout, Windows 기본 메뉴 대신). 아이콘을 누르면(왼쪽·오른쪽 모두) 작업 표시줄 위로 뜬다. 숨겨진 아이콘 창(^, Windows 11이 새로 설치한 앱의 아이콘을 두는 곳)에서 누르면 누른 자리에 뜬다 (위에 공간이 없으면 아래로)
   - 나머지(모델·언어·받아쓰기 방식·마이크·자동 실행·서버 다시 시작·로그 폴더·설정 파일)는 설정 창에. 지금 상태는 아이콘 색과 마우스를 올렸을 때의 글자로 본다
   - 다른 곳을 누르거나 Esc면 닫힌다. 작업 표시줄이 어느 쪽에 있든(자동 숨김 포함) 그 가장자리에 붙인다. 위치는 화면 픽셀로 계산(모니터마다 DPI가 달라도)
   - 아이콘을 두 번 누르면 바로 설정 창
@@ -172,10 +172,12 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ```
 voxt/
-├── server/     # 추론 서버: VoxtServer(C#), VoxtServer.Tests, deploy/macos(launchd 설치)
-├── app/        # C# WPF
-├── tools/      # 화면 미리보기
+├── server/     # 추론 서버: VoxtServer(C#), VoxtServer.Tests, deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
+├── app/        # C# WPF (Velopack 설치·업데이트: Program.cs, Updater.cs)
+├── tools/      # 화면 미리보기(preview.cs), 릴리스 파일 만들기(release.ps1)
 ├── docs/
+├── dotnet-tools.json        # vpk (Velopack 설치 파일 만들기)
+├── LICENSE, THIRD-PARTY-NOTICES.md
 └── README.md
 ```
 
@@ -250,9 +252,11 @@ voxt/
 - 받아쓰는 중 네트워크가 끊길 때: 시간 초과 후 대기 상태로 돌아가고 다시 말하면 받아써지는지
 
 #### 6.6.2 Mac 서비스 — 2026-12-16 완료
-- Mac에서 `build.sh`로 서버를 빌드해 `~/voxt-server`에 두고, 그 폴더의 `install.sh`가 launchd 서비스로 설치한다 (Windows에서 빌드해 옮겨도 됨). 안내는 `server/deploy/macos/README.md`
-- LaunchDaemon(로그인 없이 부팅 때 시작, `UserName`으로 일반 사용자 권한)이 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄)
-- LaunchDaemon에서도 인코더가 WebGPU(Metal)를 쓴다. FileVault가 켜져 있으면 재부팅 뒤 로그인해 디스크가 열려야 서버가 시작된다 (2026-12-16 확인)
+- 사용자는 한 줄(`curl … voxt-server-setup.sh | sh`, §7.2)로 릴리스의 빌드를 `~/voxt-server`에 받고, 그 폴더의 `install.sh`가 launchd 서비스로 설치한다. 개발할 때는 Mac에서 `build.sh`로 빌드해 같은 자리에 둔다. 안내는 `server/deploy/macos/README.md`
+- LaunchAgent(`~/Library/LaunchAgents/com.voxt.server.plist`, 이 사용자가 로그인해 있는 동안. 화면을 잠그거나 SSH로만 써도 돈다)가 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄). 설치·업데이트·제거에 sudo가 필요 없다
+- `run-server.sh`가 `caffeinate -ims -w <서버 PID>`로 서버가 도는 동안 시스템·디스크 잠자기를 막는다 (화면은 꺼져도 됨). 정전 뒤 자동 켜짐(`pmset autorestart`)은 sudo가 필요해 선택으로 안내한다
+- 인코더는 WebGPU(Metal)를 쓴다. 재부팅하면 로그인해야 서버가 시작된다. FileVault가 켜진 Mac은 어차피 로그인해야 디스크가 열린다. FileVault를 끈 Mac이면 자동 로그인을 켜 두면 부팅만으로 시작된다
+- 예전 설치(LaunchDaemon, `/Library/LaunchDaemons`)는 `install.sh`가 찾아 지운다 (이때만 sudo 한 번)
 - 처음에는 Python 서버(MPS)로 측정했고, 이후 C# 서버로 바꿨다. 측정 결과와 이유는 `docs/DECISIONS.md` 2026-12-16
 
 ### 6.7 연결 편의 (공개 배포 준비)
@@ -305,20 +309,39 @@ voxt/
 ### 7.1 추론 서버를 C#(ONNX Runtime)으로: 남은 일
 서버는 옮겼다 (§4.1, 2026-12-16). 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
 - 확인한 것: Windows 로컬(CPU)과 Mac(WebGPU + CPU)에서 spike 측정과 같은 결과·속도, 가짜 모델로 페어링·인증·받아쓰기·프로세스 수명, Windows mDNS 광고, 모델 첫 내려받기와 이어 받기
-- Mac 원격 서버를 C# 서버로 바꿨다 (2026-12-16, Mac에서 `build.sh`로 빌드 → `install.sh`). LaunchDaemon에서도 WebGPU(Metal)를 쓰고, 이미 페어링한 PC의 기기 토큰이 그대로 통한다. 그래서 Python 서버를 저장소에서 지웠다
+- Mac 원격 서버를 C# 서버로 바꿨다 (2026-12-16, Mac에서 `build.sh`로 빌드 → `install.sh`). launchd 서비스에서도 WebGPU(Metal)를 쓰고, 이미 페어링한 PC의 기기 토큰이 그대로 통한다. 그래서 Python 서버를 저장소에서 지웠다
 - Windows WebGPU: NuGet 플러그인 문제(셰이더 컴파일러 버전, Agility SDK가 없으면 프로세스 종료)가 풀리거나 WebGPU 내장 빌드를 쓸 방법을 찾으면 켠다. 서버가 별도 프로세스라 GPU 쪽이 죽어도 앱은 살아 있고 CPU로 다시 띄울 수 있다
 - **아직 확인하지 않은 것**: 노트북 CPU 속도, NVIDIA가 아닌 GPU
 
-### 7.2 배포 파일 (GitHub Release zip)
-압축을 풀고 `voxt.exe`를 실행하면 끝나도록 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` 2026-12-16).
-- **Windows zip**: `voxt.exe`와 서버(둘 다 .NET 런타임 포함, win-x64), ONNX Runtime 네이티브 파일, 라이선스(`LICENSE`, 글꼴 OFL, ONNX Runtime)
-- **Mac 서버**: osx-arm64 빌드(.NET 런타임 포함)와 launchd 설치 스크립트
+### 7.2 배포 파일 (GitHub Release)
+Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로 끝나게 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` 2026-12-16). 앱과 서버는 같은 버전 번호를 쓴다.
+- **Windows 설치 파일** (`voxt-app-win-Setup.exe`, Velopack. 구현함): `voxt.exe`와 서버(`server\`, 둘 다 .NET 런타임 포함, win-x64), 라이선스. 관리자 권한 없이 `%LOCALAPPDATA%\voxt-app`에 설치하고 시작 메뉴 바로 가기와 "설치된 앱"의 제거 항목을 만든 뒤 바로 실행한다
+  - 설치 폴더는 데이터 폴더(`%LOCALAPPDATA%\voxt`: 설정, 모델, 로그)와 따로 둔다. 제거하면 설치 폴더를 통째로 지우므로 같으면 모델(수 GB)과 설정까지 지워진다. packId `voxt-app`은 바꾸지 않는다 (바꾸면 업데이트가 끊긴다)
+  - 제거할 때 자동 실행 등록을 지운다 (`Program.Main`의 Velopack 훅). 데이터 폴더는 남긴다
+  - 진입점은 `Program.Main`: Velopack이 설치·업데이트·제거 때 부르면 그 일만 하고 끝난다. 그 밖에는 WPF 앱
+  - 설치 없이 쓰는 `voxt-app-win-Portable.zip`도 함께 낸다
+  - 서명하지 않는다: 처음에 SmartScreen 경고가 뜬다 (README에 안내)
+- **업데이트** (구현함): 앱이 시작 30초 뒤, 그다음 6시간마다 GitHub Release를 확인한다(`Updater`). 새 버전이 있으면 트레이 알림을 한 번 띄우고(포커스를 가져가지 않음), 설정 창 맨 위 카드에 "새 버전 … · 업데이트"를 보인다. 누르면 받아서, 앱을 정상 종료(설정 저장·서버 정리)한 뒤 바꾸고 다시 실행한다. 저절로 바꾸지 않는다. 녹음·받아쓰는 중에는 하지 않는다. 설치 파일로 설치하지 않은 실행(개발 빌드)은 확인하지 않는다. "세부 조정 → 버전"에서 지금 버전을 보고 직접 확인할 수 있다
+- **Mac 서버** (구현함): `voxt-server-macos-arm64.tar.gz`(osx-arm64, .NET 런타임 포함, launchd 스크립트, 실행 권한을 넣어 묶음)와 `.sha256`, 한 줄 설치 스크립트 `voxt-server-setup.sh`(저장소의 `server/deploy/macos/setup.sh`)
+  - `curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh`: 받기 → 해시 확인 → `~/voxt-server`에 옆 폴더로 풀고 폴더째 바꾸기 → `install.sh`(사용자 서비스 등록·다시 시작) → 처음이면 바로 페어링 코드. sudo를 묻지 않는다 (예전 시스템 서비스가 있을 때만 한 번)
+  - 다시 실행하면 업데이트다. `server.env`·서버 ID·페어링한 기기·모델은 그대로
+  - curl로 받은 파일에는 격리 표시가 붙지 않는다 (브라우저로 받은 묶음은 `install.sh`가 지운다)
 - **모델**: 첫 실행 때 서버가 Hugging Face에서 받는다 (§4.1, 구현함)
-- **첫 실행**: 설정 창을 열어 진행 상황(모델 받는 중 → 준비됨)과 단축키 안내를 보여 준다. 사용자가 방금 exe를 실행한 직후라 포커스를 가져가도 된다. 트레이도 로딩(흐린 키). 설정 파일이 없던 실행을 첫 실행으로 본다 (구현함)
-- **릴리스 스크립트**: `dotnet publish`(self-contained) → 라이선스 복사 → zip. 올리기는 손으로
-- **문서**: README 설치를 "zip 받기 → 실행"으로, 저장소 루트 `LICENSE`(MIT), 모델 라이선스(Apache 2.0) 안내
+- **첫 실행**: 설정 창을 열어 진행 상황(모델 받는 중 → 준비됨)과 단축키 안내를 보여 준다. 사용자가 방금 설치하거나 exe를 실행한 직후라 포커스를 가져가도 된다. 트레이도 로딩(흐린 키). 설정 파일이 없던 실행을 첫 실행으로 본다 (구현함)
+- **모델 받기는 묻고 나서** (구현함): 원격 서버를 쓸 사람이 모르는 사이 수 GB를 받지 않게 한다
+  - 첫 실행에 앱이 `voxt-server model-status`(모델을 다 받았는지와 더 받을 바이트, 받다 만 `.part`는 뺌, JSON 한 줄)로 묻고, 모델이 없으면 `server.runLocal`을 false로 두고 서버를 띄우지 않는다 (상태 `Off`, "받아쓸 곳을 고르지 않음", 트레이는 흐린 키). 이미 받아 둔 모델이 있으면 묻지 않고 띄운다
+  - 설정 창 위에 대화 상자 "어디서 받아쓸까요?"(`UI/ServerChoiceDialog`): **이 PC에서**(모델과 받을 크기를 보임, 누르면 받기 시작) / **다른 컴퓨터의 서버**(서버 카드의 원격 서버 고르기를 펼치고 같은 네트워크를 한 번 찾음) / 나중에(Esc). 떠 있는 동안 뒤의 설정 창은 어둡게 덮는다. 고르지 않은 채 설정 창을 다시 열면 다시 묻는다. "그만 받기"로 돌아온 때는 묻지 않는다 (서버 카드에서 고른다). 서버 카드의 유형 칸은 비어 있다
+  - 서버 카드에서 "원격 서버"를 고를 때도 같은 네트워크를 한 번(5초) 찾는다. 그 뒤로는 "찾기"를 누를 때만
+  - 이 상태에서 단축키를 누르면 오버레이로 "받아쓸 곳을 아직 고르지 않았습니다"
+  - 나중에 서버 카드에서 "이 PC"를 고르면(원격에서 돌아올 때도) 모델이 있으면 바로 바꾸고, 없으면 카드 안에 크기를 보이고 **받기 / 취소**를 묻는다. 고르기 전의 모델 칸(2.0·nano)을 바꾸면 받을 크기도 다시 보인다
+  - 받는 중에는 맨 위 카드에 **그만 받기**: 이 PC 서버를 끄고 고르기 전으로 돌아간다. 받은 파일은 남아 다음에 이어 받는다
+  - 서버 오류면 맨 위 카드의 원인 옆에 **다시 시도**(서버 다시 띄우기. 받다 멈춘 모델은 이어 받음)
+  - `server.runLocal`이 없는 예전 설정은 true로 읽어 지금처럼 이 PC에서 띄운다. 옛 서버(model-status 없음)면 모른다고 보고 묻지 않는다
+- **아이콘**: exe·설치 파일·시작 메뉴는 트레이의 대기 아이콘과 같은 그림(`app/Voxt/voxt.ico`, `tools/preview.cs icon`으로 만듦)
+- **릴리스 스크립트** (`tools/release.ps1`, 구현함): 앱·서버 csproj의 버전이 같은지 확인 → 앱과 서버를 따로 `dotnet publish`(self-contained, publish에는 `BundleServer.targets`가 없으므로) → `.lib`·`.pdb` 빼기 → 라이선스 복사 → 들어 있어야 할 파일 확인 → `vpk pack` → Mac 묶음·해시·설치 스크립트. 결과는 `out/release/dist`. 올리기는 손으로(`gh release create v<버전> out/release/dist/*`). Velopack의 `releases.win.json`·`*.nupkg`도 함께 올려야 앱이 새 버전을 찾는다
+- **라이선스**: 저장소 루트 `LICENSE`(MIT)와 `THIRD-PARTY-NOTICES.md`(구성 요소, 글꼴, 모델 Apache 2.0). 배포 파일에도 넣는다
 
 
 ## 8. 범위 밖 (MVP 이후)
 
-- 로컬 LLM 정리(§4.3, 보류), 용어 목록·치환 사전, 설치 파일, 스트리밍, 여러 녹음을 줄 세워 처리, 원격 서버가 꺼졌을 때 로컬로 자동 전환, 원격 모드의 모델 전환
+- 로컬 LLM 정리(§4.3, 보류), 용어 목록·치환 사전, 코드 서명, 스트리밍, 여러 녹음을 줄 세워 처리, 원격 서버가 꺼졌을 때 로컬로 자동 전환, 원격 모드의 모델 전환
