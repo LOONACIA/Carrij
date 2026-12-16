@@ -82,12 +82,56 @@ internal sealed class TrayIcon : IDisposable
     };
 
     /// <summary>
-    /// 타자기 키 아이콘을 <paramref name="size"/> 픽셀로 그린다 (32px 기준 좌표를 늘림).
-    /// 트레이·설정 창과, exe·설치 파일 아이콘(<c>voxt.ico</c>, <c>tools/preview.cs icon</c>로 만듦)이 같은 그림을 쓴다.
+    /// 타자기 키 아이콘을 <paramref name="size"/> 픽셀로 그린다.
+    /// 트레이·설정 창과, exe·설치 파일 아이콘(<c>voxt.ico</c>, <c>tools/preview.cs icon</c>로 만듦)이 같은 키를 쓴다.
+    /// 32px 이상은 16칸 격자의 말소리 두 획과 밑줄 커서, 트레이 크기(32px 미만)는 원안의 세 획과 커서.
     /// </summary>
     internal static Bitmap DrawKey(int size)
     {
-        if (size < 32) return DrawSmallKey(size);
+        if (size < 32) return DrawOriginalKey(size);
+        float k = size / 16f;
+        float stroke = 2 * k, gap = k, rim = k, front = 3 * k;
+
+        var color = Color.FromArgb(0x2E, 0x29, 0x23);
+        var bmp = new Bitmap(size, size);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.Clear(Color.Transparent);
+
+            // 키 앞면이 아래로 보이도록 종이색 윗면을 올린다
+            using var ink = new SolidBrush(color);
+            using var paper = new SolidBrush(Color.FromArgb(0xFB, 0xF8, 0xF1));
+            using var key = RoundedRect(new RectangleF(0, 0, size, size), 4 * k);
+            var face = new RectangleF(rim, rim, size - 2 * rim, size - rim - front);
+            using var top = RoundedRect(face, 3 * k);
+            g.FillPath(ink, key);
+            g.FillPath(paper, top);
+            if (size >= 64)
+            {
+                // 큰 키에는 윗면 안쪽의 얇은 테와 앞면에 비치는 빛을 더한다.
+                using var inset = RoundedRect(RectangleF.Inflate(face, -0.75f * k, -0.75f * k), 2.25f * k);
+                using var rule = new Pen(Color.FromArgb(80, color), 0.25f * k);
+                using var light = new Pen(Color.FromArgb(90, paper.Color), 0.375f * k);
+                g.DrawPath(rule, inset);
+                g.DrawLine(light, 4 * k, 14 * k, 12 * k, 14 * k);
+            }
+
+            // 말소리 두 획(짧은 획 2칸·긴 획 4칸)과 밑줄 커서(가로 2칸)를 가운데에. 커서는 긴 획의 바닥에 맞춘다
+            float width = stroke * 4 + gap * 2, height = stroke * 4;
+            float dx = (face.Width - width) / 2, dy = (face.Height - height) / 2;
+            float x = face.X + dx, y = face.Y + dy;
+            g.FillRectangle(ink, x, y + stroke, stroke, stroke * 2);
+            g.FillRectangle(ink, x + stroke + gap, y, stroke, height);
+            g.FillRectangle(ink, x + (stroke + gap) * 2, y + height - stroke, stroke * 2, stroke);
+        }
+        return bmp;
+    }
+
+    /// <summary>트레이 크기의 원안: 둥근 끝의 말소리 세 획과 밑줄 커서 (32px 좌표를 줄임).</summary>
+    private static Bitmap DrawOriginalKey(int size)
+    {
         var color = Color.FromArgb(0x2E, 0x29, 0x23);
         var bmp = new Bitmap(size, size);
         using (var g = Graphics.FromImage(bmp))
@@ -97,24 +141,13 @@ internal sealed class TrayIcon : IDisposable
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.Clear(Color.Transparent);
 
-            // 키 앞면이 아래로 보이도록 종이색 윗면을 올린다. 16px에서 테는 1px, 앞면은 3px.
             using var ink = new SolidBrush(color);
             using var paper = new SolidBrush(Color.FromArgb(0xFB, 0xF8, 0xF1));
             using var key = RoundedRect(new RectangleF(0, 0, 32, 32), 8);
             using var face = RoundedRect(new RectangleF(2, 2, 28, 24), 6);
             g.FillPath(ink, key);
             g.FillPath(paper, face);
-            if (size >= 64)
-            {
-                // 큰 키에는 윗면 안쪽의 얇은 테와 앞면에 비치는 빛을 더한다.
-                using var inset = RoundedRect(new RectangleF(3.5f, 3.5f, 25, 21), 4.5f);
-                using var rule = new Pen(Color.FromArgb(80, color), 0.5f);
-                using var light = new Pen(Color.FromArgb(90, paper.Color), 0.75f);
-                g.DrawPath(rule, inset);
-                g.DrawLine(light, 8, 28, 24, 28);
-            }
 
-            // 말소리의 세 획 뒤에 글이 찍힐 자리를 밑줄 커서로 표시한다.
             using (var wave = new Pen(color, 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
                 g.DrawLine(wave, 6, 12, 6, 16);
@@ -122,38 +155,6 @@ internal sealed class TrayIcon : IDisposable
                 g.DrawLine(wave, 18, 12, 18, 14);
             }
             g.FillRectangle(ink, 18, 18, 8, 4);
-        }
-        return bmp;
-    }
-
-    /// <summary>
-    /// 트레이 크기(16~24px)의 키. 늘려 그리면 획이 픽셀 사이에 걸쳐 흐려지고 붙어 보이므로,
-    /// 획을 정수 픽셀로 맞추고 짧은 셋째 획을 빼서 말소리 두 획과 밑줄 커서만 남긴다.
-    /// </summary>
-    private static Bitmap DrawSmallKey(int size)
-    {
-        var ink = Color.FromArgb(0x2E, 0x29, 0x23);
-        float k = size / 16f;
-        int stroke = (int)(2 * k + 0.25f), gap = Math.Max(1, (int)(k + 0.5f)), front = Math.Max(3, (int)(3 * k + 0.5f));
-        var bmp = new Bitmap(size, size);
-        using (var g = Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.Clear(Color.Transparent);
-            using var inkBrush = new SolidBrush(ink);
-            using var paper = new SolidBrush(Color.FromArgb(0xFB, 0xF8, 0xF1));
-            using (var key = RoundedRect(new RectangleF(0, 0, size, size), 4 * k)) g.FillPath(inkBrush, key);
-            var face = new Rectangle(1, 1, size - 2, size - 1 - front);
-            using (var top = RoundedRect(face, 3 * k)) g.FillPath(paper, top);
-
-            // 짧은 획(2칸)·긴 획(4칸)·밑줄 커서(가로 2칸)를 가운데에. 커서는 긴 획의 바닥에 맞춘다
-            g.SmoothingMode = SmoothingMode.None;
-            int width = stroke * 4 + gap * 2, height = stroke * 4;
-            int x = face.X + (face.Width - width) / 2, y = face.Y + (face.Height - height + 1) / 2;
-            g.FillRectangle(inkBrush, x, y + stroke, stroke, stroke * 2);
-            g.FillRectangle(inkBrush, x + stroke + gap, y, stroke, height);
-            g.FillRectangle(inkBrush, x + (stroke + gap) * 2, y + height - stroke, stroke * 2, stroke);
         }
         return bmp;
     }
