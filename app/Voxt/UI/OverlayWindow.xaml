@@ -45,7 +45,7 @@
 
             <TextBlock x:Name="Message"
                        Foreground="#FF2A251F"
-                       FontFamily="pack://application:,,,/Fonts/#MaruBuri, Batang"
+                       FontFamily="pack://application:,,,/voxt;component/Fonts/#MaruBuri, Batang"
                        FontSize="15"
                        VerticalAlignment="Center"
                        MaxWidth="560"
@@ -54,7 +54,7 @@
             <StackPanel x:Name="LevelTicks" Orientation="Horizontal" Height="12" VerticalAlignment="Center" />
             <TextBlock x:Name="Detail"
                        Foreground="#FF6B6153"
-                       FontFamily="pack://application:,,,/Fonts/#Courier Prime, Malgun Gothic"
+                       FontFamily="pack://application:,,,/voxt;component/Fonts/#Courier Prime, Malgun Gothic"
                        FontSize="12.5"
                        FontWeight="Bold"
                        Padding="0,1,0,0"

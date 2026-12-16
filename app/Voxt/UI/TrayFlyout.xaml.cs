@@ -14,7 +14,7 @@ namespace Voxt.UI;
 internal sealed partial class TrayFlyout : Window
 {
     private readonly TrayIcon _tray;
-    private System.Drawing.Point _anchor;
+    private System.Drawing.Point? _anchor; // Open()으로 열었을 때만 작업 표시줄 쪽에 붙인다
 
     /// <summary>마지막으로 닫힌 때 (트레이 아이콘을 눌러 닫힌 직후 그 클릭이 다시 여는 것을 막는다).</summary>
     public long HiddenAt { get; private set; }
@@ -85,17 +85,17 @@ internal sealed partial class TrayFlyout : Window
     private void Place()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == 0 || !GetWindowRect(hwnd, out var rect)) return;
+        if (_anchor is not { } anchor || hwnd == 0 || !GetWindowRect(hwnd, out var rect)) return;
         int w = rect.Right - rect.Left, h = rect.Bottom - rect.Top;
-        var screen = Forms.Screen.FromPoint(_anchor);
+        var screen = Forms.Screen.FromPoint(anchor);
         var work = screen.WorkingArea;
         var bounds = screen.Bounds;
 
-        int x = _anchor.X - w / 2, y = _anchor.Y - h;
+        int x = anchor.X - w / 2, y = anchor.Y - h;
         if (work.Bottom < bounds.Bottom) y = work.Bottom - h;          // 아래 작업 표시줄
         else if (work.Top > bounds.Top) y = work.Top;                  // 위
-        else if (work.Left > bounds.Left) { x = work.Left; y = _anchor.Y - h / 2; }   // 왼쪽
-        else if (work.Right < bounds.Right) { x = work.Right - w; y = _anchor.Y - h / 2; } // 오른쪽
+        else if (work.Left > bounds.Left) { x = work.Left; y = anchor.Y - h / 2; }   // 왼쪽
+        else if (work.Right < bounds.Right) { x = work.Right - w; y = anchor.Y - h / 2; } // 오른쪽
 
         x = Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - w));
         y = Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - h));

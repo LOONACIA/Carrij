@@ -5,8 +5,8 @@
         색(PaperSheet·Ink·Ribbon 등)은 각 창이 UI/Paper.cs로 창 리소스에 넣으므로 여기서는 DynamicResource로만 가리킨다.
     -->
         <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-    <FontFamily x:Key="Serif">pack://application:,,,/Fonts/#MaruBuri, Batang</FontFamily>
-    <FontFamily x:Key="Typewriter">pack://application:,,,/Fonts/#Courier Prime, Malgun Gothic</FontFamily>
+    <FontFamily x:Key="Serif">pack://application:,,,/voxt;component/Fonts/#MaruBuri, Batang</FontFamily>
+    <FontFamily x:Key="Typewriter">pack://application:,,,/voxt;component/Fonts/#Courier Prime, Malgun Gothic</FontFamily>
 
     <!-- 키보드 포커스: 잉크로 그린 둥근 테 (Tab·화살표로 옮길 때만 보인다). 빨강은 고른 것·녹음·오류 몫이라 쓰지 않는다 -->
     <Style x:Key="InkFocus">
