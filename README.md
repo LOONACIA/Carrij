@@ -1,3 +1,5 @@
+![voxt](docs/images/banner.png)
+
 # voxt
 
 AI 에이전트(Claude Code 등)에 프롬프트를 말로 입력하는 Windows 받아쓰기 앱입니다.
