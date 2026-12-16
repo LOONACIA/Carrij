@@ -460,7 +460,8 @@ internal sealed class DictationController : IDisposable
     private string ShortModel(ServerStatus s)
     {
         var model = s.Model?.Split('/').LastOrDefault()?.Replace("cohere-transcribe-", "") ?? "?";
-        var device = s.Device?.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) == true ? "GPU" : "CPU";
+        var device = s.Device is { } d && (d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
+            ? "GPU" : "CPU"; // mps: Apple Silicon Mac의 원격 서버
         return string.IsNullOrWhiteSpace(_settings.Server.Url) ? $"{model}, {device}" : $"{model}, {device}, 외부 서버";
     }
 

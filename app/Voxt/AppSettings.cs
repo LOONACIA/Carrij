@@ -62,7 +62,7 @@ internal sealed class ServerSettings
     /// <summary>2.0, nano 또는 Hugging Face 모델 ID.</summary>
     public string Model { get; set; } = "2.0";
 
-    /// <summary>auto, cuda, cpu.</summary>
+    /// <summary>로컬 서버의 장치: auto, cuda, cpu.</summary>
     public string Device { get; set; } = "auto";
 
     public int? Threads { get; set; }
