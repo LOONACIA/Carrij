@@ -20,6 +20,20 @@ class Transcription:
     processing_s: float
 
 
+def resolve_device(requested: str, torch) -> str:
+    """auto면 CUDA → MPS(Apple Silicon) → CPU 순으로 고른다. 지정한 장치를 쓸 수 없으면 오류."""
+    cuda = torch.cuda.is_available()
+    mps_backend = getattr(torch.backends, "mps", None)
+    mps = mps_backend is not None and mps_backend.is_available()
+    if requested == "auto":
+        return "cuda" if cuda else "mps" if mps else "cpu"
+    if requested == "cuda" and not cuda:
+        raise RuntimeError("CUDA를 사용할 수 없습니다 (--device cuda).")
+    if requested == "mps" and not mps:
+        raise RuntimeError("MPS를 사용할 수 없습니다 (--device mps). Apple Silicon Mac과 macOS 14 이상이 필요합니다.")
+    return requested
+
+
 class AsrEngine:
     """status: loading → ready | error. transcribe()는 ready일 때만 부른다."""
 
@@ -52,11 +66,7 @@ class AsrEngine:
             hf_logging.disable_progress_bar()  # 로그 파일에 진행 막대가 쌓이지 않게
             if self.threads:
                 torch.set_num_threads(self.threads)
-            device = self.requested_device
-            if device == "auto":
-                device = "cuda" if torch.cuda.is_available() else "cpu"
-            elif device == "cuda" and not torch.cuda.is_available():
-                raise RuntimeError("CUDA를 사용할 수 없습니다 (--device cuda).")
+            device = resolve_device(self.requested_device, torch)
             dtype = "auto" if self.requested_dtype == "auto" else getattr(torch, self.requested_dtype)
 
             try:  # 캐시에 있으면 네트워크 확인 없이 바로 쓴다

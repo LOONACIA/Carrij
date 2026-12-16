@@ -34,7 +34,8 @@ pythonpath = ["."]
 package = false
 
 [tool.uv.sources]
-torch = [{ index = "pytorch-cu132" }]
+# Windows·Linux는 CUDA 빌드, macOS(Apple Silicon)는 PyPI 빌드(MPS 포함)
+torch = [{ index = "pytorch-cu132", marker = "sys_platform != 'darwin'" }]
 
 [[tool.uv.index]]
 name = "pytorch-cu132"
