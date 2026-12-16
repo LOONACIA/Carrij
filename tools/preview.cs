@@ -14,7 +14,7 @@
 //   choose   처음 실행에 이 PC에 모델이 없을 때: "어디서 받아쓸까요?" 대화 상자(이 PC를 고른 뒤 모델 고르기)와 어둡게 덮인 설정 창, 고르지 않은 설정 창, 서버 카드의 받기 확인,
 //            받는 중의 "그만 받기", 받다가 오류면 "다시 시도"
 //   update   새 버전: 맨 위 카드의 알림 줄(나옴·받는 중)과 고급의 "버전" 줄
-//   icon     exe·설치 파일 아이콘 voxt.ico(16~256px, 트레이의 대기 아이콘과 같은 그림)와 확인용 PNG.
+//   icon     exe·설치 파일 아이콘 voxt.ico(16~256px, 트레이 아이콘과 같은 그림)와 확인용 PNG.
 //            저장소의 app/Voxt/voxt.ico를 바꾸려면 만든 파일을 그 자리에 복사한다
 //   caption  제목 표시줄 단추의 올림·누름 (닫기 포함)
 //   combo    고르기 목록(ComboBox)을 펼친 모습 (팝업을 열지 않고 화면 밖 창에 옮겨 그림. 닫힌 모습은 local)
@@ -331,7 +331,7 @@ public static class Program
         var images = new List<byte[]>();
         foreach (int size in sizes)
         {
-            using var bmp = TrayIcon.DrawKey(TrayState.Idle, size);
+            using var bmp = TrayIcon.DrawKey(size);
             using var ms = new MemoryStream();
             bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
             images.Add(ms.ToArray());
