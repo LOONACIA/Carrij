@@ -1,6 +1,6 @@
 namespace Voxt.Input;
 
-internal enum CaptureStep
+public enum CaptureStep
 {
     /// <summary>아직 입력 중 (누른 키가 남아 있음).</summary>
     Progress,
@@ -11,14 +11,14 @@ internal enum CaptureStep
 }
 
 /// <param name="Swallow">true면 이 키 이벤트를 다른 앱과 Windows에 넘기지 않는다.</param>
-internal readonly record struct CaptureResult(CaptureStep Step, bool Swallow);
+public readonly record struct CaptureResult(CaptureStep Step, bool Swallow);
 
 /// <summary>
 /// 설정 창에서 새 단축키를 입력받는다. 입력하는 동안 누른 키는 모두 가로채서
 /// 시작 메뉴가 열리거나 다른 앱 단축키가 실행되지 않게 하고, 모든 키를 떼면 끝난다.
 /// 키보드 훅 스레드에서 불린다.
 /// </summary>
-internal sealed class HotkeyCapture
+public sealed class HotkeyCapture
 {
     private const int VK_ESCAPE = 0x1B;
 

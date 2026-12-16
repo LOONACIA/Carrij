@@ -487,13 +487,13 @@ internal sealed class DictationController : IDisposable
     public void SetLanguage(string language, bool announce = true)
     {
         _settingsService.Set(["language"], language, s => s.Language = language);
-        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"언어: {TrayIcon.LanguageName(language)}", autoHide: TimeSpan.FromSeconds(1.5));
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"언어: {DisplayNames.LanguageName(language)}", autoHide: TimeSpan.FromSeconds(1.5));
     }
 
     public void SetTranscriptMode(string mode, bool announce = true)
     {
         _settingsService.Set(["transcriptMode"], mode, s => s.TranscriptMode = mode);
-        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"받아쓰기 방식: {TrayIcon.ModeName(mode)}", autoHide: TimeSpan.FromSeconds(1.5));
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"받아쓰기 방식: {DisplayNames.ModeName(mode)}", autoHide: TimeSpan.FromSeconds(1.5));
     }
 
     /// <param name="device">null이면 Windows 기본 장치.</param>
@@ -548,7 +548,7 @@ internal sealed class DictationController : IDisposable
         if (status.State == ServerState.Ready && !_readyAnnounced)
         {
             _readyAnnounced = true;
-            _overlay.ShowStatus(OverlayKind.Success, "voxt 준비됨", $"{_hotkey.Display} 누른 채 말하기 · {ShortModel(status)}",
+            _overlay.ShowStatus(OverlayKind.Success, "voxt 준비됨", $"{_hotkey.Display} 누른 채 말하기 · {DisplayNames.ShortModel(status.Model, status.Device, _settings.Server.Url, _settings.Server.Name)}",
                 TimeSpan.FromSeconds(2.5));
         }
         else if (status.State == ServerState.Error)
@@ -640,40 +640,25 @@ internal sealed class DictationController : IDisposable
     public bool IsRemote => !string.IsNullOrWhiteSpace(_settings.Server.Url);
 
     /// <summary>준비된 서버가 쓰는 모델의 짧은 이름 (예: "2.0", "nano"). 준비 전이면 null.</summary>
-    public string? ServerModelName => _server.Status.State == ServerState.Ready ? ModelName(_server.Status) : null;
+    public string? ServerModelName => _server.Status.State == ServerState.Ready ? DisplayNames.ModelName(_server.Status.Model) : null;
 
     /// <summary>준비된 서버가 쓰는 모델의 별칭 (2.0·nano, 설정 창 모델 칸의 값). 준비 전이거나 모르는 모델이면 null.</summary>
-    public string? ServerModelAlias => _server.Status is { State: ServerState.Ready, Model: { } m }
-        ? m.Contains("nano", StringComparison.OrdinalIgnoreCase) ? "nano" : m.Contains("transcribe-2.0", StringComparison.OrdinalIgnoreCase) ? "2.0" : null
+    public string? ServerModelAlias => _server.Status is { State: ServerState.Ready } status
+        ? DisplayNames.ModelAlias(status.Model)
         : null;
 
     /// <summary>설정 창 머리에 보일 서버 상태 (예: "준비됨 · 2.0, GPU", "모델 로딩 중").</summary>
     public (ServerState State, string Text) ServerSummary()
     {
         var s = _server.Status;
-        return (s.State, s.State == ServerState.Ready ? $"준비됨 · {ShortModel(s)}" : s.Message);
+        return (s.State, s.State == ServerState.Ready ? $"준비됨 · {DisplayNames.ShortModel(s.Model, s.Device, _settings.Server.Url, _settings.Server.Name)}" : s.Message);
     }
 
     private string StatusText()
     {
         var s = _server.Status;
-        return s.State == ServerState.Ready ? $"준비됨 ({ShortModel(s)})" : s.Message;
+        return s.State == ServerState.Ready ? $"준비됨 ({DisplayNames.ShortModel(s.Model, s.Device, _settings.Server.Url, _settings.Server.Name)})" : s.Message;
     }
-
-    /// <summary>예: "2.0, GPU". 외부 서버면 "2.0, GPU, 맥미니"처럼 서버 이름(없으면 "외부 서버")을 붙인다.</summary>
-    private string ShortModel(ServerStatus s)
-    {
-        var model = ModelName(s);
-        // webgpu: 지금 서버(인코더를 GPU에서). cuda·mps: 예전 Python 서버
-        var device = s.Device is { } d && (d.StartsWith("webgpu", StringComparison.OrdinalIgnoreCase)
-                                           || d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
-            ? "GPU" : "CPU";
-        if (string.IsNullOrWhiteSpace(_settings.Server.Url)) return $"{model}, {device}";
-        return $"{model}, {device}, {(string.IsNullOrWhiteSpace(_settings.Server.Name) ? "원격 서버" : _settings.Server.Name)}";
-    }
-
-    private static string ModelName(ServerStatus s) =>
-        s.Model?.Split('/').LastOrDefault()?.Replace("cohere-transcribe-", "") ?? "?";
 
     public void Dispose()
     {

@@ -1,6 +1,6 @@
 namespace Voxt.Input;
 
-internal enum HotkeyAction
+public enum HotkeyAction
 {
     None,
     /// <summary>단축키가 눌려 녹음을 시작한다 (홀드인지 탭인지는 아직 모름).</summary>
@@ -15,7 +15,7 @@ internal enum HotkeyAction
     Busy,
 }
 
-internal enum HotkeyPhase
+public enum HotkeyPhase
 {
     Idle,
     /// <summary>단축키를 누른 채 녹음 중.</summary>
@@ -28,7 +28,7 @@ internal enum HotkeyPhase
 
 /// <param name="Swallow">true면 이 키 이벤트를 다른 앱에 넘기지 않는다.</param>
 /// <param name="InjectMask">true면 Win/Alt를 뗄 때 시작 메뉴·메뉴 막대가 열리지 않도록 더미 키를 주입한다.</param>
-internal readonly record struct KeyResult(bool Swallow, HotkeyAction Action, bool InjectMask = false, string? Reason = null);
+public readonly record struct KeyResult(bool Swallow, HotkeyAction Action, bool InjectMask = false, string? Reason = null);
 
 /// <summary>
 /// 단축키(기본 Ctrl+Win) 홀드·탭 판정. 키보드 훅 스레드에서 불리므로 빠르고 스레드에 안전해야 한다.
@@ -38,7 +38,7 @@ internal readonly record struct KeyResult(bool Swallow, HotkeyAction Action, boo
 ///   그래야 대소문자가 바뀌거나 앱에 글자가 입력되지 않는다. 트리거 키는 보조키를 누른 뒤 마지막에 눌러야 조합이 된다
 ///   (먼저 누르면 그 키가 이미 앱에 전달됐으므로 평소 동작으로 둔다)
 /// </summary>
-internal sealed class HotkeyStateMachine
+public sealed class HotkeyStateMachine
 {
     public const int VK_ESCAPE = 0x1B;
 

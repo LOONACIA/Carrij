@@ -5,32 +5,32 @@ using System.Text.Json;
 
 namespace Voxt.Server;
 
-internal sealed record ServerEndpoint(Uri BaseUri, string? Token);
+public sealed record ServerEndpoint(Uri BaseUri, string? Token);
 
-internal sealed record ServerHealth(string Status, string? Model, string? Device, string? Error,
+public sealed record ServerHealth(string Status, string? Model, string? Device, string? Error,
     string? ServerId = null, string? ServerName = null, DownloadProgress? Download = null);
 
 /// <summary>서버가 첫 실행에 모델 파일을 받는 중일 때 (바이트). 옛 서버는 보내지 않는다.</summary>
-internal sealed record DownloadProgress(long Done, long Total);
+public sealed record DownloadProgress(long Done, long Total);
 
 /// <summary>페어링 결과: 이 기기 전용 토큰과 서버 신원.</summary>
-internal sealed record PairResult(string Token, string? ServerId, string? ServerName, string? DeviceId = null);
+public sealed record PairResult(string Token, string? ServerId, string? ServerName, string? DeviceId = null);
 
 /// <summary>서버가 요청을 거절했을 때 (401 토큰, 403 페어링 코드 등). 메시지는 서버가 보낸 한국어 문구.</summary>
-internal sealed class ServerRejectedException(string message, HttpStatusCode status, string? type)
+public sealed class ServerRejectedException(string message, HttpStatusCode status, string? type)
     : HttpRequestException(message, null, status)
 {
     public string? Type { get; } = type;
 }
 
-internal sealed record InstalledModel(string Model, long Bytes);
+public sealed record InstalledModel(string Model, long Bytes);
 
 /// <param name="Current">지금 쓰는 모델 (이 PC면 설정의 모델).</param>
-internal sealed record InstalledModels(string? Current, IReadOnlyList<InstalledModel> Models);
+public sealed record InstalledModels(string? Current, IReadOnlyList<InstalledModel> Models);
 
-internal sealed record TranscriptionResult(string Text, double DurationSeconds, string Language, int ProcessingMs);
+public sealed record TranscriptionResult(string Text, double DurationSeconds, string Language, int ProcessingMs);
 
-internal sealed class TranscriptionException(string message, bool timedOut = false, Exception? inner = null, bool unauthorized = false)
+public sealed class TranscriptionException(string message, bool timedOut = false, Exception? inner = null, bool unauthorized = false)
     : Exception(message, inner)
 {
     public bool TimedOut { get; } = timedOut;
@@ -39,7 +39,7 @@ internal sealed class TranscriptionException(string message, bool timedOut = fal
 }
 
 /// <summary>voxt 서버(OpenAI 호환 API) 클라이언트.</summary>
-internal sealed class TranscriptionClient : IDisposable
+public sealed class TranscriptionClient : IDisposable
 {
     private readonly HttpClient _http = new(new SocketsHttpHandler
     {
@@ -215,7 +215,7 @@ internal sealed class TranscriptionClient : IDisposable
     /// 연결 실패를 사용자에게 보여 줄 문구로 바꾼다. .NET 예외 문구("A task was canceled." 등)는 영어이고
     /// 원인을 알기 어려워서, 흔한 경우는 원인을 짐작할 수 있게 적는다.
     /// </summary>
-    internal static string DescribeError(Exception ex)
+    public static string DescribeError(Exception ex)
     {
         if (ex is OperationCanceledException or TimeoutException)
             return "응답이 없습니다 (시간 초과). 서버가 꺼져 있거나 네트워크가 끊겼을 수 있습니다.";

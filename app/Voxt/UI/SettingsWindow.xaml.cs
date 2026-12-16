@@ -262,7 +262,7 @@ internal partial class SettingsWindow : Window
     private string LanguageDescription() => Settings.Language.ToLowerInvariant() switch
     {
         "auto" when Settings.ShortClipSeconds > 0 =>
-            $"알아서 감지합니다 · {Settings.ShortClipSeconds:0.#}초 미만은 {TrayIcon.LanguageName(Settings.ShortClipLanguage)}로",
+            $"알아서 감지합니다 · {Settings.ShortClipSeconds:0.#}초 미만은 {DisplayNames.LanguageName(Settings.ShortClipLanguage)}로",
         "auto" => "말한 언어를 알아서 감지합니다",
         "ko" => "항상 한국어로 받아씁니다",
         "en" => "항상 영어로 받아씁니다",

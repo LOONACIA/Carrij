@@ -5,7 +5,7 @@ using NAudio.Wave.SampleProviders;
 namespace Voxt.Audio;
 
 /// <summary>캡처 형식 → mono float, 그리고 16kHz mono PCM16 WAV 변환.</summary>
-internal static class AudioConvert
+public static class AudioConvert
 {
     public const int TargetSampleRate = 16_000;
 

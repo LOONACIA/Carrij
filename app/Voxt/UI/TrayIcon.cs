@@ -65,22 +65,6 @@ internal sealed class TrayIcon : IDisposable
     public BitmapSource CreateWindowIcon() =>
         Imaging.CreateBitmapSourceFromHIcon(_appIconHandle, System.Windows.Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
 
-    public static string LanguageName(string code) => code.ToLowerInvariant() switch
-    {
-        "auto" => "자동",
-        "ko" => "한국어",
-        "en" => "English",
-        _ => code,
-    };
-
-    /// <summary>받아쓰기 방식(transcript_mode)의 화면 이름. 설정 창의 선택지와 같은 말.</summary>
-    public static string ModeName(string mode) => mode.ToLowerInvariant() switch
-    {
-        "clean" => "정리",
-        "verbatim" => "그대로",
-        _ => mode,
-    };
-
     /// <summary>
     /// 타자기 키 아이콘을 <paramref name="size"/> 픽셀로 그린다.
     /// 트레이·설정 창과, exe·설치 파일 아이콘(<c>voxt.ico</c>, <c>tools/preview.cs icon</c>로 만듦)이 같은 키를 쓴다.

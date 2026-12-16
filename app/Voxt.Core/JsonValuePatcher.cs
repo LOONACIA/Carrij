@@ -10,7 +10,7 @@ namespace Voxt;
 /// 사용자가 적은 주석과 서식을 지키기 위해 문서를 다시 쓰지 않고 그 자리의 글자만 바꾸거나 끼워 넣는다.
 /// 경로 중간에 객체가 아닌 값이 있을 때만 문서를 다시 쓴다 (이때는 주석이 사라진다).
 /// </summary>
-internal static class JsonValuePatcher
+public static class JsonValuePatcher
 {
     private static readonly JsonReaderOptions ReaderOptions = new()
     {

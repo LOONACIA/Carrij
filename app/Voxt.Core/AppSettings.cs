@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Voxt;
 
 /// <summary>기기별 설정. %LOCALAPPDATA%\voxt\settings.json (없으면 기본값으로 만든다).</summary>
-internal sealed class AppSettings
+public sealed class AppSettings
 {
     /// <summary>단축키 조합. 키 이름은 Ctrl, Win, Alt, Shift (좌우 구분: LCtrl, RWin 등), F1~F24, 0x가상키코드.</summary>
     public List<string> Hotkey { get; set; } = ["Ctrl", "Win"];
@@ -37,7 +37,7 @@ internal sealed class AppSettings
             : Language;
 }
 
-internal sealed class MicrophoneSettings
+public sealed class MicrophoneSettings
 {
     /// <summary>Windows 장치 ID. null이면 기본 장치.</summary>
     public string? Id { get; set; }
@@ -46,7 +46,7 @@ internal sealed class MicrophoneSettings
     public string? Name { get; set; }
 }
 
-internal sealed class RememberedServer
+public sealed class RememberedServer
 {
     public string? Url { get; set; }
     public string? Token { get; set; }
@@ -54,7 +54,7 @@ internal sealed class RememberedServer
     public string? Name { get; set; }
 }
 
-internal sealed class ServerSettings
+public sealed class ServerSettings
 {
     /// <summary>외부 서버 주소. 지정하면 서버를 직접 실행하지 않는다 (예: http://127.0.0.1:8765).</summary>
     public string? Url { get; set; }
@@ -105,7 +105,7 @@ internal sealed class ServerSettings
     public int MaxAutoRestarts { get; set; } = 3;
 }
 
-internal sealed class PasteSettings
+public sealed class PasteSettings
 {
     /// <summary>false면 붙여넣지 않고 클립보드에만 넣는다.</summary>
     public bool AutoPaste { get; set; } = true;
@@ -119,7 +119,7 @@ internal sealed class PasteSettings
     public int ModifierReleaseTimeoutMs { get; set; } = 1500;
 }
 
-internal static class SettingsStore
+public static class SettingsStore
 {
     private static readonly JsonSerializerOptions Options = new()
     {

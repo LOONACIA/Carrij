@@ -5,7 +5,7 @@ namespace Voxt;
 /// <summary>
 /// %LOCALAPPDATA%\voxt\logs\voxt.log에 남기는 간단한 로그. 받아쓴 텍스트는 남기지 않는다.
 /// </summary>
-internal static class Log
+public static class Log
 {
     private const long MaxBytes = 5 * 1024 * 1024;
     private static readonly Lock Gate = new();

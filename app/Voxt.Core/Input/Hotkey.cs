@@ -7,7 +7,7 @@ namespace Voxt.Input;
 /// 예: ["Ctrl", "Win"] → {LCtrl, RCtrl} + {LWin, RWin}, ["Alt", "CapsLock"] → {LAlt, RAlt} + {CapsLock}
 /// 보조키가 아닌 키(트리거 키)가 있으면 그 키를 마지막에 눌러야 하고, 그 키는 앱에 전달하지 않는다.
 /// </summary>
-internal sealed class Hotkey
+public sealed class Hotkey
 {
     private const int VK_LSHIFT = 0xA0, VK_RSHIFT = 0xA1, VK_LCONTROL = 0xA2, VK_RCONTROL = 0xA3;
     private const int VK_LMENU = 0xA4, VK_RMENU = 0xA5, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
