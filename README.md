@@ -1,36 +1,28 @@
 # voxt
 
-AI 에이전트(Claude Code 등)에 프롬프트를 말로 입력하는 Windows 받아쓰기 앱.
-Ctrl+Win을 누른 채 말하면 [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)가 받아써서 지금 포커스된 입력창에 붙여넣는다.
-음성 인식은 PC 안(로컬 모드)이나 집 안의 다른 컴퓨터(원격 모드, 예: 모니터 없는 Mac)에서 한다. 인터넷 서비스로는 보내지 않는다.
+AI 에이전트(Claude Code 등)에 프롬프트를 말로 입력하는 Windows 받아쓰기 앱입니다.
+Ctrl+Win을 누른 채 말하면 [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)가 받아써서 지금 포커스된 입력창에 붙여넣습니다.
+음성 인식은 이 PC(로컬 모드)나 집 안의 다른 컴퓨터(원격 모드, 예: 모니터 없는 Mac)에서 하며, 녹음을 인터넷 서비스로 보내지 않습니다.
 
-설계: [docs/DESIGN.md](docs/DESIGN.md) · 모델 검증 결과: [spike/FINDINGS.md](spike/FINDINGS.md)
+## 설치
 
-## 준비
+아직 배포 파일이 없어 소스에서 빌드해야 합니다. 필요한 도구와 명령은 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)에 있습니다.
 
-- Windows 10/11, [.NET 10 SDK](https://dotnet.microsoft.com/download), [uv](https://docs.astral.sh/uv/)
-- NVIDIA GPU가 있으면 `2.0`(2B) 모델을 CUDA로, 없으면 `nano`(450M) 모델을 CPU로 쓴다
+- Windows 10/11
+- NVIDIA GPU가 있으면 `2.0`(2B) 모델을 CUDA로, 없으면 `nano`(450M) 모델을 CPU로 씁니다.
 
-```powershell
-cd server
-uv sync                      # 추론 서버 환경 (처음 한 번)
-cd ..\app
-dotnet build -c Release
-.\Voxt\bin\Release\net10.0-windows\voxt.exe
-```
-
-처음 실행하면 모델을 내려받느라 몇 분 걸릴 수 있다. 트레이 아이콘이 회색이 되면 준비된 것.
+처음 실행할 때는 모델을 내려받느라 몇 분 걸릴 수 있습니다. 트레이 아이콘이 회색이 되면 쓸 수 있습니다.
 
 ### 원격 모드
 
-음성 인식 서버를 다른 컴퓨터에서 상시 실행하고, 여러 PC의 voxt가 녹음을 그 서버로 보낸다. GPU 없는 노트북도 큰 모델(2.0)을 쓸 수 있다.
+음성 인식 서버를 다른 컴퓨터에서 계속 실행해 두면, 여러 PC의 voxt가 녹음을 그 서버로 보냅니다. GPU가 없는 노트북 같은 환경에서도 큰 모델(2.0)을 쓸 수 있습니다.
 
-1. 서버 실행: Mac은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md) (launchd 서비스로 설치), Windows는 [`server/README.md`](server/README.md)의 "원격 서버로 실행"
-2. 서버 컴퓨터에서 페어링 코드를 받는다 (Mac: `sh server/deploy/macos/pair.sh`, 숫자 6자리, 5분 유효)
-3. 각 PC의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**에서 "원격 서버"를 고른다 → 같은 네트워크에서 찾은 서버를 고르고 코드 입력
-4. 트레이에 "준비됨 (2.0, GPU, <서버 이름>)"이 나오면 준비된 것. "이 PC"를 고르면 로컬 모드로 돌아간다
+1. 서버를 실행합니다. Mac은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md)를 따라 launchd 서비스로 설치하고, Windows는 [`server/README.md`](server/README.md)의 "원격 서버로 실행"을 따릅니다.
+2. 서버 컴퓨터에서 페어링 코드를 받습니다 (Mac: `sh server/deploy/macos/pair.sh`). 코드는 숫자 6자리이고 5분 동안 유효합니다.
+3. 각 PC의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**에서 "원격 서버"를 고르고, "찾기"로 찾은 서버를 골라 코드를 입력합니다.
+4. 트레이에 "준비됨 (2.0, GPU, <서버 이름>)"이 나오면 연결된 것입니다. "이 PC"를 고르면 로컬 모드로 돌아갑니다.
 
-서버는 평문 HTTP라 집 LAN 안에서만 쓴다. 서버의 IP가 바뀌어도 voxt가 mDNS로 다시 찾아 붙는다. 원격 모드에서는 설정 창의 모델 전환·서버 다시 시작이 막힌다 (모델은 서버 쪽에서 정함).
+서버는 평문 HTTP로 통신하므로 개인 네트워크 안에서만 쓰는 것을 권장합니다. 서버의 IP가 바뀌면 voxt가 mDNS로 다시 찾아 연결합니다. 원격 모드에서는 모델을 서버 쪽에서 정하므로, 설정 창의 모델 전환과 서버 다시 시작이 막힙니다.
 
 ## 사용법
 
@@ -41,59 +33,31 @@ dotnet build -c Release
 | 녹음 중 Esc | 취소 (Esc는 대상 앱에 전달되지 않음) |
 | 녹음 중 Ctrl+Win+다른 키 | 녹음 취소, Windows 단축키는 그대로 동작 |
 
-단축키는 설정 창에서 바꾼다. Ctrl+Win처럼 보조키 두 개, 또는 Alt+Caps Lock처럼 보조키 + 키 하나를 쓸 수 있다. 보조키 + 키 하나인 조합은 보조키를 먼저 누르고 키를 마지막에 누르며, 그 키는 다른 앱에 전달되지 않는다 (Caps Lock이면 대소문자가 바뀌지 않음).
+단축키는 설정 창에서 바꿉니다. Ctrl+Win처럼 보조키 두 개를 쓰거나, Alt+Caps Lock처럼 보조키에 일반 키 하나를 더할 수 있습니다. 일반 키를 더한 조합은 보조키를 먼저 누르고 일반 키를 마지막에 누르며, 이 키는 다른 앱에 전달되지 않습니다 (Caps Lock이면 대소문자가 바뀌지 않음).
 
-- Enter는 누르지 않는다. 붙여넣은 내용을 확인한 뒤 직접 보낸다
-- 관리자 권한 창에는 붙여넣을 수 없어 클립보드에만 넣는다 (Ctrl+V로 직접 붙여넣기)
-- 원래 클립보드 내용(텍스트·이미지·파일 목록)은 붙여넣은 뒤 되돌린다. 받아쓴 텍스트는 Win+V 기록에 남지 않는다
-- 트레이 아이콘을 누르면 설정·종료 메뉴가 뜬다. 지금 상태는 아이콘 색과 마우스를 올렸을 때의 글자로 본다
-- **설정 창**: 트레이 메뉴의 "설정"을 누르거나 트레이 아이콘을 두 번 누르거나, voxt가 실행 중일 때 `voxt.exe`를 다시 실행하면 열린다. 단축키(원하는 조합을 직접 눌러 입력), 마이크와 마이크 테스트, 모델·언어, 녹음 길이, 붙여넣기 설정을 바꾸는 즉시 적용한다
-- 설정 창에서 바꾼 값은 `settings.json`에 바로 저장된다 (파일의 주석과 다른 값은 그대로 둔다). 모델을 바꾸면 서버가 다시 시작된다
-- 마이크를 골라 두었는데 그 장치가 없으면 Windows 기본 마이크로 녹음하고 오버레이에 "기본 마이크"라고 표시한다
+### 붙여넣기
 
-트레이 아이콘 색: 회색 대기 · 빨강 녹음 · 주황 변환 · 파랑 로딩 · 진한 빨강(!) 오류
+- Enter는 누르지 않습니다. 붙여넣은 내용을 확인한 뒤 직접 보내세요.
+- 관리자 권한 창에는 붙여넣을 수 없어 클립보드에만 넣습니다. Ctrl+V로 직접 붙여넣으세요.
+- 원래 클립보드 내용(텍스트·이미지·파일 목록)은 붙여넣은 뒤 되돌립니다. 받아쓴 텍스트는 Win+V 기록에 남지 않습니다.
+- 골라 둔 마이크가 연결돼 있지 않으면 Windows 기본 마이크로 녹음하고, 오버레이에 "기본 마이크"라고 표시합니다.
 
-## 설정
+### 트레이와 설정 창
 
-`%LOCALAPPDATA%\voxt\settings.json` (처음 실행할 때 기본값으로 만든다. 파일을 직접 고쳤으면 voxt를 다시 시작)
-
-```jsonc
-{
-  "hotkey": ["Ctrl", "Win"],        // 보조키(Ctrl, Win, Alt, Shift, LCtrl·RWin 등) + 일반 키 하나(CapsLock, Space, A, F5 등, 0x가상키코드). 예: ["Alt", "CapsLock"]
-  "holdThresholdMs": 300,           // 이보다 짧게 누르면 탭 모드
-  "shortClipSeconds": 4,            // 이보다 짧은 녹음은 언어를 shortClipLanguage로 지정
-  "shortClipLanguage": "ko",
-  "language": "auto",              // auto, ko, en 등. auto일 때만 짧은 녹음 규칙 적용
-  "transcriptMode": "clean",        // clean 또는 verbatim
-  "server": {
-    "model": "2.0",                 // 2.0, nano 또는 Hugging Face 모델 ID
-    "device": "auto",               // auto, cuda, cpu (로컬 모드)
-    "url": null, "token": null      // 원격 모드: 예) "http://<서버 이름>:8765", 서버의 VOXT_TOKEN
-  },
-  "paste": { "autoPaste": true, "restoreClipboard": true, "restoreDelayMs": 500 }
-}
-```
-
-로그: `%LOCALAPPDATA%\voxt\logs\voxt.log` (받아쓴 내용은 남기지 않음)
+- 트레이 아이콘을 누르면 설정·종료 메뉴가 뜹니다. 아이콘 색은 회색이 대기, 빨강이 녹음, 주황이 변환, 파랑이 로딩, 진한 빨강(!)이 오류입니다. 마우스를 올리면 상태가 글자로 나옵니다.
+- 설정 창은 트레이 메뉴의 "설정"을 누르거나, 트레이 아이콘을 두 번 누르거나, 실행 중에 `voxt.exe`를 다시 실행하면 열립니다.
+- 설정 창에서는 단축키(원하는 조합을 직접 눌러 입력), 마이크와 마이크 테스트, 모델·언어, 녹음 길이, 붙여넣기 설정을 바꿀 수 있고, 바꾸면 바로 적용됩니다. 모델을 바꾸면 서버가 다시 시작됩니다.
+- 바꾼 값은 곧바로 `%LOCALAPPDATA%\voxt\settings.json`에 저장되며, 파일에 적어 둔 주석과 다른 값은 그대로 둡니다.
+- 설정 창에 없는 값(서버 장치, 시간 제한 등)은 설정 창 "세부 조정"의 `settings.json` 단추로 파일을 열어 고친 뒤 voxt를 다시 시작하세요.
+- 로그는 `%LOCALAPPDATA%\voxt\logs\`에 남습니다 ("세부 조정"의 "로그 폴더"). 받아쓴 내용은 로그에 기록하지 않습니다.
 
 ## 개발
 
-```powershell
-cd server; .venv\Scripts\python.exe -m pytest          # 서버 API 테스트
-cd app; dotnet test                                     # 단축키 상태 머신, 오디오 변환, 설정
-$env:VOXT_E2E='1'; dotnet test --filter ServerIntegration   # 실제 모델로 서버 시작·변환·종료
-```
-
-| 폴더 | |
-|---|---|
-| `server/` | Python 추론 서버 (FastAPI, OpenAI 호환 `/v1/audio/transcriptions`). `deploy/macos/`: Mac 상시 서버 설치 |
-| `app/` | C# WPF 트레이 앱 (단축키, 녹음, 오버레이, 붙여넣기, 서버 프로세스 관리) |
-| `spike/` | 모델 검증 스크립트와 결과 |
-| `docs/` | 설계 문서(`DESIGN.md`), 검증 체크리스트(`VERIFY.md`) |
+빌드, 테스트, 폴더 구조는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를 보세요.
 
 ## 글꼴
 
-앱에 넣어 함께 배포하는 글꼴입니다 (원본 그대로, 라이선스 전문은 `app/Voxt/Fonts/OFL-*.txt`).
+앱에 넣어 함께 배포하는 글꼴입니다. 원본 그대로 넣었으며, 라이선스 전문은 `app/Voxt/Fonts/OFL-*.txt`에 있습니다.
 
 | 글꼴 | 저작권 | 라이선스 |
 |---|---|---|

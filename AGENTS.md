@@ -7,31 +7,14 @@ voxt: Windows에서 단축키를 누르고 말하면 받아써서 지금 쓰던 
 
 ## 명령
 
-서버 (Windows·macOS 같음, `server/`에서):
+빌드·실행·테스트 명령은 `docs/DEVELOPMENT.md`.
 
-```sh
-uv run pytest                                   # 서버 테스트
-uv run python -m voxt_server --model fake --no-auth   # 모델 없이 1초 만에 뜨는 가짜 서버 (받은 길이·언어·방식을 문장으로 돌려줌)
-```
-
-- 앱과 서버를 함께 바꿀 때는 가짜 서버로 HTTP 흐름(페어링, 인증, 받아쓰기)을 먼저 돌려 본다. `--remote`도 된다. 앱에서 쓰려면 `settings.json`의 `"model": "fake"` (이 PC 서버)
-
-앱은 WPF라 Windows에서만 빌드·실행된다 (PowerShell, 저장소 루트에서):
-
-```powershell
-dotnet test app                                              # 앱 테스트
-dotnet build app/Voxt -c Release                             # 실행 파일: app/Voxt/bin/Release/net10.0-windows/voxt.exe
-$env:VOXT_E2E_MODEL='2.0'; $env:VOXT_E2E_WAV='<말소리.wav>'; dotnet test app --filter ServerIntegration  # 서버 시작·종료를 실제 모델로 (기본은 가짜 모델, 느림)
-dotnet run tools/preview.cs -- <출력 폴더> [장면...]           # 화면 미리보기 PNG (장면은 파일 머리말)
-```
-
-- 앱 테스트는 서버 프로세스를 실제로 띄우므로 `server/.venv`가 있어야 한다 (`server/`에서 `uv sync`)
-- 사용자가 voxt를 실행해 두었으면 `bin/`의 exe가 잠겨 빌드가 실패한다. 테스트는 `-o <임시 폴더>`로 다른 곳에 빌드하고, 사용자의 voxt를 함부로 끄지 않는다
+- 사용자가 voxt를 실행해 두었으면 `bin/`의 exe가 잠겨 빌드가 실패한다. `-o <임시 폴더>`로 다른 곳에 빌드하고, 사용자의 voxt를 함부로 끄지 않는다
 
 ## 검증
 
 ### 사용자의 포커스를 뺏지 않는다
-- 테스트와 확인용으로 띄우는 창은 사용자의 화면에 보이거나 포커스·활성화를 가져가면 안 된다. 화면은 `tools/preview.cs`로 확인한다 (창을 `ShowActivated=false`로 화면 밖에 띄우고 `RenderTargetBitmap`으로 그림, 트레이 아이콘도 숨김). 새 화면·상태를 확인해야 하면 이 도구에 장면을 더한다
+- 테스트와 확인용으로 띄우는 창은 사용자의 화면에 보이거나 포커스·활성화를 가져가면 안 된다. 화면은 `tools/preview.cs`로 확인한다 (실행법과 장면은 파일 머리말. 창을 `ShowActivated=false`로 화면 밖에 띄우고 `RenderTargetBitmap`으로 그림, 트레이 아이콘도 숨김). 새 화면·상태를 확인해야 하면 이 도구에 장면을 더한다
 - 실제 voxt 실행, 트레이 메뉴처럼 화면에 떠야만 확인되는 것은 사용자가 요청했을 때만 한다
 - 앱 자체도 같은 원칙이다: 오버레이처럼 저절로 뜨는 창은 받아쓴 글을 붙여 넣을 창의 포커스를 뺏지 않는다. 사용자가 눌러서 연 창(설정 창, 트레이 메뉴)만 예외
 
@@ -54,4 +37,5 @@ dotnet run tools/preview.cs -- <출력 폴더> [장면...]           # 화면 �
 ## 앱과 서버를 함께 바꿀 때
 
 - HTTP API(`/v1/pair`, `/health`, 받아쓰기)의 요청·응답을 바꾸면 `docs/DESIGN.md` §6.7에 먼저 적고, 앱과 서버를 같은 변경으로 맞춘다
+- 실제 모델을 올리기 전에 가짜 서버(`--model fake`, `docs/DEVELOPMENT.md`)로 페어링·인증·받아쓰기 흐름을 먼저 돌려 본다
 - 옛 앱·옛 서버와의 호환을 지킨다: 새 필드는 없어도 동작하게
