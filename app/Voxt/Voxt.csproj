@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Voxt.Tests" />
+    <InternalsVisibleTo Include="voxt-preview" /> <!-- tools/preview.cs (화면 미리보기) -->
   </ItemGroup>
 
 </Project>

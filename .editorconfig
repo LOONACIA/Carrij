@@ -1,0 +1,22 @@
+# 편집기와 에이전트가 같은 서식으로 쓰게 한다 (줄바꿈은 .gitattributes와 같은 LF)
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{xaml,csproj,slnx,props,targets,json,yml,yaml,sh}]
+indent_size = 2
+
+[*.md]
+indent_size = 2
+trim_trailing_whitespace = false
+
+# 글꼴 라이선스 원문은 받은 그대로 둔다
+[app/Voxt/Fonts/OFL-*.txt]
+insert_final_newline = unset
+trim_trailing_whitespace = unset

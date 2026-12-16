@@ -1,0 +1,37 @@
+# 화면 지침
+
+앱의 화면(`app/Voxt/UI/`)을 바꿀 때 읽는다. 화면마다의 설계는 `docs/DESIGN.md` §4.2·§6.5·§6.7, 그렇게 정한 이유와 바뀐 이력은 `docs/DECISIONS.md`.
+
+## 인상: 종이와 타자기
+
+- 아이보리 종이(어두운 테마는 밤의 수첩)에 잉크 글자, 빨강은 타자기 리본
+- 색은 `UI/Paper.cs`가 창 리소스에 넣는다 (`PaperDesk`·`PaperSheet`·`Ink`·`InkSoft`·`InkFaint`·`Ribbon`·`Danger` 등, Fluent 기본 키도 덮어씀). XAML에서는 `DynamicResource`로만 가리킨다 (테마가 바뀌면 다시 넣으므로)
+- 공용 스타일은 `UI/PaperStyles.xaml` (종이 `Sheet`, 잉크 단추 `InkButton`, 선택지 `Segment`, 키캡, 포커스 테두리). 새 창도 이것을 합쳐 쓴다
+- 글꼴: 본문 Segoe UI·맑은 고딕, 제목은 세리프(`Serif`), 작은 머리글·숫자는 타자기(`Typewriter`)
+
+## 색
+
+- 빨강(`Ribbon`)은 고른 것(선택지 밑줄·체크)·녹음·닫기 단추에만 쓴다
+- 오류는 리본 빨강과 다른 색(`Danger`), 주의는 황토(`InkAmber`). 안내 줄에는 색만이 아니라 아이콘도 붙인다
+- 흐린 글자(`InkFaint`)도 읽을 수 있는 대비를 지킨다
+
+## 배치
+
+- 중요한 것을 크게 위에, 드문 것은 접거나(`SettingExpander`) 설정 창 안쪽으로. 기본 컨트롤을 같은 무게로 늘어놓지 않는다
+- 설정 한 줄은 `SettingCard`(아이콘·제목·설명·오른쪽 컨트롤), 펼치는 줄은 `SettingExpander`
+- 몇 개 중 하나는 `Segment` 묶음(키보드 조작은 `Segments`), 켬/끔은 투표용지 체크(`Switch`), 숫자는 슬라이더 대신 − 값 +(`Stepper`)
+- 다른 설정 때문에 쓰이지 않는 줄은 숨기지 않고 흐리게 하고, 설명에 이유를 적는다
+- 트레이 메뉴는 설정·종료만. 새 기능을 트레이에 늘리지 않는다
+
+## 키보드와 스크린리더
+
+- 모든 조작을 키보드로: Tab 순서, 선택지는 Tab 한 번·화살표로, Esc는 가장 안쪽에 열린 것부터 닫기
+- 포커스는 잉크 테(`InkFocus`)로 보인다. 컨트롤 스타일을 새로 만들면 `FocusVisualStyle`도 지정한다
+- 글자 없는 컨트롤에는 `AutomationProperties.Name`, 보충 설명은 `HelpText`. `SettingCard` 안의 컨트롤은 카드 제목·설명을 자동으로 받는다
+- 상태가 바뀌는 안내 줄은 `LiveSetting`으로 스크린리더에 알린다
+- 확인: `tools/preview.cs`의 `a11y` 장면이 UI 자동화 트리를 `a11y.txt`로 남긴다
+
+## 확인
+
+- `tools/preview.cs`로 밝은·어두운 테마를 캡처해 보고 나서 끝났다고 한다 (사용자 화면에 창을 띄우지 않는다, `AGENTS.md` "검증")
+- 새 화면이나 상태는 `tools/preview.cs`에 장면을 더해 캡처한다
