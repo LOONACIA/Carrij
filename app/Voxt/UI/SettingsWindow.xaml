@@ -405,7 +405,8 @@
 
                     <StackPanel Margin="58,20,24,22">
                         <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="0,8,0,0">
+                            <StackPanel x:Name="ServerStatusLine" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top"
+                                        Margin="0,8,0,0" Background="Transparent" Cursor="Hand" ToolTip="음성 인식 서버 바꾸기">
                                 <Ellipse x:Name="ServerDot" Width="7" Height="7" Margin="0,1,7,0" VerticalAlignment="Center"
                                          Fill="{DynamicResource InkAmber}" />
                                 <TextBlock x:Name="ServerStatus" Style="{StaticResource Caption}"
@@ -450,6 +451,55 @@
             <ContentControl Style="{StaticResource Chapter}" Content="받아쓰기" />
             <Border Style="{StaticResource Sheet}">
                 <StackPanel Margin="0,0,0,-1">
+                    <!-- 서버: 이 PC 또는 같은 네트워크의 원격 서버 (설계 §6.7). "바꾸기"를 누르면 아래에 펼쳐진다 -->
+                    <ui:SettingCard x:Name="ServerCard" Icon="&#xE968;" Header="음성 인식 서버">
+                        <ToggleButton x:Name="ServerPickButton" Style="{StaticResource InkButton}" Content="바꾸기" MinWidth="80" />
+                    </ui:SettingCard>
+                    <StackPanel x:Name="ServerPicker" Visibility="Collapsed" Background="{DynamicResource PaperSheetHover}">
+                        <DockPanel Margin="52,14,18,4">
+                            <TextBlock x:Name="ServerSearchHint" DockPanel.Dock="Right" Style="{StaticResource Caption}" />
+                            <TextBlock Style="{StaticResource Label}" Text="같은 네트워크의 서버" />
+                        </DockPanel>
+                        <StackPanel x:Name="ServerList" />
+
+                        <!-- 짝짓기: 서버 컴퓨터의 pair 명령이 보여 주는 6자리를 타자기 키로 친다 -->
+                        <Border x:Name="PairPanel" Visibility="Collapsed" Padding="52,14,18,18"
+                                BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1">
+                            <StackPanel>
+                                <TextBlock x:Name="PairTitle" FontFamily="{StaticResource Serif}" FontSize="16" />
+                                <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
+                                           Text="서버 컴퓨터의 터미널에서 짝짓기 명령을 실행하면 나오는 숫자 6자리를 입력하세요." />
+                                <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0" FontFamily="{StaticResource Typewriter}"
+                                           Text="Mac: sh ~/voxt/server/deploy/macos/pair.sh" />
+                                <Grid Margin="0,16,0,0" HorizontalAlignment="Left">
+                                    <StackPanel x:Name="CodeCaps" Orientation="Horizontal" IsHitTestVisible="False" />
+                                    <!-- 보이지 않는 입력 칸: 숫자 입력·붙여넣기를 받는다 -->
+                                    <TextBox x:Name="CodeInput" Opacity="0" MaxLength="12" InputMethod.IsInputMethodEnabled="False"
+                                             Cursor="IBeam" />
+                                </Grid>
+                                <DockPanel Margin="0,14,0,0">
+                                    <Button x:Name="PairCancelButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right"
+                                            Content="취소" MinWidth="70" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="PairHint" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <ui:SettingCard x:Name="LocalRow" Style="{StaticResource InnerRow}" Header="이 PC에서 실행"
+                                        Description="서버 없이 이 PC에서 받아씁니다">
+                            <Button x:Name="UseLocalButton" Style="{StaticResource InkButton}" Content="사용" MinWidth="70" />
+                        </ui:SettingCard>
+                        <ui:SettingCard Style="{StaticResource InnerRow}" Header="주소 직접 입력"
+                                        Description="목록에 없을 때. 예: 192.168.0.10">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox x:Name="ManualAddress" Width="160" VerticalAlignment="Center"
+                                         FontFamily="{StaticResource Typewriter}" />
+                                <Button x:Name="ManualButton" Style="{StaticResource InkButton}" Content="연결" MinWidth="70"
+                                        Margin="8,0,0,0" />
+                            </StackPanel>
+                        </ui:SettingCard>
+                    </StackPanel>
+
                     <ui:SettingCard x:Name="ModelCard" Icon="&#xE950;" Header="모델">
                         <Border Style="{StaticResource SegmentGroup}">
                             <StackPanel x:Name="ModelSegments" Orientation="Horizontal">
@@ -536,7 +586,7 @@
                         <ui:Stepper x:Name="RestoreStepper" Minimum="200" Maximum="3000" SmallChange="100" />
                     </ui:SettingCard>
                     <ui:SettingCard Style="{StaticResource InnerRow}" Header="나머지 설정"
-                                    Description="서버 주소·토큰·시간 제한 등은 설정 파일에서 바꿉니다">
+                                    Description="서버 폴더·장치·시간 제한 등은 설정 파일에서 바꿉니다">
                         <Button x:Name="OpenFileButton" Style="{StaticResource InkButton}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="settings.json" FontFamily="{StaticResource Typewriter}" FontWeight="Bold" />

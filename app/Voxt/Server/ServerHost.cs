@@ -16,6 +16,7 @@ internal sealed partial class ServerHost : IDisposable
 {
     private static readonly TimeSpan PortTimeout = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan RestartWindow = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan RediscoverInterval = TimeSpan.FromSeconds(30);
 
     private readonly ServerSettings _settings;
     private readonly TranscriptionClient _client;
@@ -33,6 +34,9 @@ internal sealed partial class ServerHost : IDisposable
 
     /// <summary>상태가 바뀔 때. 스레드 풀에서 불린다.</summary>
     public event Action<ServerStatus>? StatusChanged;
+
+    /// <summary>짝지은 원격 서버를 새 주소에서 찾았을 때 (설정에 저장하라고). 스레드 풀에서 불린다.</summary>
+    public event Action<string>? ExternalAddressChanged;
 
     public ServerStatus Status { get; private set; } = new(ServerState.Starting, "서버 시작 중");
 
@@ -224,11 +228,28 @@ internal sealed partial class ServerHost : IDisposable
         }
     }
 
-    /// <summary>설정의 외부 서버에 연결한다. 응답이 끊기면 상태만 바꾸고 계속 확인한다.</summary>
+    /// <summary>
+    /// 설정의 외부 서버에 연결한다. 응답이 끊기면 상태만 바꾸고 계속 확인한다.
+    /// 짝지은 서버(<see cref="ServerSettings.Id"/>)에 연결이 안 되면 mDNS로 같은 ID를 찾아 새 주소로 옮긴다 (IP가 바뀐 경우).
+    /// </summary>
     private async Task<bool> RunExternalAsync(CancellationToken ct)
     {
-        var endpoint = new ServerEndpoint(new Uri(_settings.Url!.TrimEnd('/') + "/"), _settings.Token);
+        Uri baseUri;
+        try
+        {
+            baseUri = new Uri(_settings.Url!.TrimEnd('/') + "/");
+        }
+        catch (UriFormatException)
+        {
+            SetStatus(ct, new ServerStatus(ServerState.Error, $"서버 주소 형식이 잘못됐습니다: {_settings.Url}"));
+            return false;
+        }
+        var endpoint = new ServerEndpoint(baseUri, _settings.Token);
         Endpoint = endpoint;
+        int failures = 0;
+        var lastDiscovery = DateTime.MinValue;
+        // 조사가 이름의 받침에 따라 달라지지 않게 "서버(이름)" 꼴로 쓴다
+        string label = string.IsNullOrWhiteSpace(_settings.Name) ? "외부 서버" : $"서버({_settings.Name})";
         while (!ct.IsCancellationRequested)
         {
             try
@@ -241,11 +262,33 @@ internal sealed partial class ServerHost : IDisposable
                     _ => new ServerStatus(ServerState.Loading, "외부 서버 모델 로딩 중"),
                 };
                 if (status != Status) SetStatus(ct, status);
+                failures = 0;
+            }
+            catch (ServerRejectedException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized && !ct.IsCancellationRequested)
+            {
+                var status = new ServerStatus(ServerState.Error, string.IsNullOrEmpty(_settings.Id)
+                    ? $"{label}가 토큰을 받지 않습니다: {ex.Message}"
+                    : $"{label}와의 연결이 해제됐습니다. 설정 창의 '서버 연결'에서 다시 짝지어 주세요.");
+                if (status != Status) SetStatus(ct, status);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                var status = new ServerStatus(ServerState.Error, $"외부 서버에 연결할 수 없습니다: {TranscriptionClient.DescribeError(ex)}");
+                var status = new ServerStatus(ServerState.Error, $"{label}에 연결할 수 없습니다: {TranscriptionClient.DescribeError(ex)}");
                 if (status != Status) SetStatus(ct, status);
+                failures++;
+                if (failures >= 2 && !string.IsNullOrEmpty(_settings.Id) && DateTime.UtcNow - lastDiscovery > RediscoverInterval)
+                {
+                    lastDiscovery = DateTime.UtcNow;
+                    var found = await ServerDiscovery.FindByIdAsync(_settings.Id, TimeSpan.FromSeconds(5), ct);
+                    if (found is not null && found.BaseUri != endpoint.BaseUri)
+                    {
+                        Log.Info($"서버 주소가 바뀜: {endpoint.BaseUri} → {found.BaseUri}");
+                        endpoint = endpoint with { BaseUri = found.BaseUri };
+                        Endpoint = endpoint;
+                        ExternalAddressChanged?.Invoke(found.BaseUri.GetLeftPart(UriPartial.Authority));
+                        continue; // 새 주소로 바로 확인
+                    }
+                }
             }
             await Task.Delay(Status.State == ServerState.Ready ? 5000 : 1000, ct);
         }

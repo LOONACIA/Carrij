@@ -349,6 +349,36 @@ internal sealed class DictationController : IDisposable
         _server.Restart();
     }
 
+    /// <summary>서버를 바꿀 수 없는 이유. 녹음·변환 중이면 막는다 (끝나기 전에 서버가 바뀌면 결과를 잃는다).</summary>
+    public string? ServerLockReason() =>
+        _recording || _machine.Phase != HotkeyPhase.Idle ? "녹음·변환 중에는 바꿀 수 없음" : null;
+
+    /// <summary>원격 서버에 짝짓기 코드를 보내 이 기기 토큰을 받는다 (설계 §6.7).</summary>
+    public Task<PairResult> PairAsync(Uri baseUri, string code, CancellationToken ct) =>
+        _client.PairAsync(baseUri, code, Environment.MachineName, ct);
+
+    /// <summary>
+    /// 연결할 서버를 바꾸고 서버 관리를 다시 시작한다. <paramref name="url"/>이 null이면 이 PC에서 실행(로컬 모드).
+    /// </summary>
+    public void UseServer(string? url, string? token, string? id, string? name)
+    {
+        Log.Info(url is null ? "서버 연결: 이 PC에서 실행" : $"서버 연결: {name ?? url} ({url})");
+        _settingsService.Set(["server", "url"], url, s => s.Server.Url = url);
+        _settingsService.Set(["server", "token"], token, s => s.Server.Token = token);
+        _settingsService.Set(["server", "id"], id, s => s.Server.Id = id);
+        _settingsService.Set(["server", "name"], name, s => s.Server.Name = name);
+        _settingsService.Flush(); // 토큰을 잃지 않게 바로 저장
+        _readyAnnounced = false; // 준비되면 알린다
+        _server.Restart();
+    }
+
+    /// <summary>짝지은 서버를 새 주소에서 찾았을 때 저장한다 (<see cref="ServerHost.ExternalAddressChanged"/>).</summary>
+    public void OnExternalAddressChanged(string url)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.Server.Url)) return; // 그사이 로컬로 바꿨으면 무시
+        _settingsService.Set(["server", "url"], url, s => s.Server.Url = url);
+    }
+
     /// <param name="announce">트레이에서 바꿨을 때 오버레이로 알린다 (설정 창에서는 창이 보여 줌).</param>
     public void SetLanguage(string language, bool announce = true)
     {
@@ -458,13 +488,14 @@ internal sealed class DictationController : IDisposable
         return s.State == ServerState.Ready ? $"대기 중 ({ShortModel(s)})" : s.Message;
     }
 
-    /// <summary>예: "2.0, GPU". 외부 서버면 "2.0, GPU, 외부 서버" (로컬 서버와 구분).</summary>
+    /// <summary>예: "2.0, GPU". 외부 서버면 "2.0, GPU, 맥미니"처럼 서버 이름(없으면 "외부 서버")을 붙인다.</summary>
     private string ShortModel(ServerStatus s)
     {
         var model = s.Model?.Split('/').LastOrDefault()?.Replace("cohere-transcribe-", "") ?? "?";
         var device = s.Device is { } d && (d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
             ? "GPU" : "CPU"; // mps: Apple Silicon Mac의 원격 서버
-        return string.IsNullOrWhiteSpace(_settings.Server.Url) ? $"{model}, {device}" : $"{model}, {device}, 외부 서버";
+        if (string.IsNullOrWhiteSpace(_settings.Server.Url)) return $"{model}, {device}";
+        return $"{model}, {device}, {(string.IsNullOrWhiteSpace(_settings.Server.Name) ? "외부 서버" : _settings.Server.Name)}";
     }
 
     public void Dispose()

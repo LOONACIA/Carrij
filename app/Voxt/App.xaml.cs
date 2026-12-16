@@ -109,6 +109,7 @@ public partial class App : Application
             _controller.OnServerStatus(status);
             _settingsWindow?.RefreshModelLock();
         });
+        _server.ExternalAddressChanged += url => Dispatcher.BeginInvoke(() => _controller.OnExternalAddressChanged(url));
         _server.Start();
 
         _hook = new KeyboardHook(machine, (action, reason) => Dispatcher.BeginInvoke(() => _controller.OnHotkey(action, reason)));

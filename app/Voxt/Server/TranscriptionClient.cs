@@ -7,7 +7,18 @@ namespace Voxt.Server;
 
 internal sealed record ServerEndpoint(Uri BaseUri, string? Token);
 
-internal sealed record ServerHealth(string Status, string? Model, string? Device, string? Error);
+internal sealed record ServerHealth(string Status, string? Model, string? Device, string? Error,
+    string? ServerId = null, string? ServerName = null);
+
+/// <summary>짝짓기 결과: 이 기기 전용 토큰과 서버 신원.</summary>
+internal sealed record PairResult(string Token, string? ServerId, string? ServerName);
+
+/// <summary>서버가 요청을 거절했을 때 (401 토큰, 403 짝짓기 코드 등). 메시지는 서버가 보낸 한국어 문구.</summary>
+internal sealed class ServerRejectedException(string message, HttpStatusCode status, string? type)
+    : HttpRequestException(message, null, status)
+{
+    public string? Type { get; } = type;
+}
 
 internal sealed record TranscriptionResult(string Text, double DurationSeconds, string Language, int ProcessingMs);
 
@@ -41,11 +52,37 @@ internal sealed class TranscriptionClient : IDisposable
         Authorize(request, endpoint);
         using var response = await _http.SendAsync(request, cts.Token);
         var body = await response.Content.ReadAsStringAsync(cts.Token);
-        if (!response.IsSuccessStatusCode) throw new HttpRequestException(ErrorMessage(response.StatusCode, body));
+        if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, body);
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
-        return new ServerHealth(Str(root, "status") ?? "unknown", Str(root, "model"), Str(root, "device"), Str(root, "error"));
+        return new ServerHealth(Str(root, "status") ?? "unknown", Str(root, "model"), Str(root, "device"), Str(root, "error"),
+            Str(root, "server_id"), Str(root, "server_name"));
     }
+
+    /// <summary>원격 서버에 짝짓기 코드를 보내 이 기기 전용 토큰을 받는다 (설계 §6.7).</summary>
+    public async Task<PairResult> PairAsync(Uri baseUri, string code, string deviceName, CancellationToken ct)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromSeconds(10));
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, "v1/pair"))
+        {
+            Content = JsonContent(new Dictionary<string, string> { ["code"] = code, ["device_name"] = deviceName }),
+        };
+        using var response = await _http.SendAsync(request, cts.Token);
+        var body = await response.Content.ReadAsStringAsync(cts.Token);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new ServerRejectedException("이 서버는 짝짓기를 지원하지 않습니다. 서버를 --remote로 실행했는지 확인하세요.",
+                response.StatusCode, "not_found");
+        if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, body);
+        using var doc = JsonDocument.Parse(body);
+        var root = doc.RootElement;
+        var token = Str(root, "token");
+        if (string.IsNullOrEmpty(token)) throw new JsonException("token 없음");
+        return new PairResult(token, Str(root, "server_id"), Str(root, "server_name"));
+    }
+
+    private static StringContent JsonContent(object value) =>
+        new(JsonSerializer.Serialize(value), System.Text.Encoding.UTF8, "application/json");
 
     public async Task<TranscriptionResult> TranscribeAsync(ServerEndpoint endpoint, byte[] wav, string language,
         string transcriptMode, string requestId, TimeSpan timeout, CancellationToken ct)
@@ -128,6 +165,20 @@ internal sealed class TranscriptionClient : IDisposable
     {
         if (!string.IsNullOrEmpty(endpoint.Token))
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", endpoint.Token);
+    }
+
+    private static ServerRejectedException Rejected(HttpStatusCode status, string body)
+    {
+        string? type = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.TryGetProperty("error", out var err)) type = Str(err, "type");
+        }
+        catch (JsonException)
+        {
+        }
+        return new ServerRejectedException(ErrorMessage(status, body), status, type);
     }
 
     private static string ErrorMessage(HttpStatusCode status, string body)

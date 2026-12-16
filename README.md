@@ -26,10 +26,11 @@ dotnet build -c Release
 음성 인식 서버를 다른 컴퓨터에서 상시 실행하고, 여러 PC의 voxt가 녹음을 그 서버로 보낸다. GPU 없는 노트북도 큰 모델(2.0)을 쓸 수 있다.
 
 1. 서버 실행: Mac은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md) (launchd 서비스로 설치), Windows는 [`server/README.md`](server/README.md)의 "원격 서버로 실행"
-2. 각 PC의 `settings.json`에 서버 주소와 토큰을 적는다 (`server.url`, `server.token`). 그러면 voxt가 로컬 서버를 띄우지 않는다
-3. 트레이에 "대기 중 (2.0, GPU, 외부 서버)"가 나오면 준비된 것
+2. 서버 컴퓨터에서 짝짓기 코드를 받는다 (Mac: `sh server/deploy/macos/pair.sh`, 숫자 6자리, 5분 유효)
+3. 각 PC의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버** "바꾸기" → 같은 네트워크에서 찾은 서버를 고르고 코드 입력
+4. 트레이에 "대기 중 (2.0, GPU, <서버 이름>)"이 나오면 준비된 것. "이 PC에서 실행"을 고르면 로컬 모드로 돌아간다
 
-서버는 평문 HTTP라 집 LAN 안에서만 쓴다. 서버 주소는 이름(`.local`) 대신 공유기에서 고정한 LAN IP로 적는다. 원격 모드에서는 트레이의 모델 전환·서버 다시 시작이 막힌다 (모델은 서버 쪽에서 정함).
+서버는 평문 HTTP라 집 LAN 안에서만 쓴다. 서버의 IP가 바뀌어도 voxt가 mDNS로 다시 찾아 붙는다. 원격 모드에서는 트레이의 모델 전환·서버 다시 시작이 막힌다 (모델은 서버 쪽에서 정함).
 
 ## 사용법
 

@@ -53,8 +53,14 @@ internal sealed class ServerSettings
     /// <summary>외부 서버 주소. 지정하면 서버를 직접 실행하지 않는다 (예: http://127.0.0.1:8765).</summary>
     public string? Url { get; set; }
 
-    /// <summary>외부 서버의 토큰 (VOXT_TOKEN).</summary>
+    /// <summary>외부 서버의 토큰. 짝짓기로 받은 이 기기 전용 토큰, 또는 서버의 VOXT_TOKEN.</summary>
     public string? Token { get; set; }
+
+    /// <summary>짝지은 원격 서버의 ID. 주소가 바뀌면 mDNS로 이 ID를 찾아 다시 붙는다.</summary>
+    public string? Id { get; set; }
+
+    /// <summary>짝지은 원격 서버의 이름 (표시용).</summary>
+    public string? Name { get; set; }
 
     /// <summary>server 폴더 경로. 비우면 실행 파일 위쪽 폴더에서 찾는다.</summary>
     public string? Directory { get; set; }

@@ -13,7 +13,7 @@ namespace Voxt.UI;
 /// <summary>
 /// 설정 창. 바꾸는 즉시 적용·저장한다 (트레이 메뉴와 같은 <see cref="SettingsService"/>를 쓴다).
 /// 맨 위에 단축키와 마이크, 그 아래 자주 바꾸는 설정, 숫자로 조정하는 값은 접힌 "세부 조정" 안에 둔다.
-/// 서버 주소·토큰·시간 제한 같은 고급 설정은 settings.json에서만 바꾼다.
+/// 서버 연결(같은 네트워크의 원격 서버 찾기·짝짓기)은 SettingsWindow.Server.cs. 서버 폴더·장치·시간 제한은 settings.json에서만.
 /// </summary>
 internal partial class SettingsWindow : Window
 {
@@ -121,6 +121,7 @@ internal partial class SettingsWindow : Window
             _service.Set(["paste", "restoreDelayMs"], ms, s => s.Paste.RestoreDelayMs = ms);
         });
         OpenFileButton.Click += (_, _) => openSettingsFile();
+        InitServerPicker();
 
         Activated += (_, _) =>
         {
@@ -259,6 +260,7 @@ internal partial class SettingsWindow : Window
         });
         if (state == ServerState.Error) ServerStatus.SetResourceReference(ForegroundProperty, "SystemFillColorCriticalBrush");
         else ServerStatus.ClearValue(ForegroundProperty);
+        RefreshServerCard();
     }
 
     private void RefreshAutostart()
@@ -604,7 +606,7 @@ internal partial class SettingsWindow : Window
         if (!e.Handled && e.Key == Key.Escape && !_capturing)
         {
             e.Handled = true;
-            Close();
+            if (!HandleServerEscape()) Close();
         }
     }
 
@@ -614,6 +616,7 @@ internal partial class SettingsWindow : Window
         _service.Changed -= OnSettingsChanged;
         CancelCapture();
         StopMicTest(uncheck: false);
+        StopServerPicker();
         _hintReset.Stop();
         _service.Flush();
         base.OnClosed(e);
