@@ -225,7 +225,7 @@ Mac에서 확인할 항목:
 - [x] 설치 훅: `voxt.exe --veloapp-install 0.1.0`이 0.3초 만에 창 없이 끝남 (앱이 뜨지 않음)
 - [x] Mac 묶음: Mac에서 해시 확인 → 풀면 `voxt-server`·`*.sh`가 755, `--version` 0.1.0, 가짜 모델 원격 서버로 `pair.sh` 코드 → `/v1/pair` → 기기 토큰으로 받아쓰기
 - [x] 한 줄 설치 스크립트(`install.sh`만 빼고, Mac에서 `file://`로 받기): 처음 → 풀기·버전·페어링 단계, 다시 실행 → 폴더 바꾸기(`.old`)·"업데이트했습니다", 해시가 틀리면 멈춤. `curl | sh`처럼 표준 입력으로 실행해도 됨
-- [x] 아이콘: `voxt.ico` 16~256px (트레이 대기 아이콘과 같은 그림), 설정 창 업데이트 알림 줄·"버전" 줄 미리보기(`tools/preview.cs update`)
+- [x] 아이콘: `voxt.ico` 16~256px (트레이 아이콘과 같은 그림), 설정 창 업데이트 알림 줄·"버전" 줄 미리보기(`tools/preview.cs update`)
 
 직접 확인할 것 (실제 설치는 실행 중인 voxt와 겹치므로 사용자가):
 - [ ] `voxt-app-win-Setup.exe` 실행: SmartScreen "추가 정보 → 실행" → 설치 화면 → voxt가 뜨고 첫 실행이면 설정 창. 시작 메뉴에 voxt(아이콘), "설치된 앱"에 voxt

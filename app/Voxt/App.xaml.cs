@@ -100,7 +100,7 @@ public partial class App : Application
         var autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt.exe"));
         _autostart = autostart;
         _tray.SettingsRequested += ShowSettings;
-        _tray.SetState(TrayState.Loading, "서버 시작 중");
+        _tray.SetStatus("서버 시작 중");
 
         _server.StatusChanged += status => Dispatcher.BeginInvoke(() =>
         {

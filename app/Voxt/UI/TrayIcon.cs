@@ -7,22 +7,22 @@ using Forms = System.Windows.Forms;
 
 namespace Voxt.UI;
 
-internal enum TrayState { Idle, Recording, Working, Loading, Error }
-
-/// <summary>트레이 아이콘과 그 메뉴(UI/TrayFlyout: 설정·종료). 아이콘 색: 대기(회색) / 녹음(빨강) / 변환(주황) / 로딩(파랑) / 오류(진한 빨강 + 느낌표).</summary>
+/// <summary>트레이 아이콘과 그 메뉴(UI/TrayFlyout: 설정·종료).</summary>
 internal sealed class TrayIcon : IDisposable
 {
     private readonly Forms.NotifyIcon _icon = new();
     private readonly TrayFlyout _flyout;
-    private readonly Dictionary<TrayState, Icon> _icons = [];
-    private readonly List<IntPtr> _iconHandles = [];
+    private readonly Icon _appIcon;
+    private readonly IntPtr _appIconHandle;
 
     public event Action? ExitRequested;
     public event Action? SettingsRequested;
 
     public TrayIcon()
     {
-        foreach (var state in Enum.GetValues<TrayState>()) _icons[state] = CreateIcon(state);
+        // 아이콘은 상태와 관계없이 하나. 지금 상태는 마우스를 올렸을 때의 글자와 오버레이로 본다
+        using (var bmp = DrawKey(32)) _appIconHandle = bmp.GetHicon();
+        _appIcon = Icon.FromHandle(_appIconHandle);
 
         _flyout = new TrayFlyout(this);
         // 누르면(왼쪽·오른쪽 모두) 종이 메뉴. 열려 있으면 닫는다: 아이콘을 누르는 순간 메뉴가 먼저 비활성화돼 닫히므로
@@ -41,16 +41,16 @@ internal sealed class TrayIcon : IDisposable
         };
         // 알림(새 버전 등)을 누르면 설정 창
         _icon.BalloonTipClicked += (_, _) => SettingsRequested?.Invoke();
-        _icon.Icon = _icons[TrayState.Loading];
+        _icon.Icon = _appIcon;
         _icon.Text = "voxt";
         _icon.Visible = true;
     }
 
-    public void SetState(TrayState state, string status)
+    /// <summary>마우스를 올렸을 때 보이는 지금 상태.</summary>
+    public void SetStatus(string status)
     {
-        _icon.Icon = _icons[state];
         var text = $"voxt · {status}";
-        _icon.Text = text.Length > 127 ? text[..127] : text; // 지금 상태는 아이콘 색과 마우스를 올렸을 때의 글자로
+        _icon.Text = text.Length > 127 ? text[..127] : text;
     }
 
     /// <summary>Windows 알림으로 잠깐 알린다 (포커스를 가져가지 않는다). 누르면 설정 창.</summary>
@@ -60,9 +60,9 @@ internal sealed class TrayIcon : IDisposable
     internal void RaiseExit() => ExitRequested?.Invoke();
     internal void RaiseSettings() => SettingsRequested?.Invoke();
 
-    /// <summary>설정 창 아이콘 (대기 상태 아이콘).</summary>
+    /// <summary>설정 창 아이콘 (트레이와 같은 그림).</summary>
     public BitmapSource CreateWindowIcon() =>
-        Imaging.CreateBitmapSourceFromHIcon(_icons[TrayState.Idle].Handle, System.Windows.Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+        Imaging.CreateBitmapSourceFromHIcon(_appIconHandle, System.Windows.Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
 
     public static string LanguageName(string code) => code.ToLowerInvariant() switch
     {
@@ -81,76 +81,47 @@ internal sealed class TrayIcon : IDisposable
     };
 
     /// <summary>
-    /// 타자기 키 모양: 아이보리 키 면에 잉크 테. 상태는 테 색과 가운데 표시로 구분한다.
-    /// 대기: 잉크 테 + 세리프 "v" · 녹음: 빨간 테 + 빨간 점 · 변환: 황토 테 + 점 세 개 · 로딩: 연한 테 + 연한 "v" · 오류: 빨간 테 + "!"
-    /// </summary>
-    private Icon CreateIcon(TrayState state)
-    {
-        using var bmp = DrawKey(state, 32);
-        IntPtr handle = bmp.GetHicon();
-        _iconHandles.Add(handle);
-        return Icon.FromHandle(handle);
-    }
-
-    /// <summary>
     /// 타자기 키 아이콘을 <paramref name="size"/> 픽셀로 그린다 (32px 기준 좌표를 늘림).
-    /// 트레이와, exe·설치 파일 아이콘(<c>voxt.ico</c>, <c>tools/preview.cs icon</c>로 만듦)이 같은 그림을 쓴다.
+    /// 트레이·설정 창과, exe·설치 파일 아이콘(<c>voxt.ico</c>, <c>tools/preview.cs icon</c>로 만듦)이 같은 그림을 쓴다.
     /// </summary>
-    internal static Bitmap DrawKey(TrayState state, int size)
+    internal static Bitmap DrawKey(int size)
     {
-        var ink = Color.FromArgb(0x2E, 0x29, 0x23);
-        var red = Color.FromArgb(Paper.RibbonRed.R, Paper.RibbonRed.G, Paper.RibbonRed.B);
-        var amber = Color.FromArgb(0xB0, 0x74, 0x1C);
-        var faint = Color.FromArgb(0x9C, 0x91, 0x80);
-        var ring = state switch
-        {
-            TrayState.Recording or TrayState.Error => red,
-            TrayState.Working => amber,
-            TrayState.Loading => faint,
-            _ => ink,
-        };
+        var color = Color.FromArgb(0x2E, 0x29, 0x23);
         var bmp = new Bitmap(size, size);
         using (var g = Graphics.FromImage(bmp))
         {
             g.ScaleTransform(size / 32f, size / 32f);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
             g.Clear(Color.Transparent);
-            using (var ringBrush = new SolidBrush(ring)) g.FillEllipse(ringBrush, 0.5f, 0.5f, 31, 31);
-            using (var face = new SolidBrush(Color.FromArgb(0xFB, 0xF8, 0xF1))) g.FillEllipse(face, 4.5f, 4.5f, 23, 23);
 
-            switch (state)
+            // 키 앞면이 아래로 보이도록 종이색 윗면을 올린다. 16px에서 테는 1px, 앞면은 3px.
+            using var ink = new SolidBrush(color);
+            using var paper = new SolidBrush(Color.FromArgb(0xFB, 0xF8, 0xF1));
+            using var key = RoundedRect(new RectangleF(0, 0, 32, 32), 8);
+            using var face = RoundedRect(new RectangleF(2, 2, 28, 24), 6);
+            g.FillPath(ink, key);
+            g.FillPath(paper, face);
+            if (size >= 64)
             {
-                case TrayState.Recording:
-                    using (var dot = new SolidBrush(red)) g.FillEllipse(dot, 10, 10, 12, 12);
-                    break;
-                case TrayState.Working:
-                    using (var dots = new SolidBrush(amber))
-                    {
-                        for (int i = 0; i < 3; i++) g.FillEllipse(dots, 8.5f + i * 5.5f, 14, 4, 4);
-                    }
-                    break;
-                case TrayState.Error:
-                    using (var mark = new SolidBrush(red))
-                    {
-                        g.FillRectangle(mark, 14.5f, 8, 3, 10);
-                        g.FillEllipse(mark, 14, 20, 4, 4);
-                    }
-                    break;
-                default:
-                    DrawLetter(g, "v", state == TrayState.Loading ? faint : ink);
-                    break;
+                // 큰 키에는 윗면 안쪽의 얇은 테와 앞면에 비치는 빛을 더한다.
+                using var inset = RoundedRect(new RectangleF(3.5f, 3.5f, 25, 21), 4.5f);
+                using var rule = new Pen(Color.FromArgb(80, color), 0.5f);
+                using var light = new Pen(Color.FromArgb(90, paper.Color), 0.75f);
+                g.DrawPath(rule, inset);
+                g.DrawLine(light, 8, 28, 24, 28);
             }
+
+            // 말소리의 세 획 뒤에 글이 찍힐 자리를 밑줄 커서로 표시한다.
+            using (var wave = new Pen(color, 4) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                g.DrawLine(wave, 6, 12, 6, 16);
+                g.DrawLine(wave, 12, 8, 12, 20);
+                g.DrawLine(wave, 18, 12, 18, 14);
+            }
+            g.FillRectangle(ink, 18, 18, 8, 4);
         }
         return bmp;
-    }
-
-    private static void DrawLetter(Graphics g, string letter, Color color)
-    {
-        using var font = new Font("Georgia", 17f, System.Drawing.FontStyle.Bold, GraphicsUnit.Pixel);
-        using var brush = new SolidBrush(color);
-        using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(letter, font, brush, new RectangleF(0, -2, 32, 32), format);
     }
 
     private static GraphicsPath RoundedRect(RectangleF r, float radius)
@@ -174,7 +145,7 @@ internal sealed class TrayIcon : IDisposable
         _icon.Visible = false;
         _icon.Dispose();
         _flyout.Close();
-        foreach (var icon in _icons.Values) icon.Dispose();
-        foreach (var handle in _iconHandles) DestroyIcon(handle);
+        _appIcon.Dispose();
+        DestroyIcon(_appIconHandle);
     }
 }

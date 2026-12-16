@@ -124,7 +124,7 @@ internal sealed class DictationController : IDisposable
             Log.Warn($"설정한 마이크({_settings.Microphone.Name})를 찾지 못해 기본 장치로 녹음: {_recorder.DeviceName}");
             _recordingTitle = "기본 마이크로 녹음 중";
         }
-        _tray.SetState(TrayState.Recording, "녹음 중");
+        _tray.SetStatus("녹음 중");
         _overlay.ShowStatus(OverlayKind.Recording, _recordingTitle, "0:00");
     }
 
@@ -193,7 +193,7 @@ internal sealed class DictationController : IDisposable
             return;
         }
 
-        _tray.SetState(TrayState.Working, "받아쓰는 중");
+        _tray.SetStatus("받아쓰는 중");
         _overlay.ShowStatus(OverlayKind.Working, ""); // 써 내려가는 잉크 줄
         byte[] wav = await Task.Run(() => AudioConvert.ToWav16kMono(audio.Samples, audio.SampleRate));
         await TranscribeAndPasteAsync(wav, audio.DurationSeconds);
@@ -268,17 +268,8 @@ internal sealed class DictationController : IDisposable
         ShowIdleTray();
     }
 
-    /// <summary>작업이 없을 때의 트레이: 서버 상태에 따라 대기·로딩·오류 (작업 중에 서버가 끊겼어도 대기 색으로 남지 않게).</summary>
-    private void ShowIdleTray()
-    {
-        var state = _server.Status.State switch
-        {
-            ServerState.Ready => TrayState.Idle,
-            ServerState.Error => TrayState.Error,
-            _ => TrayState.Loading,
-        };
-        _tray.SetState(state, StatusText());
-    }
+    /// <summary>작업이 없을 때의 트레이 글자: 서버 상태 (작업 중에 서버가 끊겼어도 "녹음 중"으로 남지 않게).</summary>
+    private void ShowIdleTray() => _tray.SetStatus(StatusText());
 
     private void StopTimers()
     {
