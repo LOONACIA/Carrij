@@ -133,7 +133,12 @@ internal partial class SettingsWindow : Window
             _service.Set(["paste", "restoreDelayMs"], ms, s => s.Paste.RestoreDelayMs = ms);
         });
         OpenFileButton.Click += (_, _) => openSettingsFile();
-        RestartServerButton.Click += (_, _) => restartServer();
+        RestartServerButton.Click += (_, _) =>
+        {
+            // 녹음 중에 다시 시작하면 그 녹음을 받아쓸 서버가 없다. 받아쓰는 중(멈췄을 때)은 이 단추가 쓰일 곳이라 막지 않는다
+            if (_controller.IsRecording) _controller.ShowInfo("서버를 다시 시작하지 않음", "녹음을 마친 뒤 눌러 주세요");
+            else restartServer();
+        };
         OpenLogsButton.Click += (_, _) => openLogs();
         InitServerPicker();
 
@@ -299,13 +304,25 @@ internal partial class SettingsWindow : Window
             ModelSegments.IsEnabled = reason is null;
             ModelCard.Description = reason ?? Settings.Server.Model.ToLowerInvariant() switch
             {
-                "2.0" => "정확합니다. GPU가 있으면 이쪽",
-                "nano" => "가볍습니다. CPU에서도 빠릅니다",
+                "2.0" => "정확합니다. 이 PC의 CPU가 넉넉하면 이쪽",
+                "nano" => "가볍고 빠릅니다. 노트북이면 이쪽",
                 _ => $"설정 파일의 값을 씁니다: {Settings.Server.Model}",
             };
         }
 
         var (state, text) = _controller.ServerSummary();
+        // 오류 문장은 길어 상태 줄에서 잘리므로, 상태 줄은 짧게 두고 원인은 아래 줄에 다 보인다
+        if (state == ServerState.Error)
+        {
+            if (ServerErrorHint.Tag as string != text) SetHint(ServerErrorHint, text, HintTone.Error);
+            ServerErrorHint.Tag = text;
+            text = "서버 오류";
+        }
+        else if (ServerErrorHint.Tag is not null)
+        {
+            SetHint(ServerErrorHint, "", HintTone.Normal, announce: false);
+            ServerErrorHint.Tag = null;
+        }
         ServerStatus.Text = text;
         AutomationProperties.SetName(ServerStatusLine, $"서버 상태: {text}");
         ServerDot.SetResourceReference(Shape.FillProperty, state switch
@@ -408,6 +425,12 @@ internal partial class SettingsWindow : Window
         if (_hook() is not { } hook)
         {
             RetryHook();
+            return;
+        }
+        // 녹음 중에는 바꾸지 않는다 (끝내는 조합이 바뀌면 안 되고, 입력하는 동안 키보드를 가로채 녹음을 끝낼 수 없다)
+        if (_controller.ServerLockReason() is not null)
+        {
+            ShowHotkeyHint("받아쓰는 중에는 바꿀 수 없습니다. 끝난 뒤 다시 눌러 주세요.", error: true);
             return;
         }
         _capturing = true;

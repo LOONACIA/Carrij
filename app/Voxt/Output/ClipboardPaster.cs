@@ -19,7 +19,8 @@ internal sealed class ClipboardPaster : IDisposable
 {
     private const int OpenRetries = 10;
     private const int OpenRetryDelayMs = 20;
-    private const int MaxFormatBytes = 64 * 1024 * 1024;
+    // 8K 화면 캡처(DIB 약 130MB)도 담기게. 이보다 크면 백업하지 못해 붙여넣은 뒤 그 내용을 잃는다 (로그에 남김)
+    private const int MaxFormatBytes = 256 * 1024 * 1024;
     private static readonly int[] Modifiers = [0x10, 0x11, 0x12, 0x5B, 0x5C]; // Shift, Ctrl, Alt, LWin, RWin
 
     private static readonly uint FmtExcludeFromMonitor = Win32.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
@@ -52,6 +53,7 @@ internal sealed class ClipboardPaster : IDisposable
             return CopyOnly(text, "관리자 권한 창이라 클립보드에 복사함 (Ctrl+V로 붙여넣기)");
 
         Snapshot? backup = settings.RestoreClipboard ? Snapshot.Capture(this) : null;
+        if (settings.RestoreClipboard && backup is null) Log.Warn("클립보드를 열지 못해 원래 내용을 백업하지 못했습니다");
         if (!TrySetText(text, out uint sequence))
             return new PasteResult(PasteOutcome.Failed, "클립보드를 열 수 없습니다");
         if (!InputInjector.SendCtrlV())
@@ -176,6 +178,7 @@ internal sealed class ClipboardPaster : IDisposable
                 {
                     if (!Win32.IsClipboardFormatAvailable(format)) continue;
                     if (ReadData(format) is { } data) snapshot._items.Add((format, data));
+                    else Log.Warn($"클립보드 형식 {format}을 백업하지 못해(너무 크거나 읽을 수 없음) 붙여넣은 뒤 되돌리지 못합니다");
                 }
             }
             finally

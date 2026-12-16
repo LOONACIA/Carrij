@@ -282,4 +282,26 @@ public class HotkeyStateMachineTests
         var hotkey = Hotkey.Parse(["0x7C"]);
         Assert.Equal([0x7C], hotkey.Groups[0]);
     }
+
+    [Theory]
+    [InlineData(false)] // 누른 채 녹음 중
+    [InlineData(true)]  // 탭 모드로 녹음 중
+    public void Reset_during_recording_keeps_it_stoppable(bool toggled)
+    {
+        // 녹음 중에 키 상태를 비워도(단축키 입력이 끝남 등) 녹음은 끝낼 수 있어야 한다: 다음 탭과 최대 길이 모두
+        var m = Machine();
+        m.OnKey(LCtrl, true, 0);
+        m.OnKey(LWin, true, 10);
+        if (toggled) { m.OnKey(LWin, false, 100); m.OnKey(LCtrl, false, 110); }
+        m.Reset();
+        Assert.Equal(HotkeyPhase.Toggled, m.Phase);
+        m.OnKey(LCtrl, true, 5000);
+        Assert.Equal(HotkeyAction.Stop, m.OnKey(LWin, true, 5010).Action);
+
+        var m2 = Machine();
+        m2.OnKey(LCtrl, true, 0);
+        m2.OnKey(LWin, true, 10);
+        m2.Reset();
+        Assert.True(m2.ForceStop());
+    }
 }

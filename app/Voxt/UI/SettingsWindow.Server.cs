@@ -80,8 +80,13 @@ internal partial class SettingsWindow
         ServerCard.IsExpandable = showRemote;
         // 원격 서버를 쓰는 동안에는 다시 띄울 이 PC의 서버가 없다
         RestartServerButton.IsEnabled = !_controller.IsRemote;
-        if (ServerCard.IsExpanded) RenderServerList();
+        // 서버 상태는 모델을 받는 동안 0.5초마다 바뀐다. 목록을 매번 새로 만들면 누르려던 "연결" 단추와 키보드 포커스가 사라지므로
+        // 목록에 보이는 것(고른 서버와 그 연결 상태)이 바뀔 때만 다시 그린다
+        var listKey = $"{s.Url}|{s.Id}|{(remote ? ConnectionText() : "")}";
+        if (ServerCard.IsExpanded && listKey != _renderedListKey) RenderServerList();
     }
+
+    private string? _renderedListKey;
 
     private void SelectServerKind(bool remote)
     {
@@ -194,6 +199,7 @@ internal partial class SettingsWindow
 
     private void RenderServerList()
     {
+        _renderedListKey = $"{Settings.Server.Url}|{Settings.Server.Id}|{(_controller.IsRemote ? ConnectionText() : "")}";
         ServerList.Children.Clear();
         UpdateSearchHint();
         if (_found.Count == 0)

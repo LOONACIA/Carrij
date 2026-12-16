@@ -65,7 +65,9 @@ internal sealed class SettingsService
             string key = string.Join('.', path);
             if (SettingsStore.TrySaveValue(_path, path, value?.DeepClone(), out var error))
             {
-                Log.Info($"설정 저장: {key} = {value?.ToJsonString() ?? "null"}");
+                // 기기 토큰은 그 서버에 접속하는 열쇠라 로그에 남기지 않는다 (로그는 문제를 알릴 때 남에게 보낼 수 있다)
+                bool secret = path[^1].Equals("token", StringComparison.OrdinalIgnoreCase);
+                Log.Info($"설정 저장: {key} = {(secret && value is not null ? "(가림)" : value?.ToJsonString() ?? "null")}");
             }
             else
             {

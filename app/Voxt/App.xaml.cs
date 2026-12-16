@@ -64,6 +64,8 @@ public partial class App : Application
             args.SetObserved();
         };
 
+        // 처음 실행(설정 파일 없음): 트레이 아이콘은 숨겨진 칸에 들어가기 쉬워 실행된 줄 모르므로 설정 창을 연다 (설계 §7.2)
+        bool firstRun = !File.Exists(SettingsStore.FilePath);
         var settings = SettingsStore.Load(out var settingsError);
         if (settingsError is not null) Log.Warn(settingsError);
         Hotkey hotkey;
@@ -118,6 +120,8 @@ public partial class App : Application
 
         if (settingsError is not null)
             _overlay.ShowStatus(OverlayKind.Warning, "설정 파일 확인 필요", settingsError, TimeSpan.FromSeconds(8));
+        // 방금 exe를 실행한 사람이 보는 창이라 포커스를 가져가도 된다. 모델 받는 진행이 맨 위 카드에 보인다
+        if (firstRun) ShowSettings();
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -191,7 +195,7 @@ public partial class App : Application
         var autostart = _autostart;
         _settingsWindow = new SettingsWindow(_settingsService, _controller, () => _hook, RetryHook, autostart,
             enable => ToggleAutostart(autostart, enable), () => OpenWithShell(SettingsStore.FilePath),
-            () => _server?.Restart(), () => OpenWithShell(Log.Directory), _tray.CreateWindowIcon());
+            () => _controller?.RestartServer(), () => OpenWithShell(Log.Directory), _tray.CreateWindowIcon());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();

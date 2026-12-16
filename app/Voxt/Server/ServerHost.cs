@@ -244,6 +244,8 @@ internal sealed partial class ServerHost : IDisposable
             SetStatus(ct, new ServerStatus(ServerState.Error, $"서버 주소 형식이 잘못됐습니다: {_settings.Url}"));
             return false;
         }
+        // 첫 응답 전에는 이전 서버(로컬이나 옛 주소)의 "준비됨"이 남지 않게 한다 (그사이 녹음하면 확인 안 된 서버로 간다)
+        SetStatus(ct, new ServerStatus(ServerState.Starting, "원격 서버에 연결하는 중"));
         var endpoint = new ServerEndpoint(baseUri, _settings.Token);
         Endpoint = endpoint;
         int failures = 0;

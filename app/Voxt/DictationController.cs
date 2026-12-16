@@ -142,7 +142,7 @@ internal sealed class DictationController : IDisposable
         if (!_recording) return;
         StopTimers();
         _recorder.Cancel();
-        _tray.SetState(TrayState.Idle, StatusText());
+        ShowIdleTray();
         _overlay.ShowStatus(OverlayKind.Info, reason, autoHide: TimeSpan.FromSeconds(1.2));
     }
 
@@ -153,7 +153,7 @@ internal sealed class DictationController : IDisposable
         StopTimers();
         _recorder.Cancel();
         Log.Warn($"녹음 중 오류: {message}");
-        _tray.SetState(TrayState.Idle, StatusText());
+        ShowIdleTray();
         _overlay.ShowStatus(OverlayKind.Error, "녹음이 중단됨", message, TimeSpan.FromSeconds(5));
     }
 
@@ -217,7 +217,8 @@ internal sealed class DictationController : IDisposable
             {
                 Log.Warn($"변환 실패 (요청 {id}): {ex.Message}");
                 _overlay.ShowStatus(OverlayKind.Error, ex.TimedOut ? "받아쓰기 시간 초과" : "받아쓰기 실패",
-                    $"{ex.Message} · 다시 말해 주세요", TimeSpan.FromSeconds(5));
+                    ex.Unauthorized ? "이 PC의 연결이 해제됐습니다 · 설정 창에서 다시 페어링해 주세요" : $"{ex.Message} · 다시 말해 주세요",
+                    TimeSpan.FromSeconds(ex.Unauthorized ? 8 : 5));
                 return;
             }
             if (id != _requestCounter) return; // 만료된 요청의 응답은 버린다
@@ -257,7 +258,19 @@ internal sealed class DictationController : IDisposable
     private void Finish()
     {
         _machine.SetIdle();
-        _tray.SetState(TrayState.Idle, StatusText());
+        ShowIdleTray();
+    }
+
+    /// <summary>작업이 없을 때의 트레이: 서버 상태에 따라 대기·로딩·오류 (작업 중에 서버가 끊겼어도 대기 색으로 남지 않게).</summary>
+    private void ShowIdleTray()
+    {
+        var state = _server.Status.State switch
+        {
+            ServerState.Ready => TrayState.Idle,
+            ServerState.Error => TrayState.Error,
+            _ => TrayState.Loading,
+        };
+        _tray.SetState(state, StatusText());
     }
 
     private void StopTimers()
@@ -396,16 +409,10 @@ internal sealed class DictationController : IDisposable
 
     public void OnServerStatus(ServerStatus status)
     {
-        if (!_recording && _machine.Phase != HotkeyPhase.Busy)
-        {
-            var state = status.State switch
-            {
-                ServerState.Ready => TrayState.Idle,
-                ServerState.Error => TrayState.Error,
-                _ => TrayState.Loading,
-            };
-            _tray.SetState(state, StatusText());
-        }
+        // 녹음·받아쓰는 중에는 트레이와 오버레이가 그 작업을 보이고 있다. 끝나면 ShowIdleTray()가 서버 상태로 되돌린다.
+        // 오버레이를 서버 알림으로 덮으면 녹음이 계속되는데 끝난 것처럼 보인다 (받아쓰기가 실패하면 그때 알린다)
+        if (_recording || _machine.Phase == HotkeyPhase.Busy) return;
+        ShowIdleTray();
         if (status.State == ServerState.Ready && !_readyAnnounced)
         {
             _readyAnnounced = true;
@@ -433,6 +440,20 @@ internal sealed class DictationController : IDisposable
 
     /// <summary>서버가 준비되지 않았으면 그 상태 (설정 창 표시용), 준비됐으면 null.</summary>
     public string? ServerNotReadyText => _server.Status.State == ServerState.Ready ? null : _server.Status.Message;
+
+    /// <summary>이 PC의 서버를 다시 시작한다 (설정 창의 "서버 다시 시작"). 준비되면 다시 알린다.</summary>
+    public void RestartServer()
+    {
+        _readyAnnounced = false;
+        _server.Restart();
+    }
+
+    /// <summary>녹음 중인지 (받아쓰는 중은 아님).</summary>
+    public bool IsRecording => _recording;
+
+    /// <summary>설정 창에서 한 일이 왜 안 됐는지 오버레이로 잠깐 알린다.</summary>
+    public void ShowInfo(string title, string detail) =>
+        _overlay.ShowStatus(OverlayKind.Info, title, detail, TimeSpan.FromSeconds(2.5));
 
     /// <summary>원격 서버를 쓰는지. 이때 모델은 서버 쪽 설정을 따른다.</summary>
     public bool IsRemote => !string.IsNullOrWhiteSpace(_settings.Server.Url);

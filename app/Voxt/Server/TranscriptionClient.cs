@@ -25,10 +25,12 @@ internal sealed class ServerRejectedException(string message, HttpStatusCode sta
 
 internal sealed record TranscriptionResult(string Text, double DurationSeconds, string Language, int ProcessingMs);
 
-internal sealed class TranscriptionException(string message, bool timedOut = false, Exception? inner = null)
+internal sealed class TranscriptionException(string message, bool timedOut = false, Exception? inner = null, bool unauthorized = false)
     : Exception(message, inner)
 {
     public bool TimedOut { get; } = timedOut;
+    /// <summary>서버가 토큰을 받지 않았다 (401). 다시 말해도 안 되고 다시 페어링해야 한다.</summary>
+    public bool Unauthorized { get; } = unauthorized;
 }
 
 /// <summary>voxt 서버(OpenAI 호환 API) 클라이언트.</summary>
@@ -39,8 +41,8 @@ internal sealed class TranscriptionClient : IDisposable
         UseProxy = false, // 127.0.0.1에 시스템 프록시를 쓰지 않는다
         ConnectTimeout = TimeSpan.FromSeconds(5),
         // 서버가 닫은 연결을 다시 쓰면 요청이 실패한다 (변환 요청은 POST라 자동 재시도도 없음).
-        // 서버(uvicorn)가 쉬는 연결을 닫는 시간보다 짧게 잡아, 그 전에 이쪽에서 먼저 버린다.
-        // uvicorn 기본값은 5초, voxt 서버는 30초. 다른 OpenAI 호환 서버도 고려해 기본값보다 짧게.
+        // 서버가 쉬는 연결을 닫는 시간보다 짧게 잡아, 그 전에 이쪽에서 먼저 버린다.
+        // voxt 서버는 30초지만, 쉬는 연결을 몇 초 만에 닫는 다른 OpenAI 호환 서버도 있어 짧게 둔다.
         PooledConnectionIdleTimeout = TimeSpan.FromSeconds(2),
     })
     {
@@ -119,7 +121,8 @@ internal sealed class TranscriptionClient : IDisposable
         {
             using var response = await _http.SendAsync(request, cts.Token);
             var body = await response.Content.ReadAsStringAsync(cts.Token);
-            if (!response.IsSuccessStatusCode) throw new TranscriptionException(ErrorMessage(response.StatusCode, body));
+            if (!response.IsSuccessStatusCode)
+                throw new TranscriptionException(ErrorMessage(response.StatusCode, body), unauthorized: response.StatusCode == HttpStatusCode.Unauthorized);
             using var doc = JsonDocument.Parse(body);
             var root = doc.RootElement;
             return new TranscriptionResult(

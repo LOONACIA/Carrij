@@ -246,7 +246,11 @@ internal sealed class HotkeyStateMachine
         }
     }
 
-    /// <summary>절전 복귀·잠금 해제 때 키 상태를 초기화한다. 변환 중이면 Busy는 유지한다.</summary>
+    /// <summary>
+    /// 눌린 키 목록을 비운다 (절전 복귀·잠금 해제, 단축키 입력이 끝났을 때). 변환 중이면 Busy는 유지한다.
+    /// 녹음 중이면 녹음을 잃지 않게 탭 모드로 둔다: 떼는 것을 못 봤으므로 다음 탭이나 최대 길이로 끝난다
+    /// (Idle로 돌리면 녹음은 계속되는데 끝낼 방법이 없어진다).
+    /// </summary>
     public void Reset()
     {
         lock (_gate)
@@ -254,7 +258,12 @@ internal sealed class HotkeyStateMachine
             _down.Clear();
             _swallowed.Clear();
             _swallowingEsc = false;
-            if (_phase != HotkeyPhase.Busy) _phase = HotkeyPhase.Idle;
+            _phase = _phase switch
+            {
+                HotkeyPhase.Busy => HotkeyPhase.Busy,
+                HotkeyPhase.Pressed or HotkeyPhase.Toggled => HotkeyPhase.Toggled,
+                _ => HotkeyPhase.Idle,
+            };
         }
     }
 
