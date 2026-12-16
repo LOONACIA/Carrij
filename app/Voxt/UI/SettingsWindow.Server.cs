@@ -14,27 +14,39 @@ internal partial class SettingsWindow
 {
     private const int CodeLength = 6;
     private static readonly TimeSpan SearchDuration = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan SearchPause = TimeSpan.FromSeconds(8);
 
     private readonly Dictionary<string, DiscoveredServer> _found = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _searchCts;
     private CancellationTokenSource? _pairCts;
     private (Uri BaseUri, string Name)? _pairTarget;
     private bool _searching;
+    private bool _searched;
+    private string? _searchError;
     private bool _pairing;
     private bool _normalizingCode;
+    private bool _settingKind;
+    /// <summary>"원격 서버"를 골랐지만 아직 페어링 전 (설정은 그대로 이 PC).</summary>
+    private bool _wantRemote;
+    /// <summary>이 PC로 돌아가지 못한 이유처럼 카드 설명에 잠시 띄울 말. 다음에 고르면 지운다.</summary>
+    private string? _serverNotice;
 
     private void InitServerPicker()
     {
-        ServerPickButton.Checked += (_, _) => OpenServerPicker();
-        ServerPickButton.Unchecked += (_, _) => CloseServerPicker();
-        ServerStatusLine.MouseLeftButtonUp += (_, _) =>
+        ServerKindCombo.SelectionChanged += (_, _) => OnServerKindChanged();
+        // 접으면 하던 찾기와 페어링을 멈춘다
+        ServerCard.ExpandedChanged += expanded =>
         {
-            ServerPickButton.IsChecked = true;
-            ServerCard.BringIntoView();
+            if (expanded) OpenServerPicker();
+            else CloseServerPicker();
         };
-        UseLocalButton.Click += (_, _) => UseLocal();
+        ServerStatusLine.Click += (_, _) =>
+        {
+            if (ServerCard.IsExpandable) ServerCard.IsExpanded = true;
+            ServerCard.BringIntoView();
+            ServerKindCombo.Focus();
+        };
         ManualButton.Click += (_, _) => ConnectManual();
+        SearchButton.Click += (_, _) => SearchServers();
         ManualAddress.KeyDown += (_, e) =>
         {
             if (e.Key != Key.Enter) return;
@@ -49,17 +61,58 @@ internal partial class SettingsWindow
         RenderCode();
     }
 
-    /// <summary>지금 연결 상태를 카드에 보여 준다. 설정·서버 상태가 바뀔 때마다 불린다.</summary>
+    /// <summary>
+    /// 지금 연결 상태를 카드에 보여 준다. 설정·서버 상태가 바뀔 때마다 불린다.
+    /// 유형 칸은 실제 설정을 따르되, "원격 서버"를 골라 페어링을 기다리는 동안은 그대로 두고 아직 이 PC에서 실행 중이라고 알린다.
+    /// </summary>
     private void RefreshServerCard()
     {
         var s = Settings.Server;
-        bool remote = !string.IsNullOrWhiteSpace(s.Url);
-        ServerCard.Description = remote
-            ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
-            : "이 PC에서 실행합니다";
-        UseLocalButton.IsEnabled = remote;
-        UseLocalButton.Content = remote ? "사용" : "사용 중";
-        if (ServerPicker.Visibility == Visibility.Visible) RenderServerList();
+        bool remote = _controller.IsRemote;
+        if (remote) _wantRemote = false; // 페어링이 끝나 실제로 원격이 됨
+        bool showRemote = remote || _wantRemote;
+        SelectServerKind(showRemote);
+        ServerCard.Description = _serverNotice
+            ?? (remote ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
+                : _wantRemote ? "페어링하면 바뀝니다 · 지금은 이 PC에서 실행"
+                : "이 PC에서 모델을 실행합니다");
+        // 이 PC면 펼칠 것이 없다 (▾를 숨기고 접는다 → 찾기도 멈춘다)
+        ServerCard.IsExpandable = showRemote;
+        if (ServerCard.IsExpanded) RenderServerList();
+    }
+
+    private void SelectServerKind(bool remote)
+    {
+        _settingKind = true;
+        try
+        {
+            ServerKindCombo.SelectedIndex = remote ? 1 : 0;
+        }
+        finally
+        {
+            _settingKind = false;
+        }
+    }
+
+    /// <summary>
+    /// 유형을 골랐을 때. "이 PC"는 바로 바꾸고, "원격 서버"는 아래에 서버 찾기를 펼친다 (페어링해야 실제로 바뀐다).
+    /// </summary>
+    private void OnServerKindChanged()
+    {
+        if (_settingKind) return;
+        _serverNotice = null;
+        if ((ServerKindCombo.SelectedItem as ComboBoxItem)?.Tag is "remote")
+        {
+            _wantRemote = true;
+            ServerCard.IsExpandable = true;
+            ServerCard.IsExpanded = true; // 고르자마자 서버 찾기를 펼친다
+        }
+        else
+        {
+            _wantRemote = false;
+            if (_controller.IsRemote) UseLocal();
+        }
+        RefreshModelLock(); // 모델 카드(페어링 전에는 고르지 못함)와 서버 카드를 함께
     }
 
     private static string HostOf(string url)
@@ -77,58 +130,64 @@ internal partial class SettingsWindow
 
     // ---------------- 찾기 ----------------
 
-    private async void OpenServerPicker()
-    {
-        ServerPicker.Visibility = Visibility.Visible;
-        ServerPickButton.Content = "닫기";
-        _found.Clear();
-        _searchCts?.Cancel();
-        var cts = _searchCts = new CancellationTokenSource();
-        RenderServerList();
-        // 창을 열어 두는 동안 계속 찾는다 (서버를 방금 켰어도 곧 나타나게)
-        while (!cts.IsCancellationRequested)
-        {
-            _searching = true;
-            UpdateSearchHint();
-            try
-            {
-                await ServerDiscovery.BrowseAsync(SearchDuration, server => Dispatcher.BeginInvoke(() =>
-                {
-                    if (cts.IsCancellationRequested) return;
-                    _found[server.Instance] = server;
-                    RenderServerList();
-                }), cts.Token);
-                _searching = false;
-                UpdateSearchHint();
-                await Task.Delay(SearchPause, cts.Token);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"서버 찾기 오류: {ex.Message}");
-                _searching = false;
-                UpdateSearchHint();
-                break;
-            }
-        }
-    }
+    /// <summary>서버 찾기를 펼쳤을 때: 지난번에 찾은 목록을 보여 준다. 찾기는 "찾기" 단추로만 한다.</summary>
+    private void OpenServerPicker() => RenderServerList();
 
     private void CloseServerPicker()
     {
         _searchCts?.Cancel();
         _searchCts = null;
+        _searching = false;
         ClosePairing();
-        ServerPicker.Visibility = Visibility.Collapsed;
-        ServerPickButton.Content = "바꾸기";
+        RenderServerList();
+    }
+
+    /// <summary>
+    /// "찾기": 같은 네트워크에서 voxt 서버를 한 번(5초) 찾는다. 찾는 대로 목록에 더한다.
+    /// 처음에는 펼칠 때마다·펼쳐 둔 동안 계속 찾았는데, 원격에 연결해 둔 채로도 mDNS가 계속 돌고
+    /// 목록이 저절로 바뀌어 누르려던 단추가 움직였다. 필요할 때 누르는 편이 낫다.
+    /// </summary>
+    private async void SearchServers()
+    {
+        if (_searching) return;
+        _searchCts?.Cancel();
+        var cts = _searchCts = new CancellationTokenSource();
+        _found.Clear();
+        _searching = true;
+        _searchError = null;
+        RenderServerList();
+        try
+        {
+            await ServerDiscovery.BrowseAsync(SearchDuration, server => Dispatcher.BeginInvoke(() =>
+            {
+                if (cts.IsCancellationRequested) return;
+                _found[server.Instance] = server;
+                RenderServerList();
+            }), cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"서버 찾기 오류: {ex.Message}");
+            _searchError = "서버를 찾지 못했습니다 (네트워크 오류). 아래에 주소를 직접 입력해 보세요.";
+        }
+        if (cts.IsCancellationRequested) return; // 접었거나 다시 찾기 시작함
+        _searching = false;
+        _searched = true;
+        RenderServerList();
+        // 누른 단추의 결과이므로 스크린리더에 알린다
+        SetHint(ServerSearchHint, _searchError is not null ? "찾기 오류" : _found.Count > 0 ? $"{_found.Count}대 찾음" : "찾지 못함",
+            _searchError is not null ? HintTone.Error : HintTone.Normal);
     }
 
     private void UpdateSearchHint()
     {
-        ServerSearchHint.Text = _found.Count > 0 ? $"{_found.Count}대" + (_searching ? " · 찾는 중…" : "")
-            : _searching ? "찾는 중…" : "찾지 못함";
+        SearchButton.Content = _searching ? "찾는 중…" : _searched ? "다시 찾기" : "찾기";
+        SearchButton.IsEnabled = !_searching;
+        SetHint(ServerSearchHint, _searching ? (_found.Count > 0 ? $"{_found.Count}대 · 찾는 중…" : "")
+            : _found.Count > 0 ? $"{_found.Count}대" : "", HintTone.Normal, announce: false);
     }
 
     private void RenderServerList()
@@ -141,9 +200,10 @@ internal partial class SettingsWindow
             {
                 Style = (Style)FindResource("Caption"),
                 Margin = new Thickness(52, 4, 18, 12),
-                Text = _searching
-                    ? "같은 네트워크에서 voxt 서버를 찾고 있습니다."
-                    : "찾은 서버가 없습니다. 서버가 켜져 있고 이 PC와 같은 공유기에 연결돼 있는지 확인하세요.",
+                Text = _searching ? "같은 네트워크에서 voxt 서버를 찾고 있습니다."
+                    : _searchError is not null ? _searchError
+                    : _searched ? "찾은 서버가 없습니다. 서버가 켜져 있고 이 PC와 같은 공유기에 연결돼 있는지 확인하세요."
+                    : "'찾기'를 누르면 같은 네트워크에서 voxt 서버를 찾습니다.",
             });
             return;
         }
@@ -193,15 +253,15 @@ internal partial class SettingsWindow
 
     // ---------------- 연결 ----------------
 
+    /// <summary>이 PC로 돌아간다 (토큰·ID도 지움). 받아쓰는 중이면 막고, 유형 칸은 원격으로 되돌아간다.</summary>
     private void UseLocal()
     {
         if (_controller.ServerLockReason() is { } reason)
         {
-            ServerSearchHint.Text = reason;
+            _serverNotice = reason;
             return;
         }
         _controller.UseServer(null, null, null, null);
-        ServerPickButton.IsChecked = false;
     }
 
     private void ConnectManual()
@@ -211,7 +271,7 @@ internal partial class SettingsWindow
         {
             ManualAddress.Focus();
             ManualAddress.SelectAll();
-            ServerSearchHint.Text = "주소 형식이 잘못됐습니다";
+            SetHint(ServerSearchHint, "주소 형식이 잘못됐습니다", HintTone.Error);
             return;
         }
         BeginPairing(uri, uri.Host);
@@ -280,7 +340,7 @@ internal partial class SettingsWindow
             Log.Info($"페어링 완료: {result.ServerName ?? target.Name} ({target.BaseUri})");
             _controller.UseServer(target.BaseUri.GetLeftPart(UriPartial.Authority), result.Token, result.ServerId,
                 result.ServerName ?? target.Name);
-            ServerPickButton.IsChecked = false;
+            ServerCard.IsExpanded = false; // 연결했으니 접는다 (찾기도 멈춘다)
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
@@ -345,7 +405,7 @@ internal partial class SettingsWindow
         }
     }
 
-    /// <summary>Esc: 페어링 → 서버 목록 → 창 순서로 닫는다.</summary>
+    /// <summary>Esc: 페어링 → 페어링 전의 "원격 서버" 고르기 → 펼친 서버 찾기 → 창 순서로 닫는다.</summary>
     private bool HandleServerEscape()
     {
         if (PairPanel.Visibility == Visibility.Visible)
@@ -353,9 +413,16 @@ internal partial class SettingsWindow
             ClosePairing();
             return true;
         }
-        if (ServerPicker.Visibility == Visibility.Visible)
+        // 원격을 골라 놓고 페어링 전이면 고르기를 취소하고 이 PC로 (실제 설정은 그대로였다)
+        if (_wantRemote)
         {
-            ServerPickButton.IsChecked = false;
+            _wantRemote = false;
+            RefreshModelLock(); // 모델 카드(페어링 전에는 고르지 못함)와 서버 카드를 함께
+            return true;
+        }
+        if (ServerCard.IsExpanded)
+        {
+            ServerCard.IsExpanded = false;
             return true;
         }
         return false;

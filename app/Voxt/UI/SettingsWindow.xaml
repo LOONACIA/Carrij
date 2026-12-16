@@ -20,6 +20,27 @@
         <FontFamily x:Key="Serif">pack://application:,,,/Fonts/#MaruBuri, Batang</FontFamily>
         <FontFamily x:Key="Typewriter">pack://application:,,,/Fonts/#Courier Prime, Malgun Gothic</FontFamily>
 
+        <!-- 키보드 포커스: 잉크로 그린 둥근 테 (Tab·화살표로 옮길 때만 보인다). 빨강은 고른 것·녹음·오류 몫이라 쓰지 않는다 -->
+        <Style x:Key="InkFocus">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="-3" BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource Ink}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- 종이 폭 전체를 쓰는 줄(세부 조정 머리)은 종이 가장자리에 잘리지 않게 안쪽으로 -->
+        <Style x:Key="InkFocusInset">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border Margin="4" BorderThickness="2" CornerRadius="4" BorderBrush="{DynamicResource Ink}" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="Caption" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="Foreground" Value="{DynamicResource InkSoft}" />
@@ -69,16 +90,30 @@
             </Setter>
         </Style>
 
-        <!-- 종이 한 장: 줄들을 담는다. 마지막 줄의 밑줄은 종이 테두리에 가려진다 -->
-        <Style x:Key="Sheet" TargetType="Border">
+        <!-- 종이 한 장: 줄들을 담는다. 테두리는 내용 위에 그린다:
+             Border는 자식을 테두리 위에 그려서, 마지막 줄의 밑줄(-1로 내린)이나 펼친 줄의 배경이 아래 테두리와
+             둥근 모서리를 덮어 아래 외곽선이 연하게 잘려 보였다. 내용은 테두리 안쪽(1px)에 두고 테두리를 맨 위에 얹는다 -->
+        <Style x:Key="Sheet" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="IsTabStop" Value="False" />
             <Setter Property="Background" Value="{DynamicResource PaperSheet}" />
             <Setter Property="BorderBrush" Value="{DynamicResource PaperEdge}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="3" />
-            <Setter Property="ClipToBounds" Value="True" />
             <Setter Property="Effect">
                 <Setter.Value>
                     <DropShadowEffect BlurRadius="6" ShadowDepth="1" Direction="270" Opacity="0.08" />
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <Border Background="{TemplateBinding Background}" CornerRadius="3" />
+                            <ContentPresenter Margin="{TemplateBinding BorderThickness}" ClipToBounds="True" />
+                            <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="3" IsHitTestVisible="False" />
+                        </Grid>
+                    </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
@@ -129,6 +164,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Ink}" />
             <Setter Property="Padding" Value="14,6" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource InkFocus}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ButtonBase">
@@ -209,6 +245,83 @@
             <Setter Property="Padding" Value="18,9" />
         </Style>
 
+        <!-- ───────── 펼치는 설정 줄 (SettingsExpander): 머리 줄은 SettingCard와 같고, ▾로 아래 줄들을 펼친다 ───────── -->
+        <Style TargetType="ui:SettingExpander">
+            <Setter Property="Padding" Value="18,12" />
+            <Setter Property="MinHeight" Value="62" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ui:SettingExpander">
+                        <Border BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1">
+                            <StackPanel>
+                                <Border x:Name="PART_Header" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}"
+                                        Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="34" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource Glyph}" Text="{TemplateBinding Icon}" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                            <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" FontSize="14" />
+                                            <TextBlock Style="{StaticResource Caption}" Text="{TemplateBinding Description}" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                        <ContentPresenter Grid.Column="2" VerticalAlignment="Center" />
+                                        <!-- ▾ 단추: 펼칠 것이 없으면(IsExpandable=False) 자리째 사라진다 -->
+                                        <ToggleButton x:Name="PART_Toggle" Grid.Column="3" Width="32" Height="32" Margin="8,0,-6,0"
+                                                      VerticalAlignment="Center" Cursor="Hand"
+                                                      FocusVisualStyle="{StaticResource InkFocus}"
+                                                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                            <ToggleButton.Template>
+                                                <ControlTemplate TargetType="ToggleButton">
+                                                    <Border x:Name="Hit" Background="Transparent" CornerRadius="4">
+                                                        <TextBlock x:Name="Chevron" Style="{StaticResource Glyph}" FontSize="12"
+                                                                   HorizontalAlignment="Center" Text="&#xE70D;" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Hit" Property="Background" Value="{DynamicResource PaperSheetPressed}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </ToggleButton.Template>
+                                        </ToggleButton>
+                                    </Grid>
+                                </Border>
+                                <Border x:Name="Body" Visibility="Collapsed" Background="{DynamicResource PaperSheetHover}"
+                                        BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,1,0,0">
+                                    <!-- 마지막 줄의 밑줄은 이 줄 전체의 밑줄과 겹치게 -->
+                                    <ContentPresenter Content="{TemplateBinding Rows}" Margin="0,0,0,-1" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsExpandable" Value="False">
+                                <Setter TargetName="PART_Toggle" Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsExpandable" Value="True" />
+                                    <Condition SourceName="PART_Header" Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="PART_Header" Property="Background" Value="{DynamicResource PaperSheetHover}" />
+                                <Setter TargetName="PART_Header" Property="Cursor" Value="Hand" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <!-- ───────── 몇 개 중 하나: 고른 것에 빨간 밑줄 ───────── -->
         <Style x:Key="SegmentGroup" TargetType="Border">
             <Setter Property="Padding" Value="0" />
@@ -216,6 +329,7 @@
         <Style x:Key="Segment" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource InkFaint}" />
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource InkFocus}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -248,6 +362,7 @@
              창을 열 때나 다른 곳에서 바뀔 때는 애니메이션 없이 현재 상태로 보인다 -->
         <Style x:Key="Switch" TargetType="CheckBox">
             <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource InkFocus}" />
             <EventSetter Event="Click" Handler="OnSwitchClick" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -320,6 +435,7 @@
             </Setter>
         </Style>
         <Style TargetType="ui:Stepper">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource InkFocus}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ui:Stepper">
@@ -339,64 +455,13 @@
             </Setter>
         </Style>
 
-        <!-- ───────── 접히는 종이 (세부 조정) ───────── -->
-        <Style x:Key="SheetExpander" TargetType="Expander">
-            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Expander">
-                        <Border Style="{StaticResource Sheet}">
-                            <StackPanel Margin="0,0,0,-1">
-                                <ToggleButton IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
-                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Cursor="Hand"
-                                              Foreground="{TemplateBinding Foreground}">
-                                    <ToggleButton.Template>
-                                        <ControlTemplate TargetType="ToggleButton">
-                                            <Border x:Name="Hit" Background="Transparent" Padding="18,12" MinHeight="62">
-                                                <ContentPresenter />
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="Hit" Property="Background" Value="{DynamicResource PaperSheetHover}" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </ToggleButton.Template>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="34" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Style="{StaticResource Glyph}" Text="{TemplateBinding Tag}" />
-                                        <ContentPresenter Grid.Column="1" ContentSource="Header" VerticalAlignment="Center" />
-                                        <TextBlock x:Name="Chevron" Grid.Column="2" Style="{StaticResource Glyph}" FontSize="12"
-                                                   Margin="12,0,4,0" Text="&#xE70D;" />
-                                    </Grid>
-                                </ToggleButton>
-                                <StackPanel x:Name="Body" Visibility="Collapsed">
-                                    <Rectangle Height="1" Fill="{DynamicResource PaperRule}" />
-                                    <ContentPresenter />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsExpanded" Value="True">
-                                <Setter TargetName="Body" Property="Visibility" Value="Visible" />
-                                <Setter TargetName="Chevron" Property="Text" Value="&#xE70E;" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="26,22,26,28">
 
             <!-- ───────── 머리: 줄 친 공책 한 장에 단축키와 마이크 ───────── -->
-            <Border x:Name="Hero" Style="{StaticResource Sheet}" BorderThickness="1">
+            <ContentControl x:Name="Hero" Style="{StaticResource Sheet}" BorderThickness="1">
                 <Grid>
                     <!-- 공책 괘선 (글자를 가리지 않게 연하게) -->
                     <Rectangle IsHitTestVisible="False" Opacity="0.55">
@@ -419,13 +484,24 @@
 
                     <StackPanel Margin="58,20,24,22">
                         <DockPanel>
-                            <StackPanel x:Name="ServerStatusLine" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top"
-                                        Margin="0,8,0,0" Background="Transparent" Cursor="Hand" ToolTip="음성 인식 서버 바꾸기">
-                                <Ellipse x:Name="ServerDot" Width="7" Height="7" Margin="0,1,7,0" VerticalAlignment="Center"
-                                         Fill="{DynamicResource InkAmber}" />
-                                <TextBlock x:Name="ServerStatus" Style="{StaticResource Caption}"
-                                           VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="260" />
-                            </StackPanel>
+                            <!-- 서버 상태: 누르면(Enter·Space도) 아래 서버 고르기를 연다 -->
+                            <Button x:Name="ServerStatusLine" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,8,0,0"
+                                    Cursor="Hand" ToolTip="음성 인식 서버 바꾸기" FocusVisualStyle="{StaticResource InkFocus}"
+                                    AutomationProperties.HelpText="누르면 음성 인식 서버를 바꿉니다">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border Background="Transparent">
+                                            <ContentPresenter />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse x:Name="ServerDot" Width="7" Height="7" Margin="0,1,7,0" VerticalAlignment="Center"
+                                             Fill="{DynamicResource InkAmber}" />
+                                    <TextBlock x:Name="ServerStatus" Style="{StaticResource Caption}"
+                                               VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="260" />
+                                </StackPanel>
+                            </Button>
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="voxt" FontFamily="{StaticResource Serif}" FontSize="30" Foreground="{DynamicResource Ink}" />
@@ -439,10 +515,11 @@
                         <TextBlock Style="{StaticResource Label}" Text="받아쓰기 단축키" Margin="0,26,0,12" />
                         <DockPanel>
                             <Button x:Name="HotkeyButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="바꾸기"
+                                    AutomationProperties.HelpText="받아쓰기 단축키"
                                     MinWidth="80" VerticalAlignment="Center" />
                             <StackPanel x:Name="HotkeyKeys" Orientation="Horizontal" VerticalAlignment="Center" />
                         </DockPanel>
-                        <TextBlock x:Name="HotkeyHint" Style="{StaticResource Caption}" FontSize="13" Margin="0,14,0,0" />
+                        <TextBlock x:Name="HotkeyHint" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" FontSize="13" Margin="0,14,0,0" />
 
                         <TextBlock Style="{StaticResource Label}" Text="마이크" Margin="0,26,0,10" />
                         <Grid>
@@ -450,29 +527,38 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ComboBox x:Name="MicCombo" />
+                            <ComboBox x:Name="MicCombo" AutomationProperties.Name="마이크" />
                             <ToggleButton x:Name="MicTestButton" Style="{StaticResource RecordButton}" Grid.Column="1" Content="테스트"
+                                          AutomationProperties.HelpText="마이크 음량 보기"
                                           MinWidth="80" Margin="10,0,0,0" />
                         </Grid>
                         <!-- 음량: 자의 눈금처럼, 소리가 큰 만큼 빨간 잉크로 채운다 -->
                         <UniformGrid x:Name="MicTicks" Rows="1" Height="14" Margin="0,14,0,0" />
-                        <TextBlock x:Name="MicHint" Style="{StaticResource Caption}" Margin="0,8,0,0" />
+                        <TextBlock x:Name="MicHint" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" Margin="0,8,0,0" />
                     </StackPanel>
                 </Grid>
-            </Border>
+            </ContentControl>
 
             <!-- ───────── 받아쓰기 ───────── -->
             <ContentControl Style="{StaticResource Chapter}" Content="받아쓰기" />
-            <Border Style="{StaticResource Sheet}">
+            <ContentControl Style="{StaticResource Sheet}">
                 <StackPanel Margin="0,0,0,-1">
-                    <!-- 서버: 이 PC 또는 같은 네트워크의 원격 서버 (설계 §6.7). "바꾸기"를 누르면 아래에 펼쳐진다 -->
-                    <ui:SettingCard x:Name="ServerCard" Icon="&#xE968;" Header="음성 인식 서버">
-                        <ToggleButton x:Name="ServerPickButton" Style="{StaticResource InkButton}" Content="바꾸기" MinWidth="80" />
-                    </ui:SettingCard>
-                    <StackPanel x:Name="ServerPicker" Visibility="Collapsed" Background="{DynamicResource PaperSheetHover}">
-                        <DockPanel Margin="52,14,18,4">
-                            <TextBlock x:Name="ServerSearchHint" DockPanel.Dock="Right" Style="{StaticResource Caption}" />
-                            <TextBlock Style="{StaticResource Label}" Text="같은 네트워크의 서버" />
+                    <!-- 서버: 이 PC 또는 같은 네트워크의 원격 서버 (설계 §6.7).
+                         "원격 서버"면 ▾로 서버 찾기를 펼친다 (고를 때는 저절로 펼친다). 펼쳐 둔 동안만 찾는다 -->
+                    <ui:SettingExpander x:Name="ServerCard" Icon="&#xE968;" Header="음성 인식 서버" IsExpandable="False">
+                        <ComboBox x:Name="ServerKindCombo" MinWidth="140">
+                            <ComboBoxItem Tag="local" Content="이 PC" />
+                            <ComboBoxItem Tag="remote" Content="원격 서버" />
+                        </ComboBox>
+                        <ui:SettingExpander.Rows>
+                    <StackPanel x:Name="ServerPicker">
+                        <!-- 같은 네트워크의 서버: "찾기"를 누를 때만 찾는다 (5초) -->
+                        <DockPanel Margin="52,12,18,4">
+                            <Button x:Name="SearchButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="찾기"
+                                    MinWidth="70" VerticalAlignment="Center" AutomationProperties.HelpText="같은 네트워크의 voxt 서버 찾기" />
+                            <TextBlock x:Name="ServerSearchHint" DockPanel.Dock="Right" Style="{StaticResource Caption}"
+                                       VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock Style="{StaticResource Label}" Text="같은 네트워크의 서버" VerticalAlignment="Center" />
                         </DockPanel>
                         <StackPanel x:Name="ServerList" />
 
@@ -489,30 +575,29 @@
                                     <StackPanel x:Name="CodeCaps" Orientation="Horizontal" IsHitTestVisible="False" />
                                     <!-- 보이지 않는 입력 칸: 숫자 입력·붙여넣기를 받는다 -->
                                     <TextBox x:Name="CodeInput" Opacity="0" MaxLength="12" InputMethod.IsInputMethodEnabled="False"
+                                             AutomationProperties.Name="페어링 코드 6자리"
                                              Cursor="IBeam" />
                                 </Grid>
                                 <DockPanel Margin="0,14,0,0">
                                     <Button x:Name="PairCancelButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right"
                                             Content="취소" MinWidth="70" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="PairHint" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="PairHint" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
                                 </DockPanel>
                             </StackPanel>
                         </Border>
 
-                        <ui:SettingCard x:Name="LocalRow" Style="{StaticResource InnerRow}" Header="이 PC에서 실행"
-                                        Description="서버 없이 이 PC에서 받아씁니다">
-                            <Button x:Name="UseLocalButton" Style="{StaticResource InkButton}" Content="사용" MinWidth="70" />
-                        </ui:SettingCard>
                         <ui:SettingCard Style="{StaticResource InnerRow}" Header="주소 직접 입력"
                                         Description="목록에 없을 때. 예: 192.168.0.10">
                             <StackPanel Orientation="Horizontal">
-                                <TextBox x:Name="ManualAddress" Width="160" VerticalAlignment="Center"
+                                <TextBox x:Name="ManualAddress" Width="160" VerticalAlignment="Center" AutomationProperties.Name="서버 주소"
                                          FontFamily="{StaticResource Typewriter}" />
                                 <Button x:Name="ManualButton" Style="{StaticResource InkButton}" Content="연결" MinWidth="70"
                                         Margin="8,0,0,0" />
                             </StackPanel>
                         </ui:SettingCard>
                     </StackPanel>
+                        </ui:SettingExpander.Rows>
+                    </ui:SettingExpander>
 
                     <ui:SettingCard x:Name="ModelCard" Icon="&#xE950;" Header="모델">
                         <Grid>
@@ -547,11 +632,11 @@
                         </Border>
                     </ui:SettingCard>
                 </StackPanel>
-            </Border>
+            </ContentControl>
 
             <!-- ───────── 동작 ───────── -->
             <ContentControl Style="{StaticResource Chapter}" Content="동작" />
-            <Border Style="{StaticResource Sheet}">
+            <ContentControl Style="{StaticResource Sheet}">
                 <StackPanel Margin="0,0,0,-1">
                     <ui:SettingCard Icon="&#xE77F;" Header="받아쓴 내용 바로 붙여넣기" Description="끄면 클립보드에만 넣습니다">
                         <CheckBox x:Name="AutoPasteCheck" Style="{StaticResource Switch}" />
@@ -565,55 +650,56 @@
                         <CheckBox x:Name="AutostartCheck" Style="{StaticResource Switch}" />
                     </ui:SettingCard>
                 </StackPanel>
-            </Border>
+            </ContentControl>
 
             <!-- ───────── 세부 조정 ───────── -->
-            <Expander x:Name="Advanced" Style="{StaticResource SheetExpander}" Tag="&#xE9E9;" Margin="0,22,0,0">
-                <Expander.Header>
-                    <StackPanel>
-                        <TextBlock Text="세부 조정" FontSize="14" />
-                        <TextBlock Style="{StaticResource Caption}" Text="길게 누름 기준, 녹음 길이, 클립보드 되돌리기 대기" Margin="0,3,0,0" />
-                    </StackPanel>
-                </Expander.Header>
-                <StackPanel>
-                    <ui:SettingCard Style="{StaticResource InnerRow}" Header="길게 누름 기준"
-                                    Description="이보다 짧게 눌렀다 떼면 다시 누를 때까지 받아씁니다">
-                        <ui:Stepper x:Name="HoldStepper" Minimum="150" Maximum="800" SmallChange="50" />
-                    </ui:SettingCard>
-                    <ui:SettingCard Style="{StaticResource InnerRow}" Header="최대 녹음 길이"
-                                    Description="이 길이가 되면 녹음을 멈추고 받아씁니다">
-                        <ui:Stepper x:Name="MaxStepper" Minimum="1" Maximum="8" SmallChange="1" />
-                    </ui:SettingCard>
-                    <ui:SettingCard Style="{StaticResource InnerRow}" Header="최소 녹음 길이"
-                                    Description="이보다 짧으면 실수로 누른 것으로 보고 버립니다">
-                        <ui:Stepper x:Name="MinStepper" Minimum="0.2" Maximum="2" SmallChange="0.1" />
-                    </ui:SettingCard>
-                    <ui:SettingCard x:Name="ShortCard" Style="{StaticResource InnerRow}" Header="짧은 녹음 기준">
-                        <ui:Stepper x:Name="ShortStepper" Minimum="0" Maximum="10" SmallChange="0.5" />
-                    </ui:SettingCard>
-                    <ui:SettingCard x:Name="ShortLanguageCard" Style="{StaticResource InnerRow}" Header="짧은 녹음 언어">
-                        <Border Style="{StaticResource SegmentGroup}">
-                            <StackPanel x:Name="ShortLanguageSegments" Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource Segment}" Tag="ko" Content="한국어" />
-                                <RadioButton Style="{StaticResource Segment}" Tag="en" Content="English" />
-                            </StackPanel>
-                        </Border>
-                    </ui:SettingCard>
-                    <ui:SettingCard x:Name="RestoreDelayCard" Style="{StaticResource InnerRow}" Header="클립보드 되돌리기 전 대기">
-                        <ui:Stepper x:Name="RestoreStepper" Minimum="200" Maximum="3000" SmallChange="100" />
-                    </ui:SettingCard>
-                    <ui:SettingCard Style="{StaticResource InnerRow}" Header="나머지 설정"
-                                    Description="서버 폴더·장치·시간 제한 등은 설정 파일에서 바꿉니다">
-                        <Button x:Name="OpenFileButton" Style="{StaticResource InkButton}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="settings.json" FontFamily="{StaticResource Typewriter}" FontWeight="Bold" />
-                                <TextBlock FontFamily="{StaticResource Icons}" FontSize="11" Text="&#xE8A7;" Margin="8,1,0,0"
-                                           VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                    </ui:SettingCard>
+            <ContentControl Style="{StaticResource Sheet}" Margin="0,22,0,0">
+                <StackPanel Margin="0,0,0,-1">
+                    <ui:SettingExpander x:Name="Advanced" Icon="&#xE9E9;" Header="세부 조정"
+                                        Description="길게 누름 기준, 녹음 길이, 클립보드 되돌리기 대기">
+                        <ui:SettingExpander.Rows>
+                        <StackPanel>
+                            <ui:SettingCard Style="{StaticResource InnerRow}" Header="길게 누름 기준"
+                                            Description="이보다 짧게 눌렀다 떼면 다시 누를 때까지 받아씁니다">
+                                <ui:Stepper x:Name="HoldStepper" Minimum="150" Maximum="800" SmallChange="50" />
+                            </ui:SettingCard>
+                            <ui:SettingCard Style="{StaticResource InnerRow}" Header="최대 녹음 길이"
+                                            Description="이 길이가 되면 녹음을 멈추고 받아씁니다">
+                                <ui:Stepper x:Name="MaxStepper" Minimum="1" Maximum="8" SmallChange="1" />
+                            </ui:SettingCard>
+                            <ui:SettingCard Style="{StaticResource InnerRow}" Header="최소 녹음 길이"
+                                            Description="이보다 짧으면 실수로 누른 것으로 보고 버립니다">
+                                <ui:Stepper x:Name="MinStepper" Minimum="0.2" Maximum="2" SmallChange="0.1" />
+                            </ui:SettingCard>
+                            <ui:SettingCard x:Name="ShortCard" Style="{StaticResource InnerRow}" Header="짧은 녹음 기준">
+                                <ui:Stepper x:Name="ShortStepper" Minimum="0" Maximum="10" SmallChange="0.5" />
+                            </ui:SettingCard>
+                            <ui:SettingCard x:Name="ShortLanguageCard" Style="{StaticResource InnerRow}" Header="짧은 녹음 언어">
+                                <Border Style="{StaticResource SegmentGroup}">
+                                    <StackPanel x:Name="ShortLanguageSegments" Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" Tag="ko" Content="한국어" />
+                                        <RadioButton Style="{StaticResource Segment}" Tag="en" Content="English" />
+                                    </StackPanel>
+                                </Border>
+                            </ui:SettingCard>
+                            <ui:SettingCard x:Name="RestoreDelayCard" Style="{StaticResource InnerRow}" Header="클립보드 되돌리기 전 대기">
+                                <ui:Stepper x:Name="RestoreStepper" Minimum="200" Maximum="3000" SmallChange="100" />
+                            </ui:SettingCard>
+                            <ui:SettingCard Style="{StaticResource InnerRow}" Header="나머지 설정"
+                                            Description="서버 폴더·장치·시간 제한 등은 설정 파일에서 바꿉니다">
+                                <Button x:Name="OpenFileButton" Style="{StaticResource InkButton}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="settings.json" FontFamily="{StaticResource Typewriter}" FontWeight="Bold" />
+                                        <TextBlock FontFamily="{StaticResource Icons}" FontSize="11" Text="&#xE8A7;" Margin="8,1,0,0"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </ui:SettingCard>
+                        </StackPanel>
+                        </ui:SettingExpander.Rows>
+                    </ui:SettingExpander>
                 </StackPanel>
-            </Expander>
+            </ContentControl>
 
         </StackPanel>
     </ScrollViewer>

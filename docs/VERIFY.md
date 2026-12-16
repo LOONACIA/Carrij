@@ -173,8 +173,8 @@ Mac에서 확인할 항목:
 직접 확인할 항목:
 - [ ] Mac 서비스(`install.sh` 이후 LaunchDaemon)에서 `dns-sd` 광고가 뜨고 Windows가 찾는지 (`ps aux | grep dns-sd`)
 - [ ] 설정 창에서 서버 고르기 → 코드 입력 → 트레이 "준비됨 (2.0, GPU, <Mac 이름>)" → 받아쓰기
-- [ ] 틀린 코드·만료된 코드·5번 틀림 문구, Esc로 페어링 칸 → 목록 → 창 닫기
-- [ ] "이 PC에서 실행"으로 돌아가면 로컬 서버가 뜨고 settings.json의 url·token·id·name이 비워짐
+- [ ] 틀린 코드·만료된 코드·5번 틀림 문구, Esc로 페어링 칸 → (페어링 전이면) "원격 서버" 고르기 → 창 닫기
+- [ ] 유형을 "이 PC"로 바꾸면 로컬 서버가 뜨고 settings.json의 url·token·id·name이 비워짐
 - [ ] `pair.sh --remove <PC 이름>` → 앱에 "연결이 해제됐습니다, 다시 페어링해 주세요" → 다시 페어링으로 복구
 - [ ] Mac IP가 바뀐 뒤(공유기에서 다른 IP 배정, 또는 유선↔Wi-Fi) 앱이 30초 안팎에 새 주소로 다시 붙고 settings.json의 url이 바뀜
 - [ ] 노트북(다른 PC)에서도 같은 서버를 찾아 페어링, 두 기기가 `pair.sh --list`에 따로 보임

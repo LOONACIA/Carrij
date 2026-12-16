@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
@@ -249,16 +251,44 @@ internal partial class SettingsWindow : Window
     private static void SetStepper(Stepper stepper, double value) =>
         stepper.Value = Math.Clamp(value, stepper.Minimum, stepper.Maximum);
 
-    /// <summary>선택지 묶음(라디오 버튼)에서 사용자가 고르면 적용한다.</summary>
+    /// <summary>
+    /// 선택지 묶음(라디오 버튼)에서 사용자가 고르면 적용한다.
+    /// 키보드: Tab은 묶음에서 고른 것 하나에만 서고, 화살표로 옆 선택지를 고른다 (Windows 라디오 버튼과 같게).
+    /// </summary>
     private void OnSegment(Panel segments, Action<string> apply)
     {
         foreach (var button in segments.Children.OfType<RadioButton>())
         {
             button.Checked += (_, _) =>
             {
+                UpdateTabStops(segments);
                 if (!_loading && button.Tag is string value) apply(value);
             };
         }
+        segments.PreviewKeyDown += (_, e) =>
+        {
+            int direction = e.Key switch { Key.Right or Key.Down => +1, Key.Left or Key.Up => -1, _ => 0 };
+            if (direction == 0 || e.OriginalSource is not RadioButton current) return;
+            e.Handled = true;
+            var choices = segments.Children.OfType<RadioButton>().ToList();
+            for (int i = 1; i < choices.Count; i++)
+            {
+                var next = choices[((choices.IndexOf(current) + direction * i) % choices.Count + choices.Count) % choices.Count];
+                if (!next.IsEnabled) continue;
+                next.Focus();
+                next.IsChecked = true;
+                return;
+            }
+        };
+        UpdateTabStops(segments);
+    }
+
+    /// <summary>Tab이 고른 선택지에만 서게 한다. 고른 것이 없으면(설정 파일에만 있는 값) 첫 선택지에.</summary>
+    private static void UpdateTabStops(Panel segments)
+    {
+        var choices = segments.Children.OfType<RadioButton>().ToList();
+        var stop = choices.FirstOrDefault(c => c.IsChecked == true) ?? choices.FirstOrDefault();
+        foreach (var choice in choices) choice.IsTabStop = choice == stop;
     }
 
     /// <summary>현재 값의 선택지를 고른다. 설정 파일에만 있는 값이면 아무것도 고르지 않는다 (카드 설명에 값을 보여 준다).</summary>
@@ -266,6 +296,7 @@ internal partial class SettingsWindow : Window
     {
         foreach (var button in segments.Children.OfType<RadioButton>())
             button.IsChecked = string.Equals(button.Tag as string, current, StringComparison.OrdinalIgnoreCase);
+        UpdateTabStops(segments);
     }
 
     // ---------------- 모델·서버 상태·자동 실행 ----------------
@@ -285,15 +316,19 @@ internal partial class SettingsWindow : Window
     public void RefreshModelLock()
     {
         // 원격 서버면 모델은 서버 쪽 설정을 따르므로, 이 PC의 선택지 대신 서버가 실제로 쓰는 모델을 보여 준다
+        // "원격 서버"를 골라 페어링을 기다리는 동안도 같다: 실제로는 아직 이 PC의 모델이 돌지만, 여기서 바꾸면
+        // 원격 서버의 모델을 바꾸는 것처럼 보이고 곧 쓰지 않을 로컬 서버만 다시 시작하므로 고르지 못하게 한다
         bool remote = _controller.IsRemote;
-        ModelSegments.Visibility = remote ? Visibility.Collapsed : Visibility.Visible;
-        ModelRemote.Visibility = remote ? Visibility.Visible : Visibility.Collapsed;
-        if (remote)
+        bool pending = !remote && _wantRemote;
+        ModelSegments.Visibility = remote || pending ? Visibility.Collapsed : Visibility.Visible;
+        ModelRemote.Visibility = remote || pending ? Visibility.Visible : Visibility.Collapsed;
+        if (remote || pending)
         {
-            var name = _controller.ServerModelName;
-            ModelRemote.Text = name ?? "확인 중";
+            var name = remote ? _controller.ServerModelName : null;
+            ModelRemote.Text = name ?? (pending ? "연결 전" : "확인 중");
+            AutomationProperties.SetName(ModelRemote, $"모델: {ModelRemote.Text}");
             ModelRemote.SetResourceReference(ForegroundProperty, name is null ? "InkFaint" : "Ink");
-            ModelCard.Description = "원격 서버에 설정된 모델을 씁니다";
+            ModelCard.Description = pending ? "원격 서버에 연결되면 그 서버의 모델을 씁니다" : "원격 서버에 설정된 모델을 씁니다";
         }
         else
         {
@@ -309,6 +344,7 @@ internal partial class SettingsWindow : Window
 
         var (state, text) = _controller.ServerSummary();
         ServerStatus.Text = text;
+        AutomationProperties.SetName(ServerStatusLine, $"서버 상태: {text}");
         ServerDot.SetResourceReference(Shape.FillProperty, state switch
         {
             ServerState.Ready => "SystemFillColorSuccessBrush",
@@ -561,13 +597,15 @@ internal partial class SettingsWindow : Window
     /// 안내 줄에 글을 쓴다. 경고·오류는 색만이 아니라 앞에 아이콘을 붙여 구분한다
     /// (빨강은 고른 것·녹음에도 쓰이므로 색만으로는 오류인지 알기 어렵다).
     /// </summary>
-    private void SetHint(TextBlock hint, string text, HintTone tone)
+    /// <param name="announce">false면 스크린리더에 알리지 않는다 (몇 초마다 바뀌는 검색 상태처럼 시끄러운 것).</param>
+    private void SetHint(TextBlock hint, string text, HintTone tone, bool announce = true)
     {
         if (tone == HintTone.Normal || text.Length == 0)
         {
             hint.Text = text;
             hint.ClearValue(ForegroundProperty); // 스타일의 테마 색으로
             hint.ClearValue(VisibilityProperty); // 비면 숨기는 Caption 스타일에 맡긴다
+            AnnounceHint(hint, text, tone, announce);
             return;
         }
         hint.SetResourceReference(ForegroundProperty, tone == HintTone.Error ? "Danger" : "InkAmber");
@@ -580,6 +618,20 @@ internal partial class SettingsWindow : Window
         hint.Inlines.Add(new System.Windows.Documents.Run("  " + text));
         // Inlines로 채우면 Text 속성은 비어 있는 채라 Caption 스타일이 숨겨 버리므로 직접 보이게 한다
         hint.Visibility = Visibility.Visible;
+        AnnounceHint(hint, text, tone, announce);
+    }
+
+    /// <summary>안내가 바뀌면 스크린리더가 읽게 한다 (안내 줄은 XAML에서 LiveSetting=Polite). 오류·경고는 그렇다고 앞에 붙인다.</summary>
+    private static void AnnounceHint(TextBlock hint, string text, HintTone tone, bool raise)
+    {
+        AutomationProperties.SetName(hint, tone switch
+        {
+            HintTone.Error => $"오류: {text}",
+            HintTone.Warning => $"주의: {text}",
+            _ => text,
+        });
+        if (raise && text.Length > 0)
+            UIElementAutomationPeer.CreatePeerForElement(hint)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private const int MicTickCount = 48;

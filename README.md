@@ -27,8 +27,8 @@ dotnet build -c Release
 
 1. 서버 실행: Mac은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md) (launchd 서비스로 설치), Windows는 [`server/README.md`](server/README.md)의 "원격 서버로 실행"
 2. 서버 컴퓨터에서 페어링 코드를 받는다 (Mac: `sh server/deploy/macos/pair.sh`, 숫자 6자리, 5분 유효)
-3. 각 PC의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버** "바꾸기" → 같은 네트워크에서 찾은 서버를 고르고 코드 입력
-4. 트레이에 "준비됨 (2.0, GPU, <서버 이름>)"이 나오면 준비된 것. "이 PC에서 실행"을 고르면 로컬 모드로 돌아간다
+3. 각 PC의 voxt 설정 창 → 받아쓰기 → **음성 인식 서버**에서 "원격 서버"를 고른다 → 같은 네트워크에서 찾은 서버를 고르고 코드 입력
+4. 트레이에 "준비됨 (2.0, GPU, <서버 이름>)"이 나오면 준비된 것. "이 PC"를 고르면 로컬 모드로 돌아간다
 
 서버는 평문 HTTP라 집 LAN 안에서만 쓴다. 서버의 IP가 바뀌어도 voxt가 mDNS로 다시 찾아 붙는다. 원격 모드에서는 트레이의 모델 전환·서버 다시 시작이 막힌다 (모델은 서버 쪽에서 정함).
 

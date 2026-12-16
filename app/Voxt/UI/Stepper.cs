@@ -1,4 +1,7 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 
@@ -12,7 +15,11 @@ namespace Voxt.UI;
 internal sealed class Stepper : RangeBase
 {
     public static readonly DependencyProperty TextProperty =
-        DependencyProperty.Register(nameof(Text), typeof(string), typeof(Stepper), new PropertyMetadata(""));
+        DependencyProperty.Register(nameof(Text), typeof(string), typeof(Stepper), new PropertyMetadata("", OnTextChanged));
+
+    /// <summary>표시 글자가 바뀌면 스크린리더에 새 값을 알린다.</summary>
+    private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) =>
+        UIElementAutomationPeer.FromElement((Stepper)d)?.RaisePropertyChangedEvent(ValuePatternIdentifiers.ValueProperty, e.OldValue, e.NewValue);
 
     private ButtonBase? _decrease;
     private ButtonBase? _increase;
@@ -27,6 +34,9 @@ internal sealed class Stepper : RangeBase
         get => (string)GetValue(TextProperty);
         set => SetValue(TextProperty, value);
     }
+
+    /// <summary>스크린리더: 범위 값과 함께 단위 붙은 글자("300ms")를 값으로 읽게 한다.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new StepperAutomationPeer(this);
 
     public override void OnApplyTemplate()
     {
@@ -99,4 +109,23 @@ internal sealed class Stepper : RangeBase
         if (_decrease is not null) _decrease.IsEnabled = Value > Minimum;
         if (_increase is not null) _increase.IsEnabled = Value < Maximum;
     }
+}
+
+/// <summary>
+/// <see cref="Stepper"/>의 UI 자동화: 숫자 범위(위·아래 화살표로 바꾸는 값)와, 단위가 붙은 표시 글자를 값으로 보여 준다.
+/// </summary>
+internal sealed class StepperAutomationPeer(Stepper owner) : RangeBaseAutomationPeer(owner), IValueProvider
+{
+    protected override string GetClassNameCore() => nameof(Stepper);
+
+    protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Spinner;
+
+    public override object GetPattern(PatternInterface patternInterface) =>
+        patternInterface == PatternInterface.Value ? this : base.GetPattern(patternInterface);
+
+    bool IValueProvider.IsReadOnly => true;
+
+    string IValueProvider.Value => ((Stepper)Owner).Text;
+
+    void IValueProvider.SetValue(string value) => throw new InvalidOperationException("값은 범위로만 바꿀 수 있습니다.");
 }
