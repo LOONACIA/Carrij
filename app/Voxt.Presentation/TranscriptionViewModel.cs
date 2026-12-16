@@ -4,13 +4,9 @@ using Voxt.Server;
 namespace Voxt.Presentation;
 
 public sealed partial class TranscriptionViewModel(SettingsService settings, DictationService dictation,
-    IUiDispatcher dispatcher) : ObservableObject
+    IUiDispatcher dispatcher, ServerViewModel server, Action refreshModelLock) : ObservableObject
 {
     private AppSettings Settings => settings.Current;
-    public Func<bool> PendingRemote { get; set; } = () => false;
-
-    // 서버 영역을 옮기기 전까지 창이 이어서 상태 줄과 서버 카드를 갱신한다.
-    public event Action? ModelRefreshed;
 
     private string _selectedModel = "";
     public string SelectedModel
@@ -86,7 +82,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
         if (string.Equals(value, Settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
         if (dictation.ModelLockReason() is not null)
         {
-            dispatcher.Post(Refresh); // 원래 값으로 되돌리고 이유를 보여 준다
+            dispatcher.Post(refreshModelLock); // 원래 값으로 되돌리고 이유를 보여 준다
             return;
         }
         dictation.SwitchModel(value);
@@ -100,12 +96,12 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
         if (dictation.ModelLockReason() is { } reason)
         {
             _modelNotice = reason;
-            dispatcher.Post(Refresh);
+            dispatcher.Post(refreshModelLock);
             return;
         }
         _remoteModelRequested = model;
         _modelNotice = $"서버에 {model}로 바꾸라고 보내는 중…";
-        Refresh();
+        refreshModelLock();
         try
         {
             await dictation.SetRemoteModelAsync(model, CancellationToken.None);
@@ -117,7 +113,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
             _remoteModelRequested = null;
             _modelNotice = ex is ServerRejectedException rejected ? Messages.WithoutStatus(rejected.Message) : $"바꾸지 못했습니다: {TranscriptionClient.DescribeError(ex)}";
         }
-        Refresh();
+        refreshModelLock();
     }
 
     public void Refresh()
@@ -126,7 +122,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
         // "원격 서버"를 골라 페어링을 기다리는 동안도 같다: 실제로는 아직 이 PC의 모델이 돌지만, 여기서 바꾸면
         // 원격 서버의 모델을 바꾸는 것처럼 보이고 곧 쓰지 않을 로컬 서버만 다시 시작하므로 고르지 못하게 한다
         bool remote = dictation.IsRemote;
-        bool pending = !remote && PendingRemote();
+        bool pending = !remote && server.WantRemote;
         // 원격 서버의 모델: 서버가 쓰는 모델을 고른 채로 보이고, 바꾸면 서버에 보낸다 (그 서버를 쓰는 모든 PC에 적용)
         var alias = remote ? dictation.ServerModelAlias : null;
         if (alias is not null && (_remoteModelRequested is null || string.Equals(alias, _remoteModelRequested, StringComparison.OrdinalIgnoreCase)))
@@ -165,7 +161,5 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
                 _ => $"설정 파일의 값을 씁니다: {Settings.Server.Model}",
             };
         }
-
-        ModelRefreshed?.Invoke();
     }
 }

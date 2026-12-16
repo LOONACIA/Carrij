@@ -7,6 +7,7 @@ public sealed class SettingsViewModel : IDisposable
 
     public HotkeyViewModel Hotkey { get; }
     public MicrophoneViewModel Microphone { get; }
+    public ServerViewModel Server { get; }
     public TranscriptionViewModel Transcription { get; }
     public InstalledModelsViewModel InstalledModels { get; }
     public UpdateViewModel Update { get; }
@@ -23,8 +24,10 @@ public sealed class SettingsViewModel : IDisposable
         _dispatcher = dispatcher;
         Hotkey = new(dictation, hook, retryHook, dispatcher);
         Microphone = new(settings, dictation, microphones, recorderFactory, dispatcher, TimeProvider.System);
-        Transcription = new(settings, dictation, dispatcher);
+        Server = new(settings, dictation, RefreshModelLock);
+        Transcription = new(settings, dictation, dispatcher, Server, RefreshModelLock);
         InstalledModels = new(settings, dictation);
+        InstalledModels.Deleted += OnModelDeleted;
         Update = new(updater, applyUpdate, checkUpdate, fallbackVersion);
         Behavior = new(settings, dictation, autostart, overlay, dispatcher);
         Advanced = new(dictation, shell, paths);
@@ -43,13 +46,22 @@ public sealed class SettingsViewModel : IDisposable
         Hotkey.Refresh();
         Transcription.RefreshLanguageAndMode();
         Behavior.RefreshValues();
-        Transcription.Refresh();
+        RefreshModelLock();
         Behavior.RefreshAutostart();
+    }
+
+    private void OnModelDeleted() => Server.LocalModelKey = null; // 받을 크기가 바뀌었다
+
+    public void RefreshModelLock()
+    {
+        Transcription.Refresh();
+        Server.Refresh();
     }
 
     public void Dispose()
     {
         _settings.Changed -= OnSettingsChanged;
+        InstalledModels.Deleted -= OnModelDeleted;
         Microphone.Dispose();
         Hotkey.Dispose();
     }

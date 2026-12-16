@@ -393,7 +393,7 @@
                     <StackPanel Margin="58,20,24,22">
                         <DockPanel>
                             <!-- 서버 상태: 누르면(Enter·Space도) 아래 서버 고르기를 연다 -->
-                            <Button x:Name="ServerStatusLine" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,8,0,0"
+                            <Button x:Name="ServerStatusLine" AutomationProperties.Name="{Binding Server.StatusName}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,8,0,0"
                                     Cursor="Hand" ToolTip="음성 인식 서버 바꾸기" FocusVisualStyle="{StaticResource InkFocus}"
                                     AutomationProperties.HelpText="누르면 음성 인식 서버를 바꿉니다">
                                 <Button.Template>
@@ -406,7 +406,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse x:Name="ServerDot" Width="7" Height="7" Margin="0,1,7,0" VerticalAlignment="Center"
                                              Fill="{DynamicResource InkAmber}" />
-                                    <TextBlock x:Name="ServerStatus" Style="{StaticResource Caption}"
+                                    <TextBlock x:Name="ServerStatus" Text="{Binding Server.StatusText}" Style="{StaticResource Caption}"
                                                VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="260" />
                                 </StackPanel>
                             </Button>
@@ -418,15 +418,15 @@
                             </StackPanel>
                         </DockPanel>
                         <!-- 이 PC로 모델을 받는 중: 원격 서버를 쓸 거면 멈출 수 있다 (받은 만큼은 남겨 다음에 이어 받는다) -->
-                        <DockPanel x:Name="DownloadNotice" Visibility="Collapsed" Margin="0,14,0,0">
-                            <Button x:Name="StopDownloadButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="그만 받기"
+                        <DockPanel x:Name="DownloadNotice" Visibility="{Binding Server.DownloadVisible, Converter={StaticResource BoolVisibility}}" Margin="0,14,0,0">
+                            <Button x:Name="StopDownloadButton" Command="{Binding Server.StopDownloadCommand}" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="그만 받기"
                                     MinWidth="80" VerticalAlignment="Center" AutomationProperties.HelpText="모델 받기를 멈춥니다. 받은 만큼은 남겨 두고 다음에 이어 받습니다" />
                             <TextBlock Style="{StaticResource Caption}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"
                                        Text="원격 서버를 쓸 거면 받지 않아도 됩니다." />
                         </DockPanel>
                         <!-- 서버 오류: 오른쪽 위 상태 줄은 짧게 잘리므로 원인을 여기에 줄을 바꿔 다 보인다 -->
-                        <DockPanel x:Name="ServerErrorRow" Visibility="Collapsed" Margin="0,14,0,0">
-                            <Button x:Name="RetryServerButton" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="다시 시도"
+                        <DockPanel x:Name="ServerErrorRow" Visibility="{Binding Server.ErrorVisible, Converter={StaticResource BoolVisibility}}" Margin="0,14,0,0">
+                            <Button x:Name="RetryServerButton" Command="{Binding Server.RetryServerCommand}" Style="{StaticResource InkButton}" DockPanel.Dock="Right" Content="다시 시도"
                                     MinWidth="80" VerticalAlignment="Top" Margin="12,0,0,0" AutomationProperties.HelpText="서버를 다시 띄웁니다 (받다 만 모델은 이어 받습니다)" />
                             <TextBlock x:Name="ServerErrorHint" Style="{StaticResource Caption}" AutomationProperties.LiveSetting="Polite"
                                        TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" />
@@ -532,32 +532,34 @@
                 <StackPanel Margin="0,0,0,-1">
                     <!-- 서버: 이 PC 또는 같은 네트워크의 원격 서버 (설계 §6.7).
                          "원격 서버"면 ▾로 서버 찾기를 펼친다 (고를 때는 저절로 펼친다). 펼쳐 둔 동안만 찾는다 -->
-                    <ui:SettingExpander x:Name="ServerCard" Icon="&#xE968;" Header="음성 인식 서버" IsExpandable="False">
-                        <ComboBox x:Name="ServerKindCombo" MinWidth="140">
-                            <ComboBoxItem Tag="local" Content="이 PC" />
-                            <ComboBoxItem Tag="remote" Content="원격 서버" />
+                    <ui:SettingExpander x:Name="ServerCard" Icon="&#xE968;" Header="음성 인식 서버"
+                        Description="{Binding Server.Description}" IsExpandable="{Binding Server.CanExpand}"
+                        IsExpanded="{Binding Server.IsExpanded, Mode=TwoWay}">
+                        <ComboBox x:Name="ServerKindCombo" SelectedIndex="{Binding Server.ServerKindIndex, Mode=TwoWay}" MinWidth="140">
+                            <ComboBoxItem Content="이 PC" />
+                            <ComboBoxItem Content="원격 서버" />
                         </ComboBox>
                         <ui:SettingExpander.Rows>
                     <StackPanel>
                     <!-- "이 PC"를 골랐는데 모델이 없으면: 크기를 보이고 받을지 묻는다 -->
-                    <Border x:Name="LocalConfirm" Visibility="Collapsed" Padding="52,14,18,16">
+                    <Border x:Name="LocalConfirm" Visibility="{Binding Server.WantLocal, Converter={StaticResource BoolVisibility}}" Padding="52,14,18,16">
                         <DockPanel>
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                                 <!-- 받을 모델 (이 PC). 원격을 쓰는 동안 아래 모델 칸은 원격 서버의 모델이라 여기서 고른다 -->
                                 <Border Style="{StaticResource SegmentGroup}" VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <StackPanel x:Name="LocalModelSegments" Orientation="Horizontal" AutomationProperties.Name="이 PC에 받을 모델">
+                                    <StackPanel x:Name="LocalModelSegments" ui:Segments.Value="{Binding Server.SelectedLocalModel}" Orientation="Horizontal" AutomationProperties.Name="이 PC에 받을 모델">
                                         <RadioButton Style="{StaticResource Segment}" Tag="2.0" Content="2.0" />
                                         <RadioButton Style="{StaticResource Segment}" Tag="nano" Content="nano" />
                                     </StackPanel>
                                 </Border>
-                                <Button x:Name="LocalConfirmButton" Style="{StaticResource InkButton}" Content="받기" MinWidth="70" />
-                                <Button x:Name="LocalCancelButton" Style="{StaticResource InkButton}" Content="취소" MinWidth="70" Margin="8,0,0,0" />
+                                <Button x:Name="LocalConfirmButton" Command="{Binding Server.ConfirmLocalCommand}" Style="{StaticResource InkButton}" Content="{Binding Server.LocalConfirmLabel}" MinWidth="70" />
+                                <Button x:Name="LocalCancelButton" Command="{Binding Server.CancelLocalCommand}" Style="{StaticResource InkButton}" Content="취소" MinWidth="70" Margin="8,0,0,0" />
                             </StackPanel>
-                            <TextBlock x:Name="LocalConfirmText" Style="{StaticResource Caption}" TextWrapping="Wrap" FontSize="13"
+                            <TextBlock x:Name="LocalConfirmText" Text="{Binding Server.LocalConfirmText}" Style="{StaticResource Caption}" TextWrapping="Wrap" FontSize="13"
                                        VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
                     </Border>
-                    <StackPanel x:Name="ServerPicker">
+                    <StackPanel x:Name="ServerPicker" Visibility="{Binding Server.PickerVisible, Converter={StaticResource BoolVisibility}}">
                         <!-- 새로 설치: 비밀값이 든 설치 명령을 복사해 Mac에 붙여 넣으면 설치하고 저절로 페어링 (코드 입력 없음).
                              이미 설치한 서버는 아래 목록에서 "연결" → 그 화면에도 짧은 명령이 보인다 -->
                         <ui:SettingCard x:Name="InviteRow" Style="{StaticResource InnerRow}" Header="Mac에 새로 설치"
@@ -813,7 +815,7 @@
                             <ui:SettingCard Style="{StaticResource InnerRow}" Header="문제가 생겼을 때"
                                             Description="받아쓰기가 멈추면 서버를 다시 띄우거나 로그를 봅니다">
                                 <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="RestartServerButton" Style="{StaticResource InkButton}" Content="서버 다시 시작"
+                                    <Button x:Name="RestartServerButton" IsEnabled="{Binding Server.RestartEnabled}" Style="{StaticResource InkButton}" Content="서버 다시 시작"
                                             AutomationProperties.HelpText="이 PC에서 실행하는 음성 인식 서버를 껐다 켭니다"
                                         Command="{Binding Advanced.RestartServerCommand}" />
                                     <Button x:Name="OpenLogsButton" Style="{StaticResource InkButton}" Content="로그 폴더" Margin="8,0,0,0"

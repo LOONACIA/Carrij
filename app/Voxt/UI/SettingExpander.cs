@@ -23,7 +23,7 @@ internal sealed class SettingExpander : SettingCard
     public static readonly DependencyProperty IsExpandableProperty = DependencyProperty.Register(nameof(IsExpandable), typeof(bool),
         typeof(SettingExpander), new PropertyMetadata(true, (d, e) =>
         {
-            if (!(bool)e.NewValue) ((SettingExpander)d).IsExpanded = false;
+            if (!(bool)e.NewValue) d.SetCurrentValue(IsExpandedProperty, false);
         }));
 
     public static readonly DependencyProperty RowsProperty = DependencyProperty.Register(nameof(Rows), typeof(object),
@@ -89,7 +89,7 @@ internal sealed class SettingExpander : SettingCard
         if (!IsWithin(source, _header) || (Content is DependencyObject control && IsWithin(source, control))
             || (_toggle is not null && IsWithin(source, _toggle)))
             return;
-        IsExpanded = !IsExpanded;
+        SetCurrentValue(IsExpandedProperty, !IsExpanded);
         e.Handled = true;
     }
 

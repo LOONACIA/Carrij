@@ -15,7 +15,7 @@ namespace Voxt.UI;
 /// 맨 위에 단축키와 마이크, 그 아래 자주 바꾸는 설정, 숫자로 조정하는 값은 접힌 "세부 조정", 문제 해결·받은 모델·버전은 접힌 "고급" 안에 둔다.
 /// 서버 연결(같은 네트워크의 원격 서버 찾기·페어링)은 SettingsWindow.Server.cs. 서버 폴더·장치·시간 제한은 settings.json에서만.
 /// </summary>
-internal partial class SettingsWindow : Window
+internal partial class SettingsWindow : Window, IDialogs
 {
     private readonly SettingsService _service;
     private readonly DictationService _controller;
@@ -53,16 +53,15 @@ internal partial class SettingsWindow : Window
         DrawHotkeyHint();
 
         // 받아쓰기
-        viewModel.Transcription.PendingRemote = () => _wantRemote;
-        viewModel.Transcription.ModelRefreshed += RefreshServerStatus;
+        Server.PropertyChanged += OnServerPropertyChanged;
+        DrawServerStatus();
         viewModel.Transcription.PropertyChanged += OnTranscriptionPropertyChanged;
-        ModelSegments.MouseEnter += (_, _) => viewModel.Transcription.Refresh();
+        ModelSegments.MouseEnter += (_, _) => viewModel.RefreshModelLock();
 
         // 마이크
         MicCombo.DropDownOpened += (_, _) => viewModel.Microphone.RefreshMicrophones();
 
         InitServerPicker();
-        viewModel.InstalledModels.Deleted += OnModelDeleted;
         Maintenance.ExpandedChanged += expanded =>
         {
             if (expanded) viewModel.InstalledModels.RefreshCommand.Execute(null);
@@ -91,8 +90,6 @@ internal partial class SettingsWindow : Window
             ModelRemote.SetResourceReference(ForegroundProperty, _viewModel.Transcription.RemoteTextFaint ? "InkFaint" : "Ink");
     }
 
-    private void OnModelDeleted() => _localModelKey = null; // 받을 크기가 바뀌었다
-
     private void OnHotkeyPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(HotkeyViewModel.IsCapturing)) DrawHotkeyBorder();
@@ -112,27 +109,17 @@ internal partial class SettingsWindow : Window
     private void DrawHint(TextBlock target, Hint hint) => SetHint(target, hint.Text, hint.Tone, hint.Announce);
 
     /// <summary>서버 상태가 바뀔 때 모델 카드와 서버 표시를 함께 갱신한다.</summary>
-    public void RefreshModelLock() => _viewModel.Transcription.Refresh();
+    public void RefreshModelLock() => _viewModel.RefreshModelLock();
 
-    private void RefreshServerStatus()
+    private void OnServerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        var (state, text) = _controller.ServerSummary();
-        // 오류 문장은 길어 상태 줄에서 잘리므로, 상태 줄은 짧게 두고 원인은 아래 줄에 다 보인다
-        if (state == ServerState.Error)
-        {
-            if (ServerErrorHint.Tag as string != text) SetHint(ServerErrorHint, text, HintTone.Error);
-            ServerErrorHint.Tag = text;
-            ServerErrorRow.Visibility = Visibility.Visible;
-            text = "서버 오류";
-        }
-        else if (ServerErrorHint.Tag is not null)
-        {
-            SetHint(ServerErrorHint, "", HintTone.Normal, announce: false);
-            ServerErrorHint.Tag = null;
-            ServerErrorRow.Visibility = Visibility.Collapsed;
-        }
-        ServerStatus.Text = text;
-        AutomationProperties.SetName(ServerStatusLine, $"서버 상태: {text}");
+        if (e.PropertyName == nameof(Server.ErrorHint)) DrawHint(ServerErrorHint, Server.ErrorHint);
+        if (e.PropertyName == nameof(Server.StatusState)) DrawServerStatus();
+    }
+
+    private void DrawServerStatus()
+    {
+        var state = Server.StatusState;
         ServerDot.SetResourceReference(Shape.FillProperty, state switch
         {
             ServerState.Ready => "SystemFillColorSuccessBrush",
@@ -141,7 +128,6 @@ internal partial class SettingsWindow : Window
         });
         if (state == ServerState.Error) ServerStatus.SetResourceReference(ForegroundProperty, "Danger");
         else ServerStatus.ClearValue(ForegroundProperty);
-        RefreshServerCard();
     }
 
     /// <summary>새 버전 상태를 보인다 (App이 <see cref="Updater.Changed"/> 때 부른다).</summary>
@@ -247,9 +233,8 @@ internal partial class SettingsWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; // 정적 이벤트라 떼지 않으면 창이 남는다
-        _viewModel.Transcription.ModelRefreshed -= RefreshServerStatus;
+        Server.PropertyChanged -= OnServerPropertyChanged;
         _viewModel.Transcription.PropertyChanged -= OnTranscriptionPropertyChanged;
-        _viewModel.InstalledModels.Deleted -= OnModelDeleted;
         _viewModel.Microphone.PropertyChanged -= OnMicrophonePropertyChanged;
         _viewModel.Hotkey.PropertyChanged -= OnHotkeyPropertyChanged;
         _viewModel.Dispose();

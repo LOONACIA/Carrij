@@ -121,7 +121,13 @@ public static class Program
         foreach (var theme in Themes)
         {
             if (scene == "a11y" && theme == "Dark") break; // 테마와 관계없다
-            var (w, updater) = await OpenSettings(remote: scene == "remote", dark: theme == "Dark", off: scene == "choose");
+            var (w, updater, controller, server, settings) = await OpenSettings(remote: scene == "remote", dark: theme == "Dark", off: scene == "choose");
+            var vm = (SettingsViewModel)w.DataContext;
+            void SetServerStatus(ServerStatus status)
+            {
+                typeof(ServerHost).GetProperty(nameof(ServerHost.Status))!.SetValue(server, status);
+                vm.RefreshModelLock();
+            }
             var page = (ScrollViewer)w.FindName("Scroller");
             string File(string step = "") => Path.Combine(outDir, $"{scene}{(step == "" ? "" : "-" + step)}-{theme}.png");
             try
@@ -151,10 +157,10 @@ public static class Program
                     }
                     case "remote":
                         // 원격 서버가 준비됨: 모델 칸에서 서버의 모델을 고른다
-                        SetServerStatus(w, new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "webgpu"));
+                        SetServerStatus(new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "webgpu"));
                         await Settle();
                         Snap(page, File());
-                        ((SettingExpander)w.FindName("ServerCard")).IsExpanded = true;
+                        vm.Server.IsExpanded = true;
                         await Settle();
                         Snap(page, File("expanded"));
                         // "연결 끊기"를 한 번 누른 뒤: 한 번 더 눌러 확인
@@ -166,12 +172,11 @@ public static class Program
                         break;
                     case "pending":
                     {
-                        ((ComboBox)w.FindName("ServerKindCombo")).SelectedIndex = 1; // 원격 서버
+                        vm.Server.ServerKindIndex = 1; // 원격 서버
                         await Settle();
                         Snap(page, File());
                         // "명령 복사"를 누른 뒤: 기다리기는 돌리지 않고(실제 서버에 보내지 않게) 명령과 남은 시간만 보인다
                         var f = BindingFlags.NonPublic | BindingFlags.Instance;
-                        var controller = (DictationService)typeof(SettingsWindow).GetField("_controller", f)!.GetValue(w)!;
                         typeof(DictationService).GetField("<Invite>k__BackingField", f)!
                             .SetValue(controller, new ServerInvite((_, _, _) => throw new InvalidOperationException(),
                                 _ => Task.FromResult<IReadOnlyList<DiscoveredServer>>([])));
@@ -196,7 +201,7 @@ public static class Program
                         ];
                         foreach (var (step, status) in steps)
                         {
-                            SetServerStatus(w, status);
+                            SetServerStatus(status);
                             await Settle();
                             Snap(page, File(step));
                         }
@@ -204,23 +209,23 @@ public static class Program
                     case "choose":
                     {
                         // 미리보기 폴더에는 서버 실행 파일이 없어 model-status 대신 답을 넣는다 (받다 만 1.2GB가 남은 2.0)
-                        var f = BindingFlags.NonPublic | BindingFlags.Instance;
-                        typeof(SettingsWindow).GetField("_localModel", f)!.SetValue(w, new LocalModelStatus("2.0", false, 1_200_000_000, []));
-                        typeof(SettingsWindow).GetField("_localModelKey", f)!.SetValue(w, "2.0|auto");
-                        SetServerStatus(w, new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
+                        vm.Server.LocalModel = new LocalModelStatus("2.0", false, 1_200_000_000, []);
+                        vm.Server.LocalModelKey = "2.0|auto";
+                        SetServerStatus(new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
                         await Settle();
                         Snap(page, File("first"));
                         // 대화 상자: 설정 창처럼 화면 밖에, 활성화 없이 (ShowDialog는 화면에 뜨고 멈추므로 Show)
-                        var dialog = new ServerChoiceDialog(theme == "Dark", "2.0")
+                        var choice = new ServerChoiceViewModel("2.0")
                         {
-                            ShowActivated = false,
-                            ShowInTaskbar = false,
-                            WindowStartupLocation = WindowStartupLocation.Manual,
-                            Left = -10000,
-                            Top = -10000,
+                            Model20Text = "정확합니다. CPU가 넉넉한 데스크톱에 · 2.3GB 받기",
+                            ModelNanoText = "가볍고 빠릅니다. 노트북에 · 이미 받아 둠, 바로 시작",
                         };
-                        dialog.SetModelText("2.0", "정확합니다. CPU가 넉넉한 데스크톱에 · 2.3GB 받기");
-                        dialog.SetModelText("nano", "가볍고 빠릅니다. 노트북에 · 이미 받아 둠, 바로 시작");
+                        var dialog = SettingsWindow.CreateServerChoiceDialog(choice, theme == "Dark");
+                        dialog.ShowActivated = false;
+                        dialog.ShowInTaskbar = false;
+                        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+                        dialog.Left = -10000;
+                        dialog.Top = -10000;
                         dialog.Show();
                         await Settle();
                         Snap((FrameworkElement)dialog.FindName("Root"), File("dialog"), w.Background);
@@ -235,24 +240,20 @@ public static class Program
                         Snap((FrameworkElement)w.FindName("Frame"), File("dim"));
                         dim.Visibility = Visibility.Collapsed;
                         // 유형 칸에서 "이 PC"를 고름 → 받기 확인
-                        typeof(SettingsWindow).GetField("_wantLocal", f)!.SetValue(w, true);
+                        vm.Server.ServerKindIndex = 0;
                         var card = (SettingExpander)w.FindName("ServerCard");
-                        card.IsExpandable = true;
-                        card.IsExpanded = true;
-                        ((SettingsViewModel)w.DataContext).Transcription.Refresh();
                         await Settle();
                         page.ScrollToVerticalOffset(card.TranslatePoint(new Point(), (UIElement)page.Content).Y - 120);
                         await Settle();
                         Snap(page, File("confirm"));
-                        typeof(SettingsWindow).GetField("_wantLocal", f)!.SetValue(w, false);
+                        vm.Server.WantLocal = false;
                         page.ScrollToTop();
                         // 받기 → 받는 중
-                        var settingsObj = (Voxt.AppSettings)typeof(SettingsWindow).GetProperty("Settings", f)!.GetValue(w)!;
-                        settingsObj.Server.RunLocal = true;
-                        SetServerStatus(w, new ServerStatus(ServerState.Loading, "모델 받는 중 (1.4/2.3GB, 61%)", Downloading: true));
+                        settings.Server.RunLocal = true;
+                        SetServerStatus(new ServerStatus(ServerState.Loading, "모델 받는 중 (1.4/2.3GB, 61%)", Downloading: true));
                         await Settle();
                         Snap(page, File("downloading"));
-                        SetServerStatus(w, new ServerStatus(ServerState.Error, "모델 로딩 실패: 디스크 공간이 부족합니다"));
+                        SetServerStatus(new ServerStatus(ServerState.Error, "모델 로딩 실패: 디스크 공간이 부족합니다"));
                         await Settle();
                         Snap(page, File("error"));
                         break;
@@ -287,7 +288,7 @@ public static class Program
     }
 
     /// <summary>설정 창을 화면 밖에 활성화 없이 띄운다. 설정 파일은 임시 폴더에 새로 만든다.</summary>
-    private static async Task<(SettingsWindow, Updater)> OpenSettings(bool remote, bool dark, bool off = false)
+    private static async Task<(SettingsWindow, Updater, DictationService, ServerHost, AppSettings)> OpenSettings(bool remote, bool dark, bool off = false)
     {
         var path = Path.Combine(Path.GetTempPath(), "voxt-preview", "settings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -331,7 +332,7 @@ public static class Program
         w.ApplyPaper(dark);
         w.Show();
         await Settle(500);
-        return (w, updater);
+        return (w, updater, controller, server, settings);
     }
 
     /// <summary>여러 크기의 PNG를 담은 .ico (Windows Vista부터 읽는다).</summary>
@@ -368,15 +369,6 @@ public static class Program
         typeof(Updater).GetProperty(nameof(Updater.NewVersion))!.SetValue(u, version);
         typeof(Updater).GetProperty(nameof(Updater.Percent))!.SetValue(u, percent);
         w.RefreshUpdate();
-    }
-
-    /// <summary>ServerHost의 상태를 바꾸고(이벤트는 받는 쪽이 없다) 설정 창을 새로 그린다.</summary>
-    private static void SetServerStatus(SettingsWindow w, ServerStatus status)
-    {
-        var controller = typeof(SettingsWindow).GetField("_controller", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(w)!;
-        var server = (ServerHost)typeof(DictationService).GetField("_server", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(controller)!;
-        typeof(ServerHost).GetProperty(nameof(ServerHost.Status))!.SetValue(server, status);
-        ((SettingsViewModel)w.DataContext).Transcription.Refresh();
     }
 
     /// <summary>트레이 아이콘을 알림 영역에 띄우지 않는다 (메뉴 창만 필요).</summary>

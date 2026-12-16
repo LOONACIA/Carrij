@@ -1,10 +1,9 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Input;
+using Voxt.Presentation;
 
 namespace Voxt.UI;
-
-internal enum ServerChoice { None, Local, Remote }
 
 /// <summary>
 /// "어디서 받아쓸까요?": 처음 실행에 이 PC에 모델이 없으면 설정 창 위에 띄운다 (설계 §7.2).
