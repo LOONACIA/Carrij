@@ -5,12 +5,12 @@ voxt 자체의 라이선스는 `LICENSE`(MIT).
 
 | 구성 요소 | 들어 있는 곳 | 라이선스 |
 |---|---|---|
-| .NET 런타임, WPF, Windows Forms | 앱, 서버 | MIT (https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) |
+| .NET 런타임 | 앱, 서버 | MIT (https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) |
 | ONNX Runtime, ONNX Runtime WebGPU EP | 서버 | MIT. 함께 든 구성 요소의 고지: `server/ThirdPartyNotices-onnxruntime.txt` |
 | NAudio | 앱 | MIT (https://github.com/naudio/NAudio/blob/master/license.txt) |
 | Velopack | 앱, 설치 파일 | MIT (https://github.com/velopack/velopack/blob/develop/LICENSE) |
 | CommunityToolkit.Mvvm | 앱 | MIT (https://github.com/CommunityToolkit/dotnet/blob/main/License.md) |
-| Avalonia | Mac 앱 | MIT (https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md) |
+| Avalonia | 앱 | MIT (https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md) |
 | Fluent UI System Icons (Microsoft) | 앱 (아이콘 경로) | MIT: `Icons/LICENSE-FluentSystemIcons.txt` |
 | Courier Prime 글꼴 | 앱 | SIL Open Font License 1.1: `Fonts/OFL-CourierPrime.txt` |
 | 마루 부리(MaruBuri) 글꼴 | 앱 | SIL Open Font License 1.1: `Fonts/OFL-MaruBuri.txt` |
