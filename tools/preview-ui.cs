@@ -4,7 +4,7 @@
 // --os 생략 시 현재 운영체제. 장면을 생략하면 전부 그린다.
 // controls 공용 컨트롤, local 이 PC, remote 원격, pending 연결 전, status 서버 상태,
 // choose 첫 실행, update 업데이트, combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리,
-// permission 단축키 권한 없음(macOS 27.3 안내).
+// permission 단축키 권한 없음(macOS 27.3 안내). permission-override: 오버라이드만 남음(다시 여는 안내 없음).
 // overlay 오버레이는 테마 구분 없이 overlay-<상태>.png
 // <장면>[-<단계>]-<Light|Dark>.png 및 a11y[-controls|-models|-servers|-pair].txt
 #:project ../app/Voxt.Ui/Voxt.Ui.csproj
@@ -39,7 +39,7 @@ using Voxt.Input;
 using Voxt.Output;
 using Voxt.Server;
 
-string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "combo", "caption", "a11y", "overlay", "permission"];
+string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "combo", "caption", "a11y", "overlay", "permission", "permission-override"];
 var options = args.ToList();
 int index = options.IndexOf("--os");
 if (index >= 0)
@@ -166,10 +166,13 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
     var vm = new SettingsViewModel(service, controller, updater, ports, ports, ports, ports, ports,
         () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
         ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions,
-        missingPermissions: scene == "permission"
-            ? () => [new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 끕니다", "x-apple.systempreferences:"),
-                     new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", "x-apple.systempreferences:")]
-            : null);
+        missingPermissions: scene switch
+        {
+            "permission" => () => [new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 끕니다", "x-apple.systempreferences:", QuitsApp: true),
+                                   new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", "x-apple.systempreferences:")],
+            "permission-override" => () => [new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", "x-apple.systempreferences:")],
+            _ => null,
+        });
     var w = new SettingsWindow(service, vm)
     {
         PromptOnOpen = false, Height = 2400, RequestedThemeVariant = theme
@@ -206,6 +209,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
         switch (scene)
         {
             case "permission":
+            case "permission-override":
                 Snap();
                 break;
             case "local":

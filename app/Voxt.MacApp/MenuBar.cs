@@ -51,6 +51,8 @@ internal sealed class MenuBar : ITrayStatus, IDisposable
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(36, 36), new Vector(144, 144));
         using (var g = bitmap.CreateDrawingContext())
+        // 36픽셀·144dpi 판은 24단위다: 18단위 그림을 가운데로 (옮기지 않으면 왼쪽 위로 치우친다)
+        using (g.PushTransform(Matrix.CreateTranslation(3, 3)))
         {
             var ink = Brushes.Black;
             g.DrawRectangle(null, new Pen(ink, 1.5), new RoundedRect(new Rect(1.25, 1.25, 15.5, 15.5), 4));

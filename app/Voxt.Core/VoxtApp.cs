@@ -11,7 +11,8 @@ public sealed record VoxtPlatform(
     Func<HotkeyStateMachine, Action<HotkeyAction, string?>, IHotkeySource> CreateHotkeySource,
     Func<int, bool>? IsKeyPhysicallyDown, Version? AppVersion, TimeProvider? Time = null,
     PlatformConventions? Conventions = null,
-    Func<IReadOnlyList<HotkeyPermission>>? MissingHotkeyPermissions = null);
+    Func<IReadOnlyList<HotkeyPermission>>? MissingHotkeyPermissions = null,
+    Func<bool>? HotkeyPermissionsStale = null, Action? RestartApp = null);
 
 /// <summary>설정을 읽고 받아쓰기 서비스를 구성해 서버와 단축키, 업데이트 확인을 관리한다.</summary>
 public sealed class VoxtApp : IDisposable
@@ -156,6 +157,14 @@ public sealed class VoxtApp : IDisposable
     {
         if (Hook is not null) return null;
         Hook = StartHook(_machine, out var error);
+        // macOS는 허용한 키보드 권한 일부(⌘V 보내기 등)를 실행 중인 프로세스에 반영하지 않는다:
+        // 새로 물으면 모두 허용인데 이 프로세스에는 빠진 것이 있으면 앱을 다시 시작한다 (훅이 켜졌어도 붙여넣기가 안 된다)
+        if (Platform.RestartApp is { } restart && Platform.HotkeyPermissionsStale?.Invoke() == true)
+        {
+            Log.Info("키보드 권한이 허용됐지만 이 프로세스에는 반영되지 않아 다시 시작합니다");
+            Platform.Dispatcher.Post(restart);
+            return "권한을 반영하려고 voxt를 다시 시작합니다";
+        }
         if (Hook is not null) Log.Info("키보드 훅 다시 설치함");
         return error;
     }

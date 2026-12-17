@@ -27,13 +27,14 @@ voxt가 실행 중이면 `bin/`의 exe가 잠겨 빌드가 실패한다. 이때�
 macOS 앱 (macOS에서):
 
 ```sh
-sh tools/mac-app.sh            # out/mac/voxt.app (서버·서버 감시 프로그램 포함, 이 컴퓨터용 서명)
+sh tools/mac-app.sh            # out/mac/voxt.app (런타임을 넣은 앱·서버, 서버 감시 프로그램, 이 컴퓨터용 서명)
 open out/mac/voxt.app          # 메뉴 막대에 아이콘이 생긴다
 ```
 
-- .NET 10 런타임이 있어야 실행된다 (런타임을 넣은 배포 묶음은 아직 없음)
+- 앱과 서버에 .NET 런타임을 넣는다(약 300MB). 넣지 않은 빌드(`dotnet build`의 출력)는 터미널에서만 실행되고 Finder·Spotlight·로그인 자동 실행에서는 바로 끝난다 (`DOTNET_ROOT`가 없어 종료 코드 131)
+- `~/Projects` 같은 폴더는 Spotlight에 색인되지 않을 수 있다. Spotlight로 다시 여는 것까지 보려면 번들을 `~/Applications`에 복사해 연다
 - 데이터는 `~/Library/Application Support/voxt`, 로그는 `~/Library/Logs/voxt`
-- 단축키와 붙여넣기에는 키보드 권한(macOS 27.3부터 "시스템 및 앱 보호 기능 오버라이드"의 모든 앱과 "입력 모니터링", 그 전에는 "손쉬운 사용"), 녹음에는 마이크 권한이 필요하다. 앱이 시작할 때 요청하고, 허용한 뒤에는 앱을 다시 실행한다. 로그의 "키보드 권한:" 줄에서 무엇이 허용됐는지 보인다
+- 단축키와 붙여넣기에는 키보드 권한(macOS 27.3부터 "시스템 및 앱 보호 기능 오버라이드"의 모든 앱과 "입력 모니터링", 그 전에는 "손쉬운 사용"), 녹음에는 마이크 권한이 필요하다. 앱이 시작할 때 요청하고, 설정 창의 권한 상자에서 허용하면 필요할 때 앱이 스스로 다시 시작한다. 로그의 "키보드 권한:" 줄에서 무엇이 허용됐는지 보인다
 - 번들을 다시 만들면 ad-hoc 서명이 바뀌어 이미 준 권한이 풀린다. 목록의 스위치가 켜져 보여도 옛 빌드의 것이라 듣지 않는다: `tccutil reset ListenEvent app.voxt`(입력 모니터링), `tccutil reset Microphone app.voxt`로 지우고 다시 허용
 - 원격 데스크톱으로 Mac을 조작할 때, 그 PC에서도 voxt가 돌면 같은 단축키를 PC의 voxt가 먼저 가로챈다. 단축키를 서로 다르게 둔다
 

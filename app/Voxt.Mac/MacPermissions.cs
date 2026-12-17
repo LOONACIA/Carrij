@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Voxt.Input;
 using static Voxt.Mac.MacNative;
@@ -15,25 +16,71 @@ public static partial class MacPermissions
 
     private const string Privacy = "x-apple.systempreferences:com.apple.preference.security?";
 
+    /// <summary>자기 실행 파일을 이 인자로 띄우면 이 프로세스의 권한 대신 지금의 권한을 한 줄에 하나씩 적고 끝난다.</summary>
+    public const string CheckArgument = "--check-keyboard-permissions";
+
     /// <summary>
-    /// 아직 허용되지 않은 키보드 권한 (설정 창이 권한마다 "허용하기"를 보인다). 손쉬운 사용 주소는 27.3에서 오버라이드 화면으로 넘어간다.
+    /// 아직 허용되지 않은 키보드 권한 (설정 창이 권한마다 "허용하기"를 보인다). macOS는 실행 중인 프로세스에는 처음 확인한
+    /// 값을 계속 돌려주므로(27.3에서 확인), 실행 파일을 새로 띄워 묻는다. 그러지 못하면 이 프로세스의 값.
     /// </summary>
     public static IReadOnlyList<HotkeyPermission> Missing()
     {
+        var here = MissingHere();
+        if (Environment.ProcessPath is not { } exe) return here;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(exe, [CheckArgument])
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false
+            });
+            if (process is null) return here;
+            var output = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(TimeSpan.FromSeconds(3)))
+            {
+                process.Kill();
+                return here;
+            }
+            if (process.ExitCode != 0) return here;
+            var names = output.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return [.. All().Where(p => names.Contains(p.Name))];
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"키보드 권한을 새로 확인하지 못함: {ex.Message}");
+            return here;
+        }
+    }
+
+    /// <summary>새로 물으면 모두 허용인데 이 프로세스는 아직 빠진 권한이 있다고 보는지 (다시 시작해야 반영된다).</summary>
+    public static bool StaleInThisProcess() => MissingHere().Count > 0 && Missing().Count == 0;
+
+    /// <summary><see cref="CheckArgument"/>로 띄운 프로세스: 허용되지 않은 권한 이름을 적는다.</summary>
+    public static void WriteMissing()
+    {
+        foreach (var permission in MissingHere()) Console.WriteLine(permission.Name);
+    }
+
+    private static IReadOnlyList<HotkeyPermission> All() => [Accessibility, InputMonitoring, Override];
+    private static readonly HotkeyPermission Accessibility = new("손쉬운 사용", "단축키를 알아채고 받아쓴 글을 붙여 넣습니다", Privacy + "Privacy_Accessibility");
+    private static readonly HotkeyPermission InputMonitoring = new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 끕니다", Privacy + "Privacy_ListenEvent", QuitsApp: true);
+    // 손쉬운 사용 주소는 27.3에서 오버라이드 화면으로 넘어간다
+    private static readonly HotkeyPermission Override = new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", Privacy + "Privacy_Accessibility");
+
+    // 이 프로세스가 본 권한 (허용해도 다시 시작하기 전까지 바뀌지 않을 수 있다)
+    private static IReadOnlyList<HotkeyPermission> MissingHere()
+    {
         bool trusted = AXIsProcessTrusted() != 0;
         if (!Split)
-            return trusted ? [] : [new("손쉬운 사용", "단축키를 알아채고 받아쓴 글을 붙여 넣습니다", Privacy + "Privacy_Accessibility")];
+            return trusted ? [] : [Accessibility];
         var missing = new List<HotkeyPermission>();
-        if (!CGPreflightListenEventAccess())
-            missing.Add(new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 끕니다", Privacy + "Privacy_ListenEvent"));
-        if (!trusted || !CGPreflightPostEventAccess())
-            missing.Add(new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", Privacy + "Privacy_Accessibility"));
+        if (!CGPreflightListenEventAccess()) missing.Add(InputMonitoring);
+        if (!trusted || !CGPreflightPostEventAccess()) missing.Add(Override);
         return missing;
     }
 
     internal static HotkeyPermissionException KeyboardDenied()
     {
-        var missing = Missing();
+        var missing = MissingHere();
         return new($"단축키 권한 없음: {string.Join(", ", missing.Select(p => p.Name))}", missing);
     }
 

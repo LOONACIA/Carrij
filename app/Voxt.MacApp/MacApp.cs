@@ -49,7 +49,8 @@ public sealed class MacApp : Application
         var platform = new VoxtPlatform(_paths, dispatcher, _overlay, _menuBar,
             new MacAudioRecorder(), new MacMicrophones(), new MacPaster(), new MacProcessLauncher(), new MacDnsSdBrowser(),
             (m, a) => new MacKeyboardHook(m, a), MacKeyboardHook.IsPhysicallyDown, typeof(MacApp).Assembly.GetName().Version,
-            Conventions: PlatformConventions.MacOS, MissingHotkeyPermissions: MacPermissions.Missing);
+            Conventions: PlatformConventions.MacOS, MissingHotkeyPermissions: MacPermissions.Missing,
+            HotkeyPermissionsStale: MacPermissions.StaleInThisProcess, RestartApp: BundlePath() is null ? null : Restart);
         _vox = new VoxtApp(platform);
         _autostart = new MacAutostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt"));
 
@@ -72,7 +73,8 @@ public sealed class MacApp : Application
 
         // 방금 앱을 연 사람이 보는 창이라 앞으로 가져와도 된다
         // 단축키 권한이 없으면 설정 창의 단축키 칸이 무엇을 허용할지 안내한다 (macOS 27.3은 허용 창을 띄우지 않고 목록에만 올린다)
-        if (_vox.IsFirstRun || _vox.HookPermission is not null) ShowSettings();
+        // 권한을 반영하려고 다시 시작했으면(Restart) 보던 설정 창을 다시 연다
+        if (_vox.IsFirstRun || _vox.HookPermission is not null || desktop.Args?.Contains(SettingsArgument) == true) ShowSettings();
     }
 
     /// <summary>설정 창은 하나만 연다. 이미 열려 있으면 앞으로 가져온다.</summary>
@@ -92,6 +94,24 @@ public sealed class MacApp : Application
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
         _settingsWindow.Activate();
+    }
+
+    private const string SettingsArgument = "--settings";
+
+    /// <summary>실행 파일이 든 앱 번들 (…/voxt.app/Contents/MacOS/voxt). 번들 없이 실행했으면 null.</summary>
+    private static string? BundlePath()
+    {
+        var bundle = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", ".."));
+        return bundle.EndsWith(".app", StringComparison.Ordinal) ? bundle : null;
+    }
+
+    /// <summary>이 프로세스가 끝나면 번들을 다시 열고(설정 창과 함께) 끝낸다. 한 번에 하나만 돌므로 끝나기를 기다린다.</summary>
+    private void Restart()
+    {
+        if (BundlePath() is not { } bundle) return;
+        System.Diagnostics.Process.Start("/bin/sh", ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open \"$2\" --args \"$3\"",
+            "voxt-restart", Environment.ProcessId.ToString(), bundle, SettingsArgument]);
+        _desktop?.Shutdown();
     }
 
     private async void ApplyUpdate()

@@ -8,19 +8,34 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // 실행 중인 voxt가 지금의 키보드 권한을 물으려고 띄운 경우 (MacPermissions.Missing)
+        if (args is [MacPermissions.CheckArgument])
+        {
+            MacPermissions.WriteMissing();
+            return 0;
+        }
         // 한 번에 하나만. 번들을 다시 열면 macOS가 새로 띄우지 않고 실행 중인 앱에 알린다(설정 창을 연다).
         // 터미널에서 실행 파일을 또 띄운 경우만 여기서 막는다 (잠금은 프로세스가 끝나면 풀린다)
         var paths = new MacAppPaths();
         Directory.CreateDirectory(paths.DataDirectory);
-        FileStream instance;
-        try
+        // 끝나는 중인 voxt(종료 직후 다시 연 경우, macOS가 권한 때문에 끈 직후 등)가 잠금을 놓기까지 몇 초 기다린다.
+        // 실행 중인 voxt를 번들로 다시 열면 macOS가 새로 띄우지 않으므로, 여기서 오래 기다리는 일은 드물다
+        FileStream? instance = null;
+        for (var deadline = DateTime.UtcNow.AddSeconds(8); instance is null;)
         {
-            instance = new FileStream(Path.Combine(paths.DataDirectory, "app.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        }
-        catch (IOException)
-        {
-            Console.Error.WriteLine("voxt가 이미 실행 중입니다. 메뉴 막대의 voxt 아이콘을 확인하세요.");
-            return 1;
+            try
+            {
+                instance = new FileStream(Path.Combine(paths.DataDirectory, "app.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (DateTime.UtcNow < deadline)
+            {
+                Thread.Sleep(200);
+            }
+            catch (IOException)
+            {
+                Console.Error.WriteLine("voxt가 이미 실행 중입니다. 메뉴 막대의 voxt 아이콘을 확인하세요.");
+                return 1;
+            }
         }
         Log.Init(paths.LogDirectory);
         // 디스플레이가 모두 잠든 채로 시작하면(로그인 직후 화면이 꺼진 Mac 등) 화면 기술이 시작하지 못하고 죽는다.
