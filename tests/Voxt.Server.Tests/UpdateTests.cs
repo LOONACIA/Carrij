@@ -54,7 +54,8 @@ public sealed class UpdateTests : IDisposable
     public async Task A_bad_or_not_newer_download_leaves_the_install_untouched()
     {
         var package = Package("new");
-        var badHash = Updater(package, "0" + Sha256(package)[1..], latest: "0.2.0");
+        var sha = Sha256(package);
+        var badHash = Updater(package, (sha[0] == '0' ? "1" : "0") + sha[1..], latest: "0.2.0"); // 묶음에 시각이 들어가 해시가 매번 다르다
         await Assert.ThrowsAsync<UpdateFailedException>(() => badHash.UpdateAsync("0.1.0", default));
         AssertInstall("old");
 
