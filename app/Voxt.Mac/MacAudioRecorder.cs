@@ -50,7 +50,10 @@ public sealed unsafe partial class MacAudioRecorder(bool keepSamples = true) : I
         if (device == null) throw new RecorderException(Missing);
         switch (MacMicrophonePermission.Status())
         {
-            case 0: throw new RecorderException("아직 마이크 권한을 묻지 않았습니다. 다음 녹음 때 허용 창에서 허용해 주세요.");
+            case 0:
+                // 처음 녹음할 때 macOS에 묻는다. 허용 창이 떠 있는 동안 이번 녹음은 시작하지 않는다
+                _ = MacMicrophonePermission.RequestAsync();
+                throw new RecorderException("마이크 권한을 묻는 중입니다. 허용한 뒤 다시 눌러 주세요.");
             case 3: break;
             default: throw new RecorderException(Denied);
         }

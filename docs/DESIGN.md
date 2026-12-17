@@ -99,6 +99,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - `app/Voxt` (net10.0-windows, WPF): 화면(XAML, 그리기만 하는 코드 비하인드), 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기, Job 객체, dnsapi, `Platform/`), 조립(`App`)
   - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 종이 색·글꼴·아이콘·공용 컨트롤). 같은 ViewModel에 바인딩한다. 지금은 macOS 앱이 쓰고, Windows는 Windows 확인(내레이터·UI 자동화 트리, 포커스, 트레이)을 통과하면 WPF에서 바꾼다
   - `app/Voxt.Mac` (net10.0, macOS): 포트의 macOS 구현 — 경로(`~/Library/Application Support/voxt`, 로그 `~/Library/Logs/voxt`), 자동 실행(LaunchAgent), 서버 프로세스, mDNS(dns_sd), 마이크 목록·녹음(CoreAudio·AudioQueue), 붙여넣기(NSPasteboard + ⌘V), 키보드 훅(CGEventTap). 외부 바인딩 패키지 없이 P/Invoke로
+  - `app/Voxt.MacApp` (macOS 앱, 실행 파일 `voxt`): Voxt.Ui와 Voxt.Mac의 조립(`MacApp`), 메뉴 막대, 오버레이 창의 macOS 설정. 앱 번들은 `tools/mac-app.sh`
 - 의존은 화면·운영체제 층(Voxt, Voxt.Ui, Voxt.Mac) → Presentation → Core 한 방향. Core·Presentation·Voxt.Ui는 운영체제 API를 부르지 않는다 (Voxt.Ui에서 운영체제마다 다른 창 일은 포트로: 오버레이의 `IOverlayPlatform`)
 - 운영체제가 하는 일은 Core의 포트(`Ports/`의 인터페이스)로만 부른다: UI 스레드로 넘기기, 데이터 경로, 오버레이, 트레이 상태, 녹음기와 마이크 목록, 붙여넣기, 키보드 훅, 서버 프로세스 띄우기, mDNS 찾기, 자동 실행, 파일 열기. 설정 창만 쓰는 클립보드 복사와 대화 상자는 Presentation의 포트
 - 오버레이는 무엇을 보일지(그림, 음량 눈금, 저절로 숨기기)를 Core의 `OverlayPresenter`가 정하고, 창은 그리기 포트 `IOverlayView`만 구현한다 (색, 애니메이션, 자리 잡기, 포커스를 뺏지 않는 창)
@@ -106,6 +107,14 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - 운영체제마다 다른 표시와 제한은 `PlatformConventions`(Windows·macOS)로: 단축키 보조키의 화면 이름(macOS는 Control·Command·Option), 운영체제가 쓰는 조합, 기본 마이크 이름, 자동 실행 카드 제목·설명·알림, 서버 폴더 안내, 이 컴퓨터의 이름("이 PC" / "이 Mac", 조사 붙인 형태까지). 앱이 `VoxtPlatform.Conventions`로 넘긴다 (없으면 Windows)
 - 키는 운영체제와 관계없이 Windows 가상 키 코드를 voxt 키 코드로 쓴다. macOS 키보드 훅은 `MacKeyCodes`로 바꿔 상태 머신에 넘긴다. 설정 파일의 단축키 이름은 표준 이름(`Ctrl`·`Win`·`Alt`·`Shift`, macOS에서 Win = Command, Alt = Option)이고, 별칭 `Cmd`·`Command`·`Option`·`Opt`도 읽는다
 - Windows에 남긴 결정: 트레이 메뉴(설정·종료, 누른 자리에 열기)는 알림 영역에 묶여 있고 macOS는 메뉴 막대로 다르게 만든다. 단일 실행·설정 창 열기 신호·절전 이벤트는 운영체제 기능이다
+- macOS 앱 (`Voxt.MacApp`):
+  - 메뉴 막대 아이콘: 메뉴는 Windows 트레이와 같은 설정·종료 두 줄. 템플릿 이미지(메뉴 막대의 밝은·어두운 모양을 macOS가 칠함). 지금 상태는 마우스를 올렸을 때의 글자, 알림은 알림 센터(앱 번들로 실행할 때만, 처음에 허용을 물음). Dock과 앱 전환기에는 나오지 않는다(`LSUIElement`)
+  - 한 번에 하나만: 번들을 다시 열면 macOS가 실행 중인 앱에 알려 설정 창을 연다. 실행 파일을 또 띄우면 데이터 폴더의 잠금 파일(`app.lock`)로 막는다
+  - 잠자기·화면 잠금·사용자 전환: NSWorkspace·화면 잠금 알림으로 Windows와 같은 처리(녹음 취소, 깨어나면 훅 다시 설치)
+  - 디스플레이가 모두 잠든 채로 시작하면(화면을 끈 Mac에서 로그인 직후 등) 화면 갱신 타이머를 만들 수 없어 Avalonia가 시작하지 못한다. 그래서 그릴 수 있는 디스플레이가 생길 때까지 기다렸다가 시작한다 (5초마다 확인)
+  - 오버레이: 클릭 통과, 앱이 비활성이어도 숨지 않음, 모든 데스크톱 공간·전체 화면 앱 위. 키보드 포커스가 있는 창의 화면(`NSScreen.mainScreen`)에 띄운다
+  - 마이크 권한: 처음 녹음할 때 macOS가 묻고, 그 녹음은 시작하지 않는다 ("허용한 뒤 다시 눌러 주세요")
+  - 업데이트: 아직 없음 (Velopack 배포는 Windows만)
 - 시간을 재는 일(설정 쓰기 모으기, 마이크 테스트 30초, 단축키 입력 10초, 오버레이 저절로 숨기기 등)은 `TimeProvider`의 타이머로 한다 (테스트에서 시간을 돌릴 수 있게)
 
 #### 서버 프로세스 관리

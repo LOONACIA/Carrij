@@ -3,6 +3,7 @@
   <Project Path="Voxt.Presentation/Voxt.Presentation.csproj" />
   <Project Path="Voxt.Ui/Voxt.Ui.csproj" />
   <Project Path="Voxt.Mac/Voxt.Mac.csproj" />
+  <Project Path="Voxt.MacApp/Voxt.MacApp.csproj" />
   <Project Path="Voxt.Mac.Tests/Voxt.Mac.Tests.csproj" />
   <Project Path="Voxt.Core.Tests/Voxt.Core.Tests.csproj" />
   <Project Path="Voxt.Tests/Voxt.Tests.csproj" />

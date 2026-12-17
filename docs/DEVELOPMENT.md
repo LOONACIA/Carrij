@@ -24,6 +24,17 @@ voxt가 실행 중이면 `bin/`의 exe가 잠겨 빌드가 실패한다. 이때�
 
 서버만 따로 띄우는 방법과 옵션은 [server/README.md](../server/README.md), Mac 상시 서버 설치는 [server/deploy/macos/README.md](../server/deploy/macos/README.md).
 
+macOS 앱 (macOS에서):
+
+```sh
+sh tools/mac-app.sh            # out/mac/voxt.app (서버·서버 감시 프로그램 포함, 이 컴퓨터용 서명)
+open out/mac/voxt.app          # 메뉴 막대에 아이콘이 생긴다
+```
+
+- .NET 10 런타임이 있어야 실행된다 (런타임을 넣은 배포 묶음은 아직 없음)
+- 데이터는 `~/Library/Application Support/voxt`, 로그는 `~/Library/Logs/voxt`
+- 단축키와 붙여넣기에는 손쉬운 사용 권한, 녹음에는 마이크 권한이 필요하다. 번들을 다시 만들면 서명이 바뀌어 macOS가 권한을 다시 물을 수 있다 (시스템 설정에서 voxt를 지우고 다시 허용)
+
 ## 테스트
 
 ```powershell
@@ -73,6 +84,6 @@ pwsh tools/release.ps1
 | 폴더 | |
 |---|---|
 | `server/` | 추론 서버 (`VoxtServer/`: C#, ONNX Runtime, OpenAI 호환 `/v1/audio/transcriptions`, `VoxtServer.Tests/`). `deploy/macos/`: Mac 상시 서버 설치 (`setup.sh`는 릴리스의 한 줄 설치) |
-| `app/` | 트레이 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt`: WPF 화면과 Windows 구현(키보드 훅, 녹음, 오버레이, 붙여넣기, 서버 프로세스). `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Mac`: macOS 구현. `Voxt.Core.Tests`·`Voxt.Tests`·`Voxt.Mac.Tests`: 테스트 |
-| `tools/` | 화면 미리보기 (`preview.cs`: WPF, `preview-ui.cs`: Avalonia), 릴리스 파일 만들기 (`release.ps1`) |
+| `app/` | 트레이(메뉴 막대) 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt`: WPF 화면과 Windows 구현(키보드 훅, 녹음, 오버레이, 붙여넣기, 서버 프로세스). `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Mac`: macOS 구현. `Voxt.MacApp`: macOS 앱 조립·메뉴 막대. `Voxt.Core.Tests`·`Voxt.Tests`·`Voxt.Mac.Tests`: 테스트 |
+| `tools/` | 화면 미리보기 (`preview.cs`: WPF, `preview-ui.cs`: Avalonia), 릴리스 파일 만들기 (`release.ps1`), Mac 앱 번들 (`mac-app.sh`) |
 | `docs/` | 설계와 결정 기록, 개발 문서 |
