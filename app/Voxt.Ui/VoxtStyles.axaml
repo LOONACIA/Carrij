@@ -8,13 +8,13 @@
             </ResourceDictionary.MergedDictionaries>
             <ui:RowOpacityConverter x:Key="RowOpacity"/>
 
-            <!-- ComboBox -->
+            <!-- ComboBox (종이 위의 고르기 칸) -->
             <ControlTheme x:Key="VoxtCombo" TargetType="ComboBox" x:DataType="ComboBox">
                 <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
                 <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderControl}"/>
                 <Setter Property="Padding" Value="11,5,8,5"/>
-                <Setter Property="MinHeight" Value="32"/>
+                <Setter Property="MinHeight" Value="33"/>
                 <Setter Property="FontSize" Value="13"/>
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="Template">
@@ -22,19 +22,19 @@
                         <Grid>
                             <Grid>
                                 <Border Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                        BorderThickness="1" CornerRadius="8"/>
+                                        BorderThickness="1.2" CornerRadius="4"/>
                                 <Grid ColumnDefinitions="*,Auto" Margin="{TemplateBinding Padding}" IsHitTestVisible="False">
                                     <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding SelectionBoxItem}"
                                                       ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center"
                                                       TextTrimming="CharacterEllipsis"/>
                                     <PathIcon Name="Chevron" Grid.Column="1" Data="{DynamicResource IconChevronDown}" Width="11" Height="11"
-                                              Margin="10,1,2,0" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"/>
+                                              Margin="10,1,2,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondary}"/>
                                 </Grid>
                                 <Popup Name="PART_Popup" Placement="Bottom" VerticalOffset="-4" HorizontalOffset="-10"
                                        IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}" IsLightDismissEnabled="True">
                                     <Border Margin="10,6,10,14" MinWidth="{Binding $parent[ComboBox].Bounds.Width}"
                                             Background="{DynamicResource SurfaceBg}" BorderBrush="{DynamicResource BorderSubtle}"
-                                            BorderThickness="1" CornerRadius="10" BoxShadow="0 8 24 #2A000000">
+                                            BorderThickness="1" CornerRadius="4" BoxShadow="0 4 16 #2E000000">
                                         <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" Margin="0,4" HorizontalScrollBarVisibility="Disabled">
                                             <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
                                         </ScrollViewer>
@@ -49,20 +49,18 @@
 
             <ControlTheme x:Key="VoxtComboItem" TargetType="ComboBoxItem" x:DataType="ComboBoxItem">
                 <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                <Setter Property="Padding" Value="10,7,12,7"/>
+                <Setter Property="Padding" Value="12,7,14,7"/>
                 <Setter Property="FontSize" Value="13"/>
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="FocusAdorner" Value="{x:Null}"/>
                 <Setter Property="Template">
                     <ControlTemplate>
                         <Grid Margin="4,1">
-                            <Border Name="Back" Background="Transparent" CornerRadius="6"/>
-                            <Grid ColumnDefinitions="*,Auto" Margin="{TemplateBinding Padding}">
-                                <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
-                                                  VerticalAlignment="Center"/>
-                                <PathIcon Name="CheckMark" Grid.Column="1" Data="{DynamicResource IconCheck}" Width="12" Height="12"
-                                          Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Accent}"/>
-                            </Grid>
+                            <Border Name="Back" Background="Transparent" CornerRadius="3"/>
+                            <Rectangle Name="Mark" Width="2.5" Margin="0,6" HorizontalAlignment="Left" RadiusX="1" RadiusY="1"
+                                       Fill="{DynamicResource TextPrimary}"/>
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
                         </Grid>
                     </ControlTemplate>
                 </Setter>
@@ -77,7 +75,7 @@
         <Setter Property="FontFamily" Value="{DynamicResource BodyFont}"/>
     </Style>
 
-    <!-- 포커스 표시 (키보드 탐색 시 선명한 2px 링) -->
+    <!-- 포커스 표시 (키보드 탐색 시 만년필 파랑 2px 링) -->
     <Style Selector=":is(Button).ActionButton, :is(Button).PrimaryButton, ToggleButton.RecordButton, RadioButton.Segment, ComboBox, ui|Stepper, CheckBox.Switch, ui|ExpandButton">
         <Setter Property="ClipToBounds" Value="False"/>
         <Setter Property="FocusAdorner" Value="{x:Null}"/>
@@ -86,14 +84,14 @@
     <Style Selector="Border.FocusOutline">
         <Setter Property="IsHitTestVisible" Value="False"/>
         <Setter Property="BorderThickness" Value="2"/>
-        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="CornerRadius" Value="6"/>
         <Setter Property="Margin" Value="-3"/>
     </Style>
 
     <Style Selector="Border.FocusPill">
         <Setter Property="IsHitTestVisible" Value="False"/>
         <Setter Property="BorderThickness" Value="2"/>
-        <Setter Property="CornerRadius" Value="14"/>
+        <Setter Property="CornerRadius" Value="6"/>
         <Setter Property="Margin" Value="-3"/>
     </Style>
 
@@ -113,6 +111,7 @@
     <Style Selector="TextBlock.MicroLabel">
         <Setter Property="FontSize" Value="11.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="LetterSpacing" Value="0.2"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
     </Style>
 
@@ -124,19 +123,23 @@
         <Setter Property="HorizontalAlignment" Value="Center"/>
     </Style>
 
-    <!-- 섹션 머리글 (macOS/Windows 공통 그룹 레이블) -->
+    <!-- 섹션 머리글 (마루 부리 장 제목 + 괘선) -->
     <Style Selector="ContentControl.SectionHeader">
         <Setter Property="Focusable" Value="False"/>
-        <Setter Property="Margin" Value="4,22,0,8"/>
+        <Setter Property="Margin" Value="2,24,2,9"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <ContentPresenter Content="{TemplateBinding Content}" FontSize="12" FontWeight="SemiBold"
-                                  Foreground="{DynamicResource TextMuted}"/>
+                <Grid ColumnDefinitions="Auto,*">
+                    <ContentPresenter Content="{TemplateBinding Content}" FontFamily="{DynamicResource SerifFont}"
+                                      FontSize="17" Foreground="{DynamicResource TextPrimary}"/>
+                    <Rectangle Grid.Column="1" Height="1" Margin="14,3,0,0" VerticalAlignment="Center"
+                               Fill="{DynamicResource BorderSubtle}"/>
+                </Grid>
             </ControlTemplate>
         </Setter>
     </Style>
 
-    <!-- 그룹 카드 컨테이너 -->
+    <!-- 그룹 카드 컨테이너 (책상 위의 종이 한 장) -->
     <Style Selector="ContentControl.GroupCard">
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="IsTabStop" Value="False"/>
@@ -146,32 +149,32 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid>
-                    <Border Background="{TemplateBinding Background}" CornerRadius="12" BoxShadow="0 1 4 #0D000000"/>
-                    <Border CornerRadius="12" ClipToBounds="True" Margin="1">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="4" BoxShadow="0 1 6 #18000000"/>
+                    <Border CornerRadius="4" ClipToBounds="True" Margin="1">
                         <ContentPresenter Content="{TemplateBinding Content}"/>
                     </Border>
                     <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="12" IsHitTestVisible="False"/>
+                            CornerRadius="4" IsHitTestVisible="False"/>
                 </Grid>
             </ControlTemplate>
         </Setter>
     </Style>
 
-    <!-- 단축키 키캡 (촉감 있는 모던 키보드 키) -->
+    <!-- 단축키 키캡 (둥근 금속 테의 타자기 키) -->
     <Style Selector="Border.Keycap">
-        <Setter Property="MinWidth" Value="44"/>
-        <Setter Property="Height" Value="38"/>
-        <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="BorderThickness" Value="1,1,1,3"/>
-        <Setter Property="Padding" Value="13,0"/>
+        <Setter Property="MinWidth" Value="46"/>
+        <Setter Property="Height" Value="46"/>
+        <Setter Property="CornerRadius" Value="23"/>
+        <Setter Property="BorderThickness" Value="2.5"/>
+        <Setter Property="Padding" Value="14,0"/>
         <Setter Property="Background" Value="{DynamicResource KeycapBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource KeycapBorder}"/>
-        <Setter Property="BoxShadow" Value="0 1 2 #14000000"/>
+        <Setter Property="BoxShadow" Value="0 2 5 #34000000"/>
     </Style>
 
     <Style Selector="TextBlock.KeycapText">
         <Setter Property="FontFamily" Value="{DynamicResource MonoFont}"/>
-        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontSize" Value="15.5"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -179,22 +182,23 @@
     </Style>
 
     <Style Selector="TextBlock.KeyPlus">
-        <Setter Property="FontSize" Value="14"/>
-        <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="Margin" Value="7,0"/>
+        <Setter Property="FontFamily" Value="{DynamicResource MonoFont}"/>
+        <Setter Property="FontSize" Value="16"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Margin" Value="8,0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
     </Style>
 
     <Style Selector="TextBlock.KeyPrompt">
-        <Setter Property="FontSize" Value="14"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Height" Value="38"/>
-        <Setter Property="Padding" Value="0,9,0,0"/>
+        <Setter Property="FontFamily" Value="{DynamicResource SerifFont}"/>
+        <Setter Property="FontSize" Value="16.5"/>
+        <Setter Property="Height" Value="46"/>
+        <Setter Property="Padding" Value="0,12,0,0"/>
         <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
     </Style>
 
-    <!-- 버튼: 보조(기본) / 강조(Primary) / 녹음 테스트(RecordButton) -->
+    <!-- 버튼: 잉크 보조 단추 / 리본 주요 단추 / 녹음 테스트 -->
     <Style Selector=":is(Button).ActionButton, ToggleButton.RecordButton">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
@@ -208,7 +212,7 @@
             <ControlTemplate>
                 <Grid>
                     <Border Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            BorderThickness="1.2" CornerRadius="4" Padding="{TemplateBinding Padding}">
                         <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -225,12 +229,12 @@
 
     <Style Selector=":is(Button).ActionButton:pressed /template/ Border#Face, ToggleButton.RecordButton:pressed /template/ Border#Face">
         <Setter Property="Background" Value="{DynamicResource ControlPressed}"/>
-        <Setter Property="RenderTransform" Value="scale(0.985)"/>
+        <Setter Property="RenderTransform" Value="translateY(1px)"/>
     </Style>
 
     <Style Selector="ToggleButton.RecordButton:checked">
         <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBorder}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
         <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
@@ -240,7 +244,7 @@
         <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
     </Style>
 
-    <!-- Primary 강조 버튼 -->
+    <!-- Primary 강조 버튼 (타자기 리본 빨강) -->
     <Style Selector="Button.PrimaryButton">
         <Setter Property="Foreground" Value="{DynamicResource TextOnAccent}"/>
         <Setter Property="Background" Value="{DynamicResource AccentButton}"/>
@@ -254,7 +258,7 @@
             <ControlTemplate>
                 <Grid>
                     <Border Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            BorderThickness="1.2" CornerRadius="4" Padding="{TemplateBinding Padding}">
                         <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -272,7 +276,7 @@
     <Style Selector="Button.PrimaryButton:pressed /template/ Border#Face">
         <Setter Property="Background" Value="{DynamicResource AccentButtonPressed}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonPressed}"/>
-        <Setter Property="RenderTransform" Value="scale(0.985)"/>
+        <Setter Property="RenderTransform" Value="translateY(1px)"/>
     </Style>
 
     <!-- 파괴적 동작 확인 상태 ("정말 지우기", "정말 끊기") -->
@@ -288,30 +292,32 @@
         <Setter Property="BorderBrush" Value="{DynamicResource StatusDanger}"/>
     </Style>
 
-    <!-- 모던 필(Pill) 세그먼트 컨트롤 -->
+    <!-- 종이 밑줄 선택지 (잉크 밑줄로 고른 항목을 표시; 빨강은 녹음·켜짐·주요 단추에만) -->
     <Style Selector="Border.SegmentGroup">
-        <Setter Property="Background" Value="{DynamicResource SegmentTrack}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderDivider}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="9"/>
-        <Setter Property="Padding" Value="3"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
     </Style>
 
     <Style Selector="RadioButton.Segment">
-        <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="FontSize" Value="12.5"/>
-        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid>
-                    <Border Name="Pill" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"
-                            CornerRadius="6" Padding="11,4">
-                        <ContentPresenter Name="Label" Content="{TemplateBinding Content}" HorizontalAlignment="Center"
-                                          VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                    <Border Name="Hit" Background="Transparent" CornerRadius="3" Margin="2,0">
+                        <Grid>
+                            <ContentPresenter Name="Label" Content="{TemplateBinding Content}" Margin="9,4,9,7"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Foreground="{TemplateBinding Foreground}"/>
+                            <Rectangle Name="Underline" Height="2.2" VerticalAlignment="Bottom" Margin="7,0,7,1"
+                                       RadiusX="1" RadiusY="1" Fill="{DynamicResource TextPrimary}"/>
+                        </Grid>
                     </Border>
-                    <Border Classes="FocusOutline" CornerRadius="8" Margin="-2"/>
+                    <Border Classes="FocusOutline" Margin="-1,0"/>
                 </Grid>
             </ControlTemplate>
         </Setter>
@@ -321,15 +327,17 @@
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
     </Style>
 
+    <Style Selector="RadioButton.Segment:pointerover /template/ Border#Hit">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+    </Style>
+
     <Style Selector="RadioButton.Segment:checked">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <Style Selector="RadioButton.Segment:checked /template/ Border#Pill">
-        <Setter Property="Background" Value="{DynamicResource SegmentActiveBg}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtle}"/>
-        <Setter Property="BoxShadow" Value="0 1 2 #18000000"/>
+    <Style Selector="RadioButton.Segment:not(:checked) /template/ Rectangle#Underline">
+        <Setter Property="IsVisible" Value="False"/>
     </Style>
 
     <!-- 비활성 상태 -->
@@ -367,32 +375,32 @@
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <Style Selector="ComboBoxItem:not(:selected) /template/ PathIcon#CheckMark">
+    <Style Selector="ComboBoxItem:not(:selected) /template/ Rectangle#Mark">
         <Setter Property="IsVisible" Value="False"/>
     </Style>
 
-    <!-- 일반 TextBox 모던 둥근 스타일 -->
+    <!-- 일반 TextBox (종이 위의 입력 칸) -->
     <Style Selector="TextBox.FieldInput">
         <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource BorderControl}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="BorderThickness" Value="1.2"/>
+        <Setter Property="CornerRadius" Value="4"/>
         <Setter Property="Padding" Value="10,6"/>
         <Setter Property="MinHeight" Value="32"/>
         <Setter Property="FontSize" Value="13"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
 
-    <!-- SettingCard & SettingExpander -->
+    <!-- SettingCard & SettingExpander (종이 위의 한 줄, 아래에 괘선) -->
     <Style Selector=":is(ui|SettingCard)">
-        <Setter Property="Padding" Value="16,13"/>
+        <Setter Property="Padding" Value="18,13"/>
         <Setter Property="MinHeight" Value="58"/>
         <Setter Property="Focusable" Value="False"/>
     </Style>
 
     <Style Selector="ui|SettingCard.InnerRow">
-        <Setter Property="Padding" Value="18,11"/>
+        <Setter Property="Padding" Value="18,10"/>
         <Setter Property="MinHeight" Value="52"/>
     </Style>
 
@@ -403,11 +411,9 @@
                 <Border BorderBrush="{DynamicResource BorderDivider}" BorderThickness="{TemplateBinding BorderThickness}"
                         Padding="{TemplateBinding Padding}" Background="Transparent">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource IconBadgeBg}"
-                                Margin="0,0,13,0" VerticalAlignment="Center"
-                                IsVisible="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}">
-                            <PathIcon Classes="Glyph" Width="15" Height="15" Data="{TemplateBinding Icon}"/>
-                        </Border>
+                        <PathIcon Classes="Glyph" Width="17" Height="17" Margin="0,0,15,0" VerticalAlignment="Center"
+                                  Data="{TemplateBinding Icon}"
+                                  IsVisible="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0" Spacing="2">
                             <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" FontSize="13.5" FontWeight="Medium"
                                        Foreground="{DynamicResource TextPrimary}"/>
@@ -428,11 +434,9 @@
                         <Border Name="PART_Header" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}"
                                 Background="Transparent">
                             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource IconBadgeBg}"
-                                        Margin="0,0,13,0" VerticalAlignment="Center"
-                                        IsVisible="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                    <PathIcon Classes="Glyph" Width="15" Height="15" Data="{TemplateBinding Icon}"/>
-                                </Border>
+                                <PathIcon Classes="Glyph" Width="17" Height="17" Margin="0,0,15,0" VerticalAlignment="Center"
+                                          Data="{TemplateBinding Icon}"
+                                          IsVisible="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0" Spacing="2">
                                     <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" FontSize="13.5" FontWeight="Medium"
                                                Foreground="{DynamicResource TextPrimary}"/>
@@ -463,10 +467,10 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid>
-                    <Border Name="Hit" Background="Transparent" CornerRadius="7">
+                    <Border Name="Hit" Background="Transparent" CornerRadius="4">
                         <PathIcon Width="12" Height="12" Foreground="{DynamicResource TextSecondary}" Data="{DynamicResource IconChevronDown}"/>
                     </Border>
-                    <Border Classes="FocusOutline" CornerRadius="8"/>
+                    <Border Classes="FocusOutline"/>
                 </Grid>
             </ControlTemplate>
         </Setter>
@@ -478,86 +482,100 @@
         <Setter Property="Data" Value="{DynamicResource IconChevronUp}"/>
     </Style>
 
-    <!-- 모던 토글 스위치 (macOS·Windows 공통 캡슐형) -->
+    <!-- 켬/끔: 투표용지 네모 칸에 빨간 펜 체크 (StateText는 시각 장식이라 스크린리더 트리에서 숨긴다) -->
     <Style Selector="CheckBox.Switch">
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="MinHeight" Value="0"/>
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid>
-                    <Border Name="Track" Width="40" Height="22" CornerRadius="11"
-                            Background="{DynamicResource SwitchTrackOff}">
-                        <Border Name="Knob" Width="16" Height="16" CornerRadius="8"
-                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="3,0,0,0"
-                                Background="{DynamicResource SwitchKnob}" BoxShadow="0 1 3 #38000000"
-                                RenderTransform="translateX(0px)"/>
-                    </Border>
-                    <Border Classes="FocusPill"/>
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <TextBlock Name="StateText" Text="끔" VerticalAlignment="Center" Margin="0,0,10,0"
+                                   FontFamily="{DynamicResource MonoFont}" FontSize="12.5"
+                                   Foreground="{DynamicResource TextMuted}"
+                                   AutomationProperties.AccessibilityView="Raw"/>
+                        <Grid Width="22" Height="22" VerticalAlignment="Center">
+                            <Border Name="Box" RenderTransform="scale(1)" CornerRadius="2.5" BorderThickness="1.5" Margin="2"
+                                    Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource CheckBoxBorder}"/>
+                            <Path Name="Check" Data="M 4,11 L 9,16.5 L 21,2.5" Stroke="{DynamicResource Accent}" StrokeThickness="2.6"
+                                  StrokeLineCap="Round" StrokeJoin="Round" StrokeDashArray="11,11" StrokeDashOffset="11" Opacity="0"/>
+                        </Grid>
+                    </StackPanel>
+                    <Border Classes="FocusOutline" Margin="-5,-3"/>
                 </Grid>
             </ControlTemplate>
         </Setter>
     </Style>
-    <Style Selector="CheckBox.Switch:pointerover /template/ Border#Track">
-        <Setter Property="Background" Value="{DynamicResource SwitchTrackOffHover}"/>
+    <Style Selector="CheckBox.Switch:pointerover /template/ Border#Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Background" Value="{DynamicResource ControlHover}"/>
     </Style>
-    <Style Selector="CheckBox.Switch:checked /template/ Border#Track">
-        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    <Style Selector="CheckBox.Switch:checked /template/ TextBlock#StateText">
+        <Setter Property="Text" Value="켬"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="FontWeight" Value="Bold"/>
     </Style>
-    <Style Selector="CheckBox.Switch:checked:pointerover /template/ Border#Track">
-        <Setter Property="Background" Value="{DynamicResource AccentButtonHover}"/>
+    <Style Selector="CheckBox.Switch:checked /template/ Path#Check">
+        <Setter Property="StrokeDashOffset" Value="0"/>
+        <Setter Property="Opacity" Value="1"/>
     </Style>
-    <Style Selector="CheckBox.Switch:checked /template/ Border#Knob">
-        <Setter Property="RenderTransform" Value="translateX(18px)"/>
+    <Style Selector="CheckBox.Switch:disabled /template/ TextBlock#StateText">
+        <Setter Property="Text" Value="—"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        <Setter Property="FontWeight" Value="Normal"/>
     </Style>
-    <Style Selector="CheckBox.Switch:disabled">
-        <Setter Property="Opacity" Value="0.42"/>
+    <Style Selector="CheckBox.Switch:disabled /template/ Path#Check">
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="CheckBox.Switch:disabled /template/ Border#Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderControl}"/>
+        <Setter Property="Opacity" Value="0.65"/>
     </Style>
 
-    <!-- 모던 통합 캡슐 스테퍼 (− | 값 | +) -->
+    <!-- − 값 + : 둥근 미니 타자기 키 두 개 사이에 타자기 숫자 -->
     <Style Selector="RepeatButton.StepButton">
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Delay" Value="400"/>
         <Setter Property="Interval" Value="90"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Width" Value="28"/>
-        <Setter Property="Height" Value="28"/>
+        <Setter Property="Width" Value="26"/>
+        <Setter Property="Height" Value="26"/>
         <Setter Property="Template">
             <ControlTemplate>
-                <Border Name="Key" Background="Transparent" CornerRadius="6">
-                    <ContentPresenter Content="{TemplateBinding Content}" FontSize="15" FontWeight="SemiBold"
-                                      Margin="0,0,0,1" Foreground="{DynamicResource TextPrimary}"
+                <Border Name="Key" CornerRadius="13" BorderThickness="1.5"
+                        Background="{DynamicResource KeycapBg}" BorderBrush="{DynamicResource BorderControl}"
+                        BoxShadow="0 1 2 #24000000">
+                    <ContentPresenter Content="{TemplateBinding Content}" FontFamily="{DynamicResource MonoFont}" FontSize="15"
+                                      FontWeight="Bold" Margin="0,0,0,1" Foreground="{DynamicResource TextPrimary}"
                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
             </ControlTemplate>
         </Setter>
     </Style>
     <Style Selector="RepeatButton.StepButton:pointerover /template/ Border#Key">
-        <Setter Property="Background" Value="{DynamicResource SurfaceHover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource TextPrimary}"/>
+        <Setter Property="Background" Value="{DynamicResource ControlHover}"/>
     </Style>
     <Style Selector="RepeatButton.StepButton:pressed /template/ Border#Key">
-        <Setter Property="Background" Value="{DynamicResource SurfacePressed}"/>
+        <Setter Property="Background" Value="{DynamicResource ControlPressed}"/>
+        <Setter Property="RenderTransform" Value="translateY(1px)"/>
     </Style>
     <Style Selector="RepeatButton.StepButton:disabled">
-        <Setter Property="Opacity" Value="0.3"/>
+        <Setter Property="Opacity" Value="0.32"/>
     </Style>
 
     <Style Selector="ui|Stepper">
         <Setter Property="Template">
             <ControlTemplate>
                 <Grid>
-                    <Border Background="{DynamicResource ControlBg}" BorderBrush="{DynamicResource BorderControl}"
-                            BorderThickness="1" CornerRadius="8" Padding="1">
-                        <StackPanel Orientation="Horizontal">
-                            <RepeatButton Name="PART_Decrease" Classes="StepButton" Content="−" AutomationProperties.Name="줄이기"/>
-                            <Rectangle Width="1" Margin="0,5" Fill="{DynamicResource BorderDivider}"/>
-                            <TextBlock Text="{TemplateBinding Text}" MinWidth="62" TextAlignment="Center" VerticalAlignment="Center"
-                                       FontFamily="{DynamicResource MonoFont}" FontSize="12.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimary}" Padding="6,0"/>
-                            <Rectangle Width="1" Margin="0,5" Fill="{DynamicResource BorderDivider}"/>
-                            <RepeatButton Name="PART_Increase" Classes="StepButton" Content="+" AutomationProperties.Name="늘리기"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="FocusOutline"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <RepeatButton Name="PART_Decrease" Classes="StepButton" Content="−" AutomationProperties.Name="줄이기"/>
+                        <TextBlock Text="{TemplateBinding Text}" MinWidth="72" TextAlignment="Center" VerticalAlignment="Center"
+                                   FontFamily="{DynamicResource MonoFont}" FontSize="13.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimary}" Padding="6,0"/>
+                        <RepeatButton Name="PART_Increase" Classes="StepButton" Content="+" AutomationProperties.Name="늘리기"/>
+                    </StackPanel>
+                    <Border Classes="FocusOutline" Margin="-5,-3"/>
                 </Grid>
             </ControlTemplate>
         </Setter>

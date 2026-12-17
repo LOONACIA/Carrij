@@ -98,7 +98,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - `app/Voxt.Presentation` (net10.0, CommunityToolkit.Mvvm): 설정 창의 ViewModel. 무엇을 보일지(글, 쓸 수 있는지, 안내 줄)와 사용자가 바꾼 값을 적용하는 일
   - `app/Voxt.Windows` (net10.0-windows, WPF·WinForms 없음): 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기·클립보드, Job 객체, dnsapi, 자동 실행, 경로)
   - `app/Voxt.WinApp` (net10.0-windows, Avalonia, 실행 파일 `voxt`): Voxt.Ui와 Voxt.Windows의 조립(`WinApp`), Velopack 진입점(`Program`), 알림 영역 아이콘, 오버레이 창의 Windows 설정
-  - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 색·글꼴·아이콘·공용 컨트롤). 예전 WPF의 종이·타자기 화면을 옮기지 않고 새로 디자인했다: 중립 바탕에 흰(어두운 테마는 그래파이트) 둥근 카드, 빨강은 녹음·켜짐·주요 단추에만, 포커스 테두리는 파랑, 오버레이는 테마와 관계없이 어두운 캡슐. 같은 ViewModel에 바인딩한다. Windows 앱과 macOS 앱이 같이 쓴다
+  - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 색·글꼴·아이콘·공용 컨트롤). 종이·타자기 인상: 책상 색 바탕에 아이보리 종이 카드(어두운 테마는 밤의 수첩), 빨강(타자기 리본)은 녹음·켜짐·주요 단추에만, 포커스 테두리는 파랑, 오버레이는 테마와 관계없이 아이보리 종이 쪽지. 같은 ViewModel에 바인딩한다. Windows 앱과 macOS 앱이 같이 쓴다
   - `app/Voxt.Mac` (net10.0, macOS): 포트의 macOS 구현 — 경로(`~/Library/Application Support/voxt`, 로그 `~/Library/Logs/voxt`), 자동 실행(LaunchAgent), 서버 프로세스, mDNS(dns_sd), 마이크 목록·녹음(CoreAudio·AudioQueue), 붙여넣기(NSPasteboard + ⌘V), 키보드 훅(CGEventTap). 외부 바인딩 패키지 없이 P/Invoke로
   - `app/Voxt.MacApp` (macOS 앱, 실행 파일 `voxt`): Voxt.Ui와 Voxt.Mac의 조립(`MacApp`), 메뉴 막대, 오버레이 창의 macOS 설정. 앱 번들은 `tools/mac-app.sh`
 - 의존은 화면·운영체제 층(Voxt.Ui, Voxt.Windows, Voxt.WinApp, Voxt.Mac, Voxt.MacApp) → Presentation → Core 한 방향. Core·Presentation·Voxt.Ui는 운영체제 API를 부르지 않는다 (Voxt.Ui에서 운영체제마다 다른 창 일은 포트로: 오버레이의 `IOverlayPlatform`)
@@ -269,7 +269,7 @@ voxt/
 - **마이크 선택**: 설정 창에서 고른다. `settings.json`의 `microphone: { id, name }`에 저장하고, `id`가 없으면 Windows 기본 장치. 녹음할 때마다 ID로 장치를 열고, 없으면 같은 이름의 활성 장치(USB 포트를 바꾸면 ID가 바뀔 수 있음), 그것도 없으면 기본 장치로 녹음하면서 오버레이에 "기본 마이크"를 표시한다
 - **설정 창** (Avalonia, 운영체제의 밝게/어둡게를 따른다. 겉모습은 §4.2 `Voxt.Ui`)
   - 범위: 단축키, 홀드 기준, 모델, 언어, 받아쓰기 방식, 자동 실행, 마이크(입력 장치, 테스트), 녹음(최대·최소 길이, 짧은 녹음 기준·언어), 붙여넣기(자동 붙여넣기, 클립보드 복원·대기 시간). 서버 경로·장치·시간 제한은 `settings.json`에서만 (서버 주소·토큰은 §6.7의 서버 카드)
-  - 구성은 중요도 순: 맨 위 카드에 단축키(키캡 모양)와 마이크(오버레이와 같은 빨간 음량 막대)와 서버 상태 → 받아쓰기(모델·언어·방식, 몇 개 중 하나라 버튼 묶음) → 동작(켬/끔 스위치) → 접힌 "세부 조정"(받아쓰기 동작의 숫자 값. 슬라이더 대신 − 값 + 로 한 눈금씩) → 접힌 "고급"(문제가 생겼을 때, 받은 모델, 버전, settings.json 열기). 둘은 한 카드에 나란히
+  - 구성은 중요도 순: 맨 위 카드에 단축키(키캡 모양)와 마이크(오버레이와 같은 자 눈금 음량, 소리가 나면 빨강)와 서버 상태 → 받아쓰기(모델·언어·방식, 몇 개 중 하나라 버튼 묶음) → 동작(켬/끔은 빨간 펜 체크) → 접힌 "세부 조정"(받아쓰기 동작의 숫자 값. 슬라이더 대신 − 값 + 로 한 눈금씩) → 접힌 "고급"(문제가 생겼을 때, 받은 모델, 버전, settings.json 열기). 둘은 한 카드에 나란히
   - 제목 표시줄: 기본 제목 표시줄 대신 머리줄이 위까지 이어진다(확장 클라이언트 영역). 왼쪽에 "설정", 오른쪽에 서버 상태(누르면 서버 카드로)와 Windows에서는 —·× 단추(최대화 단추는 없음). macOS는 운영체제의 신호등 단추. 끌기·두 번 눌러 최대화·Alt+Space 메뉴·가장자리 크기 조절은 운영체제 그대로
   - 바꾸는 즉시 적용·저장 (저장 버튼 없음, Esc로 닫기). − + 를 누르고 있을 때처럼 값이 연달아 바뀌는 경우를 위해 파일 쓰기는 0.4초 모아서 한다. 앱 전체가 같은 `SettingsService`를 써서 다른 곳에서 바뀐 값도 열린 창에 바로 반영
   - 여는 방법: 트레이 메뉴의 "설정"(아이콘 두 번 누르기), 또는 실행 중에 `voxt.exe`를 다시 실행 (두 번째 실행이 첫 번째에 이벤트로 알림)

@@ -13,6 +13,7 @@ voxt 자체의 라이선스는 `LICENSE`(MIT).
 | Avalonia | Mac 앱 | MIT (https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md) |
 | Fluent UI System Icons (Microsoft) | 앱 (아이콘 경로) | MIT: `Icons/LICENSE-FluentSystemIcons.txt` |
 | Courier Prime 글꼴 | 앱 | SIL Open Font License 1.1: `Fonts/OFL-CourierPrime.txt` |
+| 마루 부리(MaruBuri) 글꼴 | 앱 | SIL Open Font License 1.1: `Fonts/OFL-MaruBuri.txt` |
 
 ## 음성 인식 모델
 

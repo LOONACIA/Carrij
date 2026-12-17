@@ -88,7 +88,7 @@
 - [ ] 마이크 테스트 → 말하면 막대가 움직임, 30초 뒤 꺼짐, 창을 닫으면 Windows의 마이크 사용 표시가 사라짐
 - [ ] 다른 마이크를 고르고 받아쓰기 → 그 마이크로 녹음됨
 - [ ] 고른 USB 마이크를 뽑고 받아쓰기 → 오버레이에 "녹음 중 · 기본 마이크", 다시 꽂으면 그 마이크로
-- [ ] 선택 버튼·스위치·세부 조정의 − + 를 바꾸면 settings.json에 저장되고 다시 시작해도 유지됨. − + 를 누르고 있으면 연달아 바뀜, 탭으로 옮겨 화살표 키로도 바뀜
+- [ ] 선택 버튼·켬/끔 체크·세부 조정의 − + 를 바꾸면 settings.json에 저장되고 다시 시작해도 유지됨. − + 를 누르고 있으면 연달아 바뀜, 탭으로 옮겨 화살표 키로도 바뀜
 - [ ] 녹음 중에는 모델 버튼이 흐려지고 카드 설명에 이유가 나옴. 서버 상태(머리 카드 오른쪽 위)가 로딩 중 → 준비됨으로 바뀜
 - [ ] Esc로 창이 닫힘 (마이크 목록이 펼쳐져 있으면 목록만 닫힘)
 - [ ] Windows를 어두운 모드로 바꾸면 설정 창도 어둡게 표시
@@ -364,7 +364,7 @@ Avalonia Windows 앱 `voxt-next` (2026-12-17, 설계 §4.2 "Avalonia Windows 앱
 
 WPF 앱을 지우고 Avalonia Windows 앱을 `voxt`로 (2026-12-17, 설계 §4.2 "Windows 앱"):
 - [x] macOS: 솔루션의 Windows 프로젝트(`Voxt.WinApp`·`Voxt.Windows`·`Voxt.Tests`) 컴파일 경고 0, `Voxt.Core.Tests`, Mac 앱 빌드, `preview-ui.cs`
-- [ ] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Icons/LICENSE-FluentSystemIcons.txt`)
+- [ ] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Fonts/OFL-MaruBuri.txt`, `Icons/LICENSE-FluentSystemIcons.txt`)
 - [ ] Windows: WPF 버전(이전 릴리스)을 설치해 둔 PC에서 새 설치 파일로 업데이트 → 설정·페어링·자동 실행이 그대로, 트레이 아이콘·설정 창이 새 화면
 
 Mac 실기 확인 (2026-12-17, 이 Mac, 가짜 모델로 앱이 띄운 서버, macOS 27.3):

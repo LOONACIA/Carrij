@@ -2,12 +2,13 @@
 
 앱의 화면(Mac·Windows 공용 Avalonia `app/Voxt.Ui/`, 트레이·오버레이 창 설정은 `app/Voxt.WinApp`·`app/Voxt.MacApp`)을 바꿀 때 읽는다. 화면마다의 설계는 `docs/DESIGN.md` §4.2·§6.5·§6.7, 그렇게 정한 이유와 바뀐 이력은 `docs/DECISIONS.md`.
 
-## 인상: 차분한 카드
+## 인상: 종이와 타자기
 
-- 중립 바탕(`CanvasBg`)에 흰(어두운 테마는 그래파이트) 둥근 카드(`SurfaceBg`). 오버레이는 테마와 관계없이 어두운 캡슐
+- 책상 색 바탕(`CanvasBg`)에 모서리가 거의 각진 아이보리 종이 카드(`SurfaceBg`). 어두운 테마는 밤의 수첩. 맨 위 단축키·마이크 카드는 괘선과 빨간 여백 줄이 있는 공책 한 장
+- 단축키는 둥근 타자기 키, 음량은 자 눈금, 켬/끔은 빨간 펜 체크, 고른 선택지는 잉크 밑줄. 오버레이는 테마와 관계없이 아이보리 종이 쪽지
 - 색·글꼴은 `VoxtTheme.cs`가 밝은·어두운 `ThemeDictionaries`에 같은 키로 넣는다 (`CanvasBg`·`SurfaceBg`·`TextPrimary`·`TextSecondary`·`TextMuted`·`Accent`·`FocusRing`·`Status*` 등, Fluent 기본 키도 덮어씀). XAML에서는 `DynamicResource`로만 가리킨다
-- 공용 스타일은 `VoxtStyles.axaml` (주요 단추 `PrimaryButton`, 보조 단추 `ActionButton`, 선택지 `Segment`, 스위치 `Switch`, 고르기 목록 ComboBox, 키캡, 포커스 테두리). 새 창도 이것을 쓴다
-- 글꼴: 본문 `BodyFont`(Windows는 Segoe UI Variable·맑은 고딕, macOS는 Apple SD Gothic Neo), 키캡·명령·숫자는 고정폭 `MonoFont`
+- 공용 스타일은 `VoxtStyles.axaml` (주요 단추 `PrimaryButton`, 보조 단추 `ActionButton`, 선택지 `Segment`, 켬/끔 체크 `Switch`, 고르기 목록 ComboBox, 키캡, 포커스 테두리). 새 창도 이것을 쓴다
+- 글꼴: 본문 `BodyFont`(Windows는 Segoe UI Variable·맑은 고딕, macOS는 Apple SD Gothic Neo), 제목·장 제목·오버레이 주 문구는 마루 부리 `SerifFont`, 키캡·명령·숫자는 Courier Prime `MonoFont`. 작은 본문에는 마루 부리를 쓰지 않는다(한 굵기뿐이라 위계가 흐려짐)
 
 ## 색
 
@@ -19,7 +20,7 @@
 
 - 중요한 것을 크게 위에, 드문 것은 접거나(`SettingExpander`) 설정 창 안쪽으로. 기본 컨트롤을 같은 무게로 늘어놓지 않는다
 - 설정 한 줄은 `SettingCard`(아이콘·제목·설명·오른쪽 컨트롤), 펼치는 줄은 `SettingExpander`
-- 몇 개 중 하나는 `Segment` 묶음(키보드 조작은 `Segments`), 켬/끔은 스위치(`Switch`), 숫자는 슬라이더 대신 − 값 +(`Stepper`)
+- 몇 개 중 하나는 `Segment` 묶음(키보드 조작은 `Segments`), 켬/끔은 체크(`Switch` 클래스), 숫자는 슬라이더 대신 − 값 +(`Stepper`)
 - 다른 설정 때문에 쓰이지 않는 줄은 숨기지 않고 흐리게 하고, 설명에 이유를 적는다
 - 트레이(메뉴 막대) 메뉴는 운영체제 기본 메뉴에 설정·종료만. 새 기능을 트레이에 늘리지 않는다
 

@@ -14,11 +14,11 @@
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True">
     <Window.Styles>
-        <!-- 명령어 박스 (터미널 복사 영역) -->
+        <!-- 명령어 박스 (타자기 글씨의 복사 영역) -->
         <Style Selector="Border.CommandBox">
             <Setter Property="BorderBrush" Value="{DynamicResource CodeBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Background" Value="{DynamicResource CodeBg}"/>
             <Setter Property="Padding" Value="11,8"/>
         </Style>
@@ -38,7 +38,7 @@
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
 
-        <!-- 상단 서버 상태 필 버튼 -->
+        <!-- 상단 서버 상태 꼬리표 단추 -->
         <Style Selector="Button.StatusPill">
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
@@ -51,7 +51,7 @@
                     <Grid>
                         <Border Name="PillFace" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                                CornerRadius="14" Padding="10,5">
+                                CornerRadius="4" Padding="10,5">
                             <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
                         </Border>
                         <Border Classes="FocusPill"/>
@@ -63,7 +63,7 @@
             <Setter Property="Opacity" Value="0.86"/>
         </Style>
         <Style Selector="Button.StatusPill:pressed /template/ Border#PillFace">
-            <Setter Property="RenderTransform" Value="scale(0.98)"/>
+            <Setter Property="RenderTransform" Value="translateY(1px)"/>
         </Style>
         <Style Selector="Button.StatusPill.Ready">
             <Setter Property="Foreground" Value="{DynamicResource StatusSuccess}"/>
@@ -80,28 +80,28 @@
         <Style Selector="Ellipse.Ready"><Setter Property="Fill" Value="{DynamicResource StatusSuccess}"/></Style>
         <Style Selector="Ellipse.Failed"><Setter Property="Fill" Value="{DynamicResource StatusDanger}"/></Style>
 
-        <!-- 상단 알림 배너 -->
+        <!-- 상단 알림 쪽지 (왼쪽 색 띠로 구분) -->
         <Style Selector="Border.CalloutInfo">
             <Setter Property="Background" Value="{DynamicResource StatusInfoBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource StatusInfoBorder}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="3,1,1,1"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Padding" Value="14,10"/>
         </Style>
         <Style Selector="Border.CalloutDanger">
             <Setter Property="Background" Value="{DynamicResource StatusDangerBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource StatusDangerBorder}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="3,1,1,1"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="Padding" Value="14,10"/>
         </Style>
 
-        <!-- 음량 미터 눈금 -->
+        <!-- 음량 자 눈금 -->
         <Style Selector="Rectangle.Tick">
             <Setter Property="Height" Value="7"/>
             <Setter Property="Fill" Value="{DynamicResource MeterTrack}"/>
         </Style>
-        <Style Selector="Rectangle.Long"><Setter Property="Height" Value="13"/></Style>
+        <Style Selector="Rectangle.Long"><Setter Property="Height" Value="14"/></Style>
         <Style Selector="Rectangle.Lit"><Setter Property="Fill" Value="{DynamicResource Accent}"/></Style>
 
         <!-- 단축키 입력 중 & 라이브 키캡 -->
@@ -113,11 +113,11 @@
             <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
         </Style>
 
-        <!-- 페어링 6자리 코드 타일 -->
+        <!-- 페어링 6자리 코드 칸 -->
         <Style Selector="Border.CodeSlot">
             <Setter Property="Width" Value="44"/>
             <Setter Property="Height" Value="48"/>
-            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="CornerRadius" Value="4"/>
             <Setter Property="BorderThickness" Value="1.5"/>
             <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderControl}"/>
@@ -129,7 +129,7 @@
         <Style Selector="Border.CodeSlot.Next">
             <Setter Property="BorderBrush" Value="{DynamicResource FocusRing}"/>
             <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BoxShadow" Value="0 0 0 2 #242563EB"/>
+            <Setter Property="BoxShadow" Value="0 0 0 2 #242457A6"/>
         </Style>
 
         <!-- 원격 모델 상태 배지 -->
@@ -174,15 +174,15 @@
             <Setter Property="Opacity" Value="1"/>
             <Setter Property="Background" Value="{DynamicResource AccentButton}"/>
         </Style>
-        <Style Selector="Button.CloseCaptionButton:pointerover /template/ PathIcon#Glyph"><Setter Property="Foreground" Value="#FFFFFF"/></Style>
+        <Style Selector="Button.CloseCaptionButton:pointerover /template/ PathIcon#Glyph"><Setter Property="Foreground" Value="#FBF8F1"/></Style>
         <Style Selector="Button.CloseCaptionButton:pressed /template/ Border#Shade"><Setter Property="Opacity" Value="0.18"/></Style>
         <Style Selector="Button.CloseCaptionButton:pressed:not(:pointerover) /template/ Border#Wash"><Setter Property="Opacity" Value="0"/></Style>
     </Window.Styles>
 
     <Grid x:Name="Frame" RowDefinitions="48,*">
-        <!-- ───────── 상단 통합 헤더 바 (macOS 신호등 여백 / Windows 캡션 버튼) ───────── -->
+        <!-- ───────── 상단 통합 헤더 바 (책상 위에 마루 부리 워드마크와 서버 꼬리표) ───────── -->
         <Border x:Name="TitleBar" Classes.Active="{Binding $parent[Window].IsActive}"
-                Background="{DynamicResource SurfaceBg}"
+                Background="{DynamicResource CanvasBg}"
                 BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
                 WindowDecorationProperties.ElementRole="TitleBar">
             <DockPanel>
@@ -194,7 +194,7 @@
                         Classes="CaptionButton" Content="{StaticResource IconMinimize}"
                         AutomationProperties.Name="최소화" ToolTip.Tip="최소화" />
 
-                <!-- 서버 상태 필: 누르면 아래 음성 인식 서버 카드를 열고 포커스 -->
+                <!-- 서버 상태 꼬리표: 누르면 아래 음성 인식 서버 카드를 열고 포커스 -->
                 <Button x:Name="ServerStatusLine" DockPanel.Dock="Right" Classes="StatusPill"
                         WindowDecorationProperties.ElementRole="User"
                         VerticalAlignment="Center" Margin="0,0,14,0"
@@ -210,12 +210,12 @@
                     </StackPanel>
                 </Button>
 
-                <!-- 브랜드 워드마크 -->
+                <!-- 브랜드 워드마크 (마루 부리 + 타자기 리본 빨간 점) -->
                 <StackPanel x:Name="BrandArea" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
-                    <TextBlock Text="voxt" FontSize="18" FontWeight="Bold" LetterSpacing="-0.5"
+                    <TextBlock Text="voxt" FontFamily="{StaticResource SerifFont}" FontSize="22"
                                Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
                     <Ellipse Width="6.5" Height="6.5" Fill="{DynamicResource Accent}"
-                             VerticalAlignment="Center" Margin="2.5,4,0,0" />
+                             VerticalAlignment="Center" Margin="2.5,7,0,0" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -268,119 +268,138 @@
                     </DockPanel>
                 </Border>
 
-                <!-- ───────── 입력 덱: 단축키와 마이크 ───────── -->
+                <!-- ───────── 입력 덱: 줄 친 공책 한 장에 단축키와 마이크 ───────── -->
                 <ContentControl x:Name="Hero" Classes="GroupCard" Classes.Capturing="{Binding Hotkey.IsCapturing}">
-                    <StackPanel>
-                        <!-- 단축키 영역 -->
-                        <StackPanel Margin="18,16,18,16">
-                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,11">
-                                <PathIcon Data="{StaticResource IconKeyboard}" Width="14" Height="14"
-                                          Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                <TextBlock Classes="MicroLabel" Text="받아쓰기 단축키" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <DockPanel>
-                                <Button Classes="ActionButton" DockPanel.Dock="Right"
-                                        Content="{Binding Hotkey.ButtonText}" Command="{Binding Hotkey.ToggleCaptureCommand}"
-                                        AutomationProperties.HelpText="받아쓰기 단축키"
-                                        MinWidth="84" VerticalAlignment="Center" Margin="12,0,0,0" />
-                                <ui:PlainItems ItemsSource="{Binding Hotkey.Keys}" Opacity="{Binding Hotkey.KeysOpacity}"
-                                               VerticalAlignment="Center">
-                                    <ui:PlainItems.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" />
-                                        </ItemsPanelTemplate>
-                                    </ui:PlainItems.ItemsPanel>
-                                    <ui:PlainItems.DataTemplates>
-                                        <DataTemplate DataType="vm:KeyPrompt" x:DataType="vm:KeyPrompt">
-                                            <TextBlock Text="{Binding Text}" Classes="KeyPrompt" />
-                                        </DataTemplate>
-                                        <DataTemplate DataType="vm:KeyPlus" x:DataType="vm:KeyPlus">
-                                            <TextBlock Text="{Binding Text}" Classes="KeyPlus" />
-                                        </DataTemplate>
-                                        <DataTemplate DataType="vm:Keycap" x:DataType="vm:Keycap">
-                                            <Border x:Name="Cap" Classes="Keycap" Classes.Live="{Binding IsLive}">
-                                                <TextBlock Text="{Binding Text}" Classes="KeycapText" />
-                                            </Border>
-                                        </DataTemplate>
-                                    </ui:PlainItems.DataTemplates>
-                                </ui:PlainItems>
-                            </DockPanel>
-                            <ui:HintLine x:Name="HotkeyHint" Hint="{Binding Hotkey.Hint}" Margin="0,10,0,0" />
-                            <!-- 단축키 권한: 허용하지 않은 권한마다 한 줄과 그 권한의 시스템 설정을 여는 단추 -->
-                            <Border x:Name="PermissionPanel" IsVisible="{Binding Hotkey.NeedsPermission}" Margin="0,12,0,0"
-                                    Background="{DynamicResource StatusWarningBg}" BorderBrush="{DynamicResource StatusWarningBorder}"
-                                    BorderThickness="1" CornerRadius="10">
-                                <StackPanel Margin="0,0,0,4">
-                                    <DockPanel Margin="14,12,14,4">
-                                        <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" DockPanel.Dock="Left"
-                                                  Foreground="{DynamicResource StatusWarning}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <TextBlock Text="단축키를 쓰려면 권한이 필요합니다" FontWeight="SemiBold" FontSize="13"
-                                                   VerticalAlignment="Center" TextWrapping="Wrap" />
-                                    </DockPanel>
-                                    <ui:PlainItems ItemsSource="{Binding Hotkey.Permissions}">
+                    <Grid>
+                        <!-- 공책 괘선 (글자를 가리지 않게 연하게) -->
+                        <Rectangle IsHitTestVisible="False" Opacity="0.50">
+                            <Rectangle.Fill>
+                                <DrawingBrush TileMode="Tile" DestinationRect="0,0,8,28" SourceRect="0,0,8,28">
+                                    <DrawingBrush.Drawing>
+                                        <GeometryDrawing Brush="{DynamicResource BorderDivider}">
+                                            <GeometryDrawing.Geometry>
+                                                <RectangleGeometry Rect="0,27,8,1" />
+                                            </GeometryDrawing.Geometry>
+                                        </GeometryDrawing>
+                                    </DrawingBrush.Drawing>
+                                </DrawingBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <!-- 왼쪽 여백의 빨간 세로줄 -->
+                        <Rectangle Width="1.5" HorizontalAlignment="Left" Margin="28,0,0,0"
+                                   Fill="{DynamicResource PaperMargin}" IsHitTestVisible="False" />
+
+                        <StackPanel>
+                            <!-- 단축키 영역 -->
+                            <StackPanel Margin="44,16,18,16">
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,12">
+                                    <PathIcon Data="{StaticResource IconKeyboard}" Width="14" Height="14"
+                                              Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="MicroLabel" Text="받아쓰기 단축키" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <DockPanel>
+                                    <Button Classes="ActionButton" DockPanel.Dock="Right"
+                                            Content="{Binding Hotkey.ButtonText}" Command="{Binding Hotkey.ToggleCaptureCommand}"
+                                            AutomationProperties.HelpText="받아쓰기 단축키"
+                                            MinWidth="84" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                    <ui:PlainItems ItemsSource="{Binding Hotkey.Keys}" Opacity="{Binding Hotkey.KeysOpacity}"
+                                                   VerticalAlignment="Center">
+                                        <ui:PlainItems.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" />
+                                            </ItemsPanelTemplate>
+                                        </ui:PlainItems.ItemsPanel>
                                         <ui:PlainItems.DataTemplates>
-                                            <DataTemplate DataType="vm:PermissionRow" x:DataType="vm:PermissionRow">
-                                                <DockPanel Margin="37,8,14,8">
-                                                    <Button Classes="ActionButton" DockPanel.Dock="Right" Content="허용하기"
-                                                            Command="{Binding Open}" VerticalAlignment="Center" Margin="12,0,0,0"
-                                                            AutomationProperties.Name="{Binding OpenName}"
-                                                            AutomationProperties.HelpText="{Binding Purpose}" />
-                                                    <StackPanel VerticalAlignment="Center" Spacing="2">
-                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" />
-                                                        <TextBlock Text="{Binding Purpose}" FontSize="12" Foreground="{DynamicResource TextSecondary}"
-                                                                   TextWrapping="Wrap" />
-                                                    </StackPanel>
-                                                </DockPanel>
+                                            <DataTemplate DataType="vm:KeyPrompt" x:DataType="vm:KeyPrompt">
+                                                <TextBlock Text="{Binding Text}" Classes="KeyPrompt" />
+                                            </DataTemplate>
+                                            <DataTemplate DataType="vm:KeyPlus" x:DataType="vm:KeyPlus">
+                                                <TextBlock Text="{Binding Text}" Classes="KeyPlus" />
+                                            </DataTemplate>
+                                            <DataTemplate DataType="vm:Keycap" x:DataType="vm:Keycap">
+                                                <Border x:Name="Cap" Classes="Keycap" Classes.Live="{Binding IsLive}">
+                                                    <TextBlock Text="{Binding Text}" Classes="KeycapText" />
+                                                </Border>
                                             </DataTemplate>
                                         </ui:PlainItems.DataTemplates>
                                     </ui:PlainItems>
-                                    <TextBlock Text="{Binding Hotkey.PermissionFooter}" IsVisible="{Binding Hotkey.ShowsPermissionFooter}" FontSize="12" Foreground="{DynamicResource TextSecondary}"
-                                               TextWrapping="Wrap" Margin="37,4,14,8" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-
-                        <Rectangle Height="1" Fill="{DynamicResource BorderDivider}" Margin="18,0" />
-
-                        <!-- 마이크 영역 -->
-                        <StackPanel Margin="18,14,18,16">
-                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,9">
-                                <PathIcon Data="{StaticResource IconMic}" Width="14" Height="14"
-                                          Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
-                                <TextBlock Classes="MicroLabel" Text="마이크" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <ui:HintLine x:Name="HotkeyHint" Hint="{Binding Hotkey.Hint}" Margin="0,12,0,0" />
+                                <!-- 단축키 권한: 허용하지 않은 권한마다 한 줄과 그 권한의 시스템 설정을 여는 단추 -->
+                                <Border x:Name="PermissionPanel" IsVisible="{Binding Hotkey.NeedsPermission}" Margin="0,12,0,0"
+                                        Background="{DynamicResource StatusWarningBg}" BorderBrush="{DynamicResource StatusWarningBorder}"
+                                        BorderThickness="3,1,1,1" CornerRadius="4">
+                                    <StackPanel Margin="0,0,0,4">
+                                        <DockPanel Margin="14,12,14,4">
+                                            <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" DockPanel.Dock="Left"
+                                                      Foreground="{DynamicResource StatusWarning}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Text="단축키를 쓰려면 권한이 필요합니다" FontWeight="SemiBold" FontSize="13"
+                                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        </DockPanel>
+                                        <ui:PlainItems ItemsSource="{Binding Hotkey.Permissions}">
+                                            <ui:PlainItems.DataTemplates>
+                                                <DataTemplate DataType="vm:PermissionRow" x:DataType="vm:PermissionRow">
+                                                    <DockPanel Margin="37,8,14,8">
+                                                        <Button Classes="ActionButton" DockPanel.Dock="Right" Content="허용하기"
+                                                                Command="{Binding Open}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                                AutomationProperties.Name="{Binding OpenName}"
+                                                                AutomationProperties.HelpText="{Binding Purpose}" />
+                                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" />
+                                                            <TextBlock Text="{Binding Purpose}" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                                                       TextWrapping="Wrap" />
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ui:PlainItems.DataTemplates>
+                                        </ui:PlainItems>
+                                        <TextBlock Text="{Binding Hotkey.PermissionFooter}" IsVisible="{Binding Hotkey.ShowsPermissionFooter}" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                                   TextWrapping="Wrap" Margin="37,4,14,8" />
+                                    </StackPanel>
+                                </Border>
                             </StackPanel>
-                            <Grid ColumnDefinitions="*,Auto">
-                                <ComboBox x:Name="MicCombo" AutomationProperties.Name="마이크"
-                                          ItemsSource="{Binding Microphone.Options}"
-                                          SelectedItem="{Binding Microphone.SelectedOption, Mode=TwoWay}" />
-                                <ToggleButton x:Name="MicTestButton" Classes="RecordButton" Grid.Column="1"
-                                              IsChecked="{Binding Microphone.IsTesting, Mode=TwoWay}"
-                                              Content="{Binding Microphone.TestButtonText}"
-                                              AutomationProperties.HelpText="마이크 음량 보기"
-                                              MinWidth="84" Margin="10,0,0,0" />
-                            </Grid>
-                            <!-- 스튜디오 레벨 미터 -->
-                            <Border Background="{DynamicResource SurfaceSubtle}"
-                                    BorderBrush="{DynamicResource BorderDivider}" BorderThickness="1"
-                                    CornerRadius="7" Padding="8,5" Margin="0,10,0,0">
-                                <ui:PlainItems ItemsSource="{Binding Microphone.Ticks}" Height="13">
-                                    <ui:PlainItems.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <UniformGrid Rows="1" />
-                                        </ItemsPanelTemplate>
-                                    </ui:PlainItems.ItemsPanel>
-                                    <ui:PlainItems.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:MicTick">
-                                            <Rectangle Width="2.5" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                                                       RadiusX="1.25" RadiusY="1.25"
-                                                       Classes="Tick" Classes.Long="{Binding IsLong}" Classes.Lit="{Binding IsLit}" />
-                                        </DataTemplate>
-                                    </ui:PlainItems.ItemTemplate>
-                                </ui:PlainItems>
-                            </Border>
-                            <ui:HintLine x:Name="MicHint" Hint="{Binding Microphone.Hint}" Margin="0,8,0,0" />
+
+                            <Rectangle Height="1" Fill="{DynamicResource BorderDivider}" Margin="44,0,18,0" />
+
+                            <!-- 마이크 영역 -->
+                            <StackPanel Margin="44,14,18,16">
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,9">
+                                    <PathIcon Data="{StaticResource IconMic}" Width="14" Height="14"
+                                              Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                    <TextBlock Classes="MicroLabel" Text="마이크" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <ComboBox x:Name="MicCombo" AutomationProperties.Name="마이크"
+                                              ItemsSource="{Binding Microphone.Options}"
+                                              SelectedItem="{Binding Microphone.SelectedOption, Mode=TwoWay}" />
+                                    <ToggleButton x:Name="MicTestButton" Classes="RecordButton" Grid.Column="1"
+                                                  IsChecked="{Binding Microphone.IsTesting, Mode=TwoWay}"
+                                                  Content="{Binding Microphone.TestButtonText}"
+                                                  AutomationProperties.HelpText="마이크 음량 보기"
+                                                  MinWidth="84" Margin="10,0,0,0" />
+                                </Grid>
+                                <!-- 음량: 자의 눈금처럼, 소리가 큰 만큼 빨간 리본 잉크로 채운다 -->
+                                <Border BorderBrush="{DynamicResource BorderControl}" BorderThickness="0,0,0,1"
+                                        Padding="2,6,2,0" Margin="0,8,0,0">
+                                    <ui:PlainItems ItemsSource="{Binding Microphone.Ticks}" Height="14">
+                                        <ui:PlainItems.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ui:PlainItems.ItemsPanel>
+                                        <ui:PlainItems.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:MicTick">
+                                                <Rectangle Width="2" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                                           RadiusX="0.5" RadiusY="0.5"
+                                                           Classes="Tick" Classes.Long="{Binding IsLong}" Classes.Lit="{Binding IsLit}" />
+                                            </DataTemplate>
+                                        </ui:PlainItems.ItemTemplate>
+                                    </ui:PlainItems>
+                                </Border>
+                                <ui:HintLine x:Name="MicHint" Hint="{Binding Microphone.Hint}" Margin="0,8,0,0" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
+                    </Grid>
                 </ContentControl>
 
                 <!-- ───────── 받아쓰기 ───────── -->
@@ -448,7 +467,7 @@
                                         <Border x:Name="InvitePanel" IsVisible="{Binding Server.Invite.InvitePanelVisible}"
                                                 Padding="18,16,18,18" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0,0,0,1">
                                             <StackPanel>
-                                                <TextBlock FontSize="14.5" FontWeight="SemiBold" Text="Mac 터미널에 붙여 넣으세요" />
+                                                <TextBlock FontFamily="{StaticResource SerifFont}" FontSize="16" Text="Mac 터미널에 붙여 넣으세요" />
                                                 <TextBlock Classes="Caption" Margin="0,4,0,0" Text="{Binding Server.CopiedDescription}" />
                                                 <DockPanel Margin="0,12,0,0">
                                                     <Button x:Name="CopyInstallButton" Command="{Binding Server.Invite.CopyInstallCommand}"
@@ -513,7 +532,7 @@
                                                 Background="{DynamicResource SurfaceBg}">
                                             <StackPanel>
                                                 <TextBlock x:Name="PairTitle" Text="{Binding Server.Pairing.PairTitle}"
-                                                           FontSize="14.5" FontWeight="SemiBold" />
+                                                           FontFamily="{StaticResource SerifFont}" FontSize="16" />
                                                 <TextBlock Classes="Caption" Margin="0,4,0,0"
                                                            Text="Mac 터미널에 이 명령을 붙여 넣으면 저절로 연결됩니다." />
                                                 <DockPanel Margin="0,10,0,0">
@@ -601,8 +620,8 @@
                                     </StackPanel>
                                 </Border>
                                 <Border Background="{DynamicResource SurfaceSubtle}"
-                                        BorderBrush="{DynamicResource BorderDivider}" BorderThickness="1"
-                                        CornerRadius="8" Padding="11,5" VerticalAlignment="Center"
+                                        BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
+                                        CornerRadius="4" Padding="10,5" VerticalAlignment="Center"
                                         IsVisible="{Binding Transcription.RemoteVisible}">
                                     <ui:NamedText x:Name="ModelRemote" Classes="ModelStatus"
                                                   Classes.Faint="{Binding Transcription.RemoteTextFaint}"
@@ -792,7 +811,7 @@
                                                 Command="{Binding Advanced.OpenSettingsFileCommand}">
                                             <StackPanel Orientation="Horizontal" Spacing="7">
                                                 <TextBlock Text="settings.json" FontFamily="{StaticResource MonoFont}"
-                                                           FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                           FontSize="12.5" FontWeight="Bold" VerticalAlignment="Center" />
                                                 <PathIcon Width="12" Height="12" Data="{StaticResource IconOpen}" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </Button>

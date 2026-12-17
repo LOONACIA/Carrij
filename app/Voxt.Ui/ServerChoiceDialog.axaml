@@ -25,11 +25,11 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Grid>
-                        <Border Name="Face" Background="{DynamicResource SurfaceSubtle}" Padding="{TemplateBinding Padding}"
-                                BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="12">
+                        <Border Name="Face" Background="{DynamicResource ControlBg}" Padding="{TemplateBinding Padding}"
+                                BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="4">
                             <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
                         </Border>
-                        <Border Classes="FocusOutline" CornerRadius="14"/>
+                        <Border Classes="FocusOutline" CornerRadius="6"/>
                     </Grid>
                 </ControlTemplate>
             </Setter>
@@ -40,28 +40,28 @@
         </Style>
         <Style Selector="Button.Choice:pressed /template/ Border#Face">
             <Setter Property="Background" Value="{DynamicResource SurfacePressed}"/>
-            <Setter Property="RenderTransform" Value="scale(0.99)"/>
+            <Setter Property="RenderTransform" Value="translateY(1px)"/>
         </Style>
     </Window.Styles>
 
     <!-- 둘레 16px은 그림자 자리 (창 나머지는 투명) -->
     <Grid x:Name="Root">
-        <Border x:Name="Card" Margin="16" Width="460"
+        <Border x:Name="Card" Margin="16" Width="468"
                 Background="{DynamicResource SurfaceBg}"
                 BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1"
-                CornerRadius="16" BoxShadow="0 16 40 #38000000">
-            <StackPanel Margin="26,24,26,22">
-                <!-- 작은 브랜드 표식 -->
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                    <TextBlock Text="voxt" FontSize="13.5" FontWeight="Bold" LetterSpacing="-0.3"
+                CornerRadius="4" BoxShadow="0 10 28 #38000000">
+            <StackPanel Margin="28,24,28,22">
+                <!-- 작은 브랜드 표식 (마루 부리 + 리본 빨간 점) -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock Text="voxt" FontFamily="{StaticResource SerifFont}" FontSize="15"
                                Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
                     <Ellipse Width="5" Height="5" Fill="{DynamicResource Accent}"
-                             VerticalAlignment="Center" Margin="2,3,0,0" />
+                             VerticalAlignment="Center" Margin="2,4,0,0" />
                 </StackPanel>
 
                 <!-- 1단계: 어디서 -->
                 <StackPanel x:Name="PlaceStep" IsVisible="{Binding PlaceStepVisible}">
-                    <TextBlock Text="어디서 받아쓸까요?" FontSize="20" FontWeight="Bold" LetterSpacing="-0.4"
+                    <TextBlock Text="어디서 받아쓸까요?" FontFamily="{StaticResource SerifFont}" FontSize="22"
                                Foreground="{DynamicResource TextPrimary}" />
                     <TextBlock Classes="Caption" FontSize="13" Margin="0,6,0,0"
                                Text="음성 인식 모델을 돌릴 곳을 고르세요. 나중에 설정 창에서 바꿀 수 있습니다." />
@@ -69,14 +69,12 @@
                     <Button x:Name="LocalButton" AutomationProperties.Name="{Binding LocalTitle}"
                             Command="{Binding ChooseLocalCommand}" Classes="Choice" Margin="0,18,0,0">
                         <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10"
-                                    Background="{DynamicResource IconBadgeBg}" Margin="0,0,14,0" VerticalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconDesktop}" Classes="Glyph" Width="18" Height="18" />
-                            </Border>
+                            <PathIcon DockPanel.Dock="Left" Data="{StaticResource IconDesktop}" Classes="Glyph"
+                                      Width="20" Height="20" Margin="0,2,16,0" VerticalAlignment="Top" />
                             <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph"
                                       Width="12" Height="12" Margin="12,0,0,0" VerticalAlignment="Center"
                                       Foreground="{DynamicResource TextMuted}" />
-                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <StackPanel VerticalAlignment="Center" Spacing="3">
                                 <TextBlock Text="{Binding LocalTitle}" FontSize="14.5" FontWeight="SemiBold" />
                                 <TextBlock Classes="Caption" Text="{Binding LocalDescription}" />
                             </StackPanel>
@@ -86,14 +84,12 @@
                     <Button x:Name="RemoteButton" AutomationProperties.Name="voxt 서버에 연결"
                             Command="{Binding ChooseRemoteCommand}" Classes="Choice" Margin="0,10,0,0">
                         <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10"
-                                    Background="{DynamicResource IconBadgeBg}" Margin="0,0,14,0" VerticalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconServer}" Classes="Glyph" Width="18" Height="18" />
-                            </Border>
+                            <PathIcon DockPanel.Dock="Left" Data="{StaticResource IconServer}" Classes="Glyph"
+                                      Width="20" Height="20" Margin="0,2,16,0" VerticalAlignment="Top" />
                             <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph"
                                       Width="12" Height="12" Margin="12,0,0,0" VerticalAlignment="Center"
                                       Foreground="{DynamicResource TextMuted}" />
-                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <StackPanel VerticalAlignment="Center" Spacing="3">
                                 <TextBlock Text="voxt 서버에 연결" FontSize="14.5" FontWeight="SemiBold" />
                                 <TextBlock Classes="Caption" Text="{Binding RemoteDescription}" />
                             </StackPanel>
@@ -109,7 +105,7 @@
 
                 <!-- 2단계: 이 PC/Mac에서 돌릴 모델 -->
                 <StackPanel x:Name="ModelStep" IsVisible="{Binding ModelStepVisible}">
-                    <TextBlock Text="어느 모델을 받을까요?" FontSize="20" FontWeight="Bold" LetterSpacing="-0.4"
+                    <TextBlock Text="어느 모델을 받을까요?" FontFamily="{StaticResource SerifFont}" FontSize="22"
                                Foreground="{DynamicResource TextPrimary}" />
                     <TextBlock Classes="Caption" FontSize="13" Margin="0,6,0,0"
                                Text="처음 한 번 받습니다. 받는 동안은 받아쓸 수 없고, 나중에 설정 창의 모델 칸에서 바꾸거나 지울 수 있습니다." />
@@ -117,22 +113,21 @@
                     <Button x:Name="Model20Button" Command="{Binding PickModelCommand}" CommandParameter="2.0"
                             AutomationProperties.Name="{Binding Model20Name}" Classes="Choice" Margin="0,18,0,0">
                         <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10"
-                                    Background="{DynamicResource IconBadgeBg}" Margin="0,0,14,0" VerticalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconModel}" Classes="Glyph" Width="18" Height="18" />
-                            </Border>
+                            <PathIcon DockPanel.Dock="Left" Data="{StaticResource IconModel}" Classes="Glyph"
+                                      Width="20" Height="20" Margin="0,2,16,0" VerticalAlignment="Top" />
                             <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph"
                                       Width="12" Height="12" Margin="12,0,0,0" VerticalAlignment="Center"
                                       Foreground="{DynamicResource TextMuted}" />
                             <StackPanel VerticalAlignment="Center" Spacing="3">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Text="2.0" FontFamily="{StaticResource MonoFont}" FontSize="14.5" FontWeight="Bold"
+                                    <TextBlock Text="2.0" FontFamily="{StaticResource MonoFont}" FontSize="15" FontWeight="Bold"
                                                VerticalAlignment="Center" />
-                                    <Border Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource AccentBorder}"
-                                            BorderThickness="1" CornerRadius="10" Padding="8,2" VerticalAlignment="Center"
+                                    <Border Background="{DynamicResource StatusSuccessBg}" BorderBrush="{DynamicResource StatusSuccessBorder}"
+                                            BorderThickness="1" CornerRadius="3" Padding="7,1.5" VerticalAlignment="Center"
                                             IsVisible="{Binding Recommend20}">
                                         <TextBlock x:Name="Model20Pick" Text="{Binding Recommendation}"
-                                                   FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
+                                                   FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource StatusSuccess}" />
                                     </Border>
                                 </StackPanel>
                                 <TextBlock x:Name="Model20Text" Text="{Binding Model20Text}" Classes="Caption" />
@@ -143,22 +138,21 @@
                     <Button x:Name="ModelNanoButton" Command="{Binding PickModelCommand}" CommandParameter="nano"
                             AutomationProperties.Name="{Binding ModelNanoName}" Classes="Choice" Margin="0,10,0,0">
                         <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10"
-                                    Background="{DynamicResource IconBadgeBg}" Margin="0,0,14,0" VerticalAlignment="Center">
-                                <PathIcon Data="{StaticResource IconModel}" Classes="Glyph" Width="18" Height="18" />
-                            </Border>
+                            <PathIcon DockPanel.Dock="Left" Data="{StaticResource IconModel}" Classes="Glyph"
+                                      Width="20" Height="20" Margin="0,2,16,0" VerticalAlignment="Top" />
                             <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph"
                                       Width="12" Height="12" Margin="12,0,0,0" VerticalAlignment="Center"
                                       Foreground="{DynamicResource TextMuted}" />
                             <StackPanel VerticalAlignment="Center" Spacing="3">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <TextBlock Text="nano" FontFamily="{StaticResource MonoFont}" FontSize="14.5" FontWeight="Bold"
+                                    <TextBlock Text="nano" FontFamily="{StaticResource MonoFont}" FontSize="15" FontWeight="Bold"
                                                VerticalAlignment="Center" />
-                                    <Border Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource AccentBorder}"
-                                            BorderThickness="1" CornerRadius="10" Padding="8,2" VerticalAlignment="Center"
+                                    <Border Background="{DynamicResource StatusSuccessBg}" BorderBrush="{DynamicResource StatusSuccessBorder}"
+                                            BorderThickness="1" CornerRadius="3" Padding="7,1.5" VerticalAlignment="Center"
                                             IsVisible="{Binding RecommendNano}">
                                         <TextBlock x:Name="ModelNanoPick" Text="{Binding Recommendation}"
-                                                   FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
+                                                   FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource StatusSuccess}" />
                                     </Border>
                                 </StackPanel>
                                 <TextBlock x:Name="ModelNanoText" Text="{Binding ModelNanoText}" Classes="Caption" />

@@ -12,8 +12,10 @@
     <ProjectReference Include="../Voxt.Presentation/Voxt.Presentation.csproj" />
     <InternalsVisibleTo Include="voxt-preview" />
     <AvaloniaResource Include="Fonts/CourierPrime-*.ttf" />
+    <AvaloniaResource Include="Fonts/MaruBuri-*.ttf" />
     <!-- 함께 배포하는 글꼴·아이콘의 라이선스 (THIRD-PARTY-NOTICES.md) -->
     <None Include="Fonts/OFL-CourierPrime.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fonts/OFL-MaruBuri.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Icons/LICENSE-FluentSystemIcons.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

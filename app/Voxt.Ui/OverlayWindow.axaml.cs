@@ -21,17 +21,17 @@ public interface IOverlayPlatform
 
 public partial class OverlayWindow : Window, IOverlayView
 {
-    private static readonly IBrush Coral = Brush.Parse("#F05445");
-    private static readonly IBrush Amber = Brush.Parse("#FBBF24");
-    private static readonly IBrush Emerald = Brush.Parse("#34D399");
-    private static readonly IBrush Sky = Brush.Parse("#60A5FA");
-    private static readonly IBrush Danger = Brush.Parse("#F87171");
-    private static readonly IBrush Muted = Brush.Parse("#9CA3AF");
-    private static readonly IBrush TickOff = Brush.Parse("#383844");
-    private static readonly IBrush WaveFill = Brush.Parse("#E4E4EC");
+    private static readonly IBrush Ribbon = Brush.Parse("#C83A32");
+    private static readonly IBrush Amber = Brush.Parse("#94600F");
+    private static readonly IBrush Forest = Brush.Parse("#246A40");
+    private static readonly IBrush Cobalt = Brush.Parse("#2457A6");
+    private static readonly IBrush Crimson = Brush.Parse("#A8261E");
+    private static readonly IBrush Muted = Brush.Parse("#6E6354");
+    private static readonly IBrush TickOff = Brush.Parse("#D8CEBC");
+    private static readonly IBrush InkStroke = Brush.Parse("#5E5447");
 
-    /// <summary>변환 중 표시되는 5개 캡슐 바 길이.</summary>
-    private static readonly double[] WordWidths = [14, 8, 18, 10, 7];
+    /// <summary>"써 내려가는" 잉크 줄의 단어 길이.</summary>
+    private static readonly double[] WordWidths = [14, 8, 18, 10, 6];
 
     private const int TickCount = 18;
     private int _litTicks;
@@ -50,10 +50,10 @@ public partial class OverlayWindow : Window, IOverlayView
         {
             LevelTicks.Children.Add(new Rectangle
             {
-                Width = 2.5,
-                Height = i % 5 == 0 ? 14 : 8,
-                RadiusX = 1.25,
-                RadiusY = 1.25,
+                Width = 2,
+                Height = i % 5 == 0 ? 13 : 7,
+                RadiusX = 0.5,
+                RadiusY = 0.5,
                 Margin = new Thickness(0, 0, i == TickCount - 1 ? 0 : 3, 0),
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Fill = TickOff,
@@ -64,11 +64,11 @@ public partial class OverlayWindow : Window, IOverlayView
             Writing.Children.Add(new Rectangle
             {
                 Width = WordWidths[i],
-                Height = 3,
-                RadiusX = 1.5,
-                RadiusY = 1.5,
+                Height = 2.5,
+                RadiusX = 1,
+                RadiusY = 1,
                 Margin = new Thickness(0, 0, i == WordWidths.Length - 1 ? 0 : 5, 0),
-                Fill = WaveFill,
+                Fill = InkStroke,
                 RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative),
                 RenderTransform = new ScaleTransform(0, 1),
             });
@@ -83,12 +83,12 @@ public partial class OverlayWindow : Window, IOverlayView
     {
         Dot.Fill = look.Kind switch
         {
-            OverlayKind.Recording => Coral,
+            OverlayKind.Recording => Ribbon,
             OverlayKind.Working => Amber,
-            OverlayKind.Success => Emerald,
-            OverlayKind.Info => Sky,
+            OverlayKind.Success => Forest,
+            OverlayKind.Info => Cobalt,
             OverlayKind.Warning => Amber,
-            OverlayKind.Error => Danger,
+            OverlayKind.Error => Crimson,
             _ => Muted,
         };
         bool writing = look.Glyph == OverlayGlyph.Writing;
@@ -182,7 +182,7 @@ public partial class OverlayWindow : Window, IOverlayView
     {
         if (lit == _litTicks) return;
         for (int i = Math.Min(lit, _litTicks); i < Math.Max(lit, _litTicks); i++)
-            ((Rectangle)LevelTicks.Children[i]).Fill = i < lit ? Coral : TickOff;
+            ((Rectangle)LevelTicks.Children[i]).Fill = i < lit ? Ribbon : TickOff;
         _litTicks = lit;
     }
 

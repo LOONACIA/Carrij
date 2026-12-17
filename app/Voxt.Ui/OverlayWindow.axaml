@@ -14,46 +14,45 @@
         SizeToContent="WidthAndHeight"
         UseLayoutRounding="True">
     <!--
-        스튜디오 HUD 필: 밝은 창·어두운 창 어디 위에서도 또렷하게 읽히는 옵시디언 캡슐.
-        자주 보는 상태는 글자 없이 그림으로: 녹음은 숨 쉬는 코랄 점과 음량 바, 변환은 흐르는 파동 바, 붙여넣음은 에메랄드 체크.
+        종이 쪽지: 밝은 창·어두운 창 어디 위에서도 또렷하게 읽히는 아이보리 종이 쪽지(단단한 종이 테두리 + 그림자).
+        자주 보는 상태는 글자 없이 그림으로: 녹음은 숨 쉬는 리본 빨간 점과 자 눈금, 변환은 잉크로 써 내려가는 줄, 붙여넣음은 빨간 펜 체크.
     -->
-    <Border BoxShadow="0 8 24 #52000000"
-            CornerRadius="20"
-            Background="#F218181D"
-            BorderBrush="#33FFFFFF"
+    <Border BoxShadow="0 4 16 #48000000, 0 1 3 #28000000"
+            CornerRadius="4"
+            Background="#FFFBF8F1"
+            BorderBrush="#FFC8BA9F"
             BorderThickness="1"
-            Padding="16,9,16,9"
+            Padding="15,9,15,9"
             MinHeight="40"
             HorizontalAlignment="Center"
             Margin="12">
         <StackPanel x:Name="Row" Orientation="Horizontal">
-            <Ellipse x:Name="Dot" Width="9" Height="9" VerticalAlignment="Center" Fill="#FFF05445" />
+            <Ellipse x:Name="Dot" Width="9" Height="9" VerticalAlignment="Center" Fill="#FFC83A32" />
 
-            <!-- 변환 중: 5개 파동 바가 순서대로 매끄럽게 그어진다 -->
+            <!-- 변환 중: 잉크 줄이 단어처럼 순서대로 그어진다 -->
             <StackPanel x:Name="Writing" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="False" />
 
-            <!-- 붙여넣음: 에메랄드 체크 -->
-            <Path x:Name="Check" Data="M 1,8 L 6,13 L 16,2" Width="18" Height="15" VerticalAlignment="Center"
-                  Stroke="#FF34D399" StrokeThickness="2.5" StrokeLineCap="Round" StrokeJoin="Round"
+            <!-- 붙여넣음: 빨간 펜으로 체크를 긋는다 -->
+            <Path x:Name="Check" Data="M 1,9 L 6.5,14.5 L 18.5,1.5" Width="20" Height="16" VerticalAlignment="Center"
+                  Stroke="#FFC83A32" StrokeThickness="2.6" StrokeLineCap="Round" StrokeJoin="Round"
                   StrokeDashArray="10,10" StrokeDashOffset="10" IsVisible="False" />
 
             <TextBlock x:Name="Message"
-                       Foreground="#FFF4F4F6"
-                       FontFamily="{StaticResource BodyFont}"
-                       FontSize="13.5"
-                       FontWeight="Medium"
+                       Foreground="#FF2A251F"
+                       FontFamily="{StaticResource SerifFont}"
+                       FontSize="14.5"
                        VerticalAlignment="Center"
                        MaxWidth="540"
                        TextTrimming="CharacterEllipsis" />
 
-            <!-- 음량: 18개 캡슐 미터 -->
-            <StackPanel x:Name="LevelTicks" Orientation="Horizontal" Height="14" VerticalAlignment="Center" />
+            <!-- 음량: 자의 눈금. 소리가 큰 만큼 리본 빨강으로 칠한다 -->
+            <StackPanel x:Name="LevelTicks" Orientation="Horizontal" Height="13" VerticalAlignment="Center" />
 
             <TextBlock x:Name="Detail"
-                       Foreground="#FFB2B2BE"
+                       Foreground="#FF5E5447"
                        FontFamily="{StaticResource BodyFont}"
                        FontSize="12.5"
-                       FontWeight="Normal"
+                       FontWeight="Medium"
                        VerticalAlignment="Center" />
         </StackPanel>
     </Border>
