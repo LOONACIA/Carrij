@@ -1,10 +1,13 @@
 namespace Voxt.Input;
 
-/// <summary>
-/// 운영체제 권한이 없어 키보드 훅을 켜지 못함 (macOS: 입력 모니터링 등). 메시지는 사용자에게 보일 안내,
-/// <see cref="SettingsUri"/>는 허용할 곳을 여는 주소 (설정 창의 "시스템 설정 열기").
-/// </summary>
-public sealed class HotkeyPermissionException(string message, string settingsUri) : InvalidOperationException(message)
+/// <summary>단축키(키 입력 받기)나 붙여넣기(키 입력 보내기)에 필요한데 허용되지 않은 운영체제 권한 하나.</summary>
+/// <param name="Name">시스템 설정에 보이는 이름 (예: 입력 모니터링).</param>
+/// <param name="Purpose">voxt가 무엇에 쓰는지와 허용할 때 알아 둘 것.</param>
+/// <param name="SettingsUri">그 권한의 시스템 설정 화면을 여는 주소.</param>
+public sealed record HotkeyPermission(string Name, string Purpose, string SettingsUri);
+
+/// <summary>운영체제 권한이 없어 키보드 훅을 켜지 못함 (macOS: 입력 모니터링 등). 메시지는 로그용 요약.</summary>
+public sealed class HotkeyPermissionException(string message, IReadOnlyList<HotkeyPermission> missing) : InvalidOperationException(message)
 {
-    public string SettingsUri { get; } = settingsUri;
+    public IReadOnlyList<HotkeyPermission> Missing { get; } = missing;
 }

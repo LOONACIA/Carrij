@@ -166,8 +166,9 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
     var vm = new SettingsViewModel(service, controller, updater, ports, ports, ports, ports, ports,
         () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
         ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions,
-        hookPermission: scene == "permission"
-            ? () => new HotkeyPermissionException("단축키에는 권한이 필요합니다. 시스템 설정 → 개인정보 보호 및 보안에서 voxt를 ‘시스템 및 앱 보호 기능 오버라이드’(모든 앱)와 ‘입력 모니터링’에 허용하세요. 입력 모니터링을 켜면 macOS가 voxt를 끄니, Spotlight(⌘Space)에서 voxt를 다시 여세요.", "x-apple.systempreferences:")
+        missingPermissions: scene == "permission"
+            ? () => [new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 끕니다", "x-apple.systempreferences:"),
+                     new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", "x-apple.systempreferences:")]
             : null);
     var w = new SettingsWindow(service, vm)
     {

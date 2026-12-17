@@ -306,9 +306,38 @@
                                 </ui:PlainItems>
                             </DockPanel>
                             <ui:HintLine x:Name="HotkeyHint" Hint="{Binding Hotkey.Hint}" Margin="0,10,0,0" />
-                            <Button Classes="ActionButton" Content="시스템 설정 열기" Command="{Binding Hotkey.OpenPermissionSettingsCommand}"
-                                    IsVisible="{Binding Hotkey.NeedsPermission}" HorizontalAlignment="Left" Margin="0,10,0,0"
-                                    AutomationProperties.HelpText="단축키에 필요한 권한을 허용할 곳을 엽니다" />
+                            <!-- 단축키 권한: 허용하지 않은 권한마다 한 줄과 그 권한의 시스템 설정을 여는 단추 -->
+                            <Border x:Name="PermissionPanel" IsVisible="{Binding Hotkey.NeedsPermission}" Margin="0,12,0,0"
+                                    Background="{DynamicResource StatusWarningBg}" BorderBrush="{DynamicResource StatusWarningBorder}"
+                                    BorderThickness="1" CornerRadius="10">
+                                <StackPanel>
+                                    <DockPanel Margin="14,12,14,4">
+                                        <PathIcon Data="{StaticResource IconWarning}" Width="15" Height="15" DockPanel.Dock="Left"
+                                                  Foreground="{DynamicResource StatusWarning}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <TextBlock Text="단축키를 쓰려면 권한이 필요합니다" FontWeight="SemiBold" FontSize="13"
+                                                   VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    </DockPanel>
+                                    <ui:PlainItems ItemsSource="{Binding Hotkey.Permissions}">
+                                        <ui:PlainItems.DataTemplates>
+                                            <DataTemplate DataType="vm:PermissionRow" x:DataType="vm:PermissionRow">
+                                                <DockPanel Margin="37,8,14,8">
+                                                    <Button Classes="ActionButton" DockPanel.Dock="Right" Content="허용하기"
+                                                            Command="{Binding Open}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                            AutomationProperties.Name="{Binding OpenName}"
+                                                            AutomationProperties.HelpText="{Binding Purpose}" />
+                                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" TextWrapping="Wrap" />
+                                                        <TextBlock Text="{Binding Purpose}" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                                                   TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ui:PlainItems.DataTemplates>
+                                    </ui:PlainItems>
+                                    <TextBlock Text="{Binding Hotkey.PermissionFooter}" FontSize="12" Foreground="{DynamicResource TextSecondary}"
+                                               TextWrapping="Wrap" Margin="37,4,14,12" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
 
                         <Rectangle Height="1" Fill="{DynamicResource BorderDivider}" Margin="18,0" />

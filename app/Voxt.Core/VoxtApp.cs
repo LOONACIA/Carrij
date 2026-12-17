@@ -10,7 +10,8 @@ public sealed record VoxtPlatform(
     IServerProcessLauncher ServerLauncher, IServerBrowser ServerBrowser,
     Func<HotkeyStateMachine, Action<HotkeyAction, string?>, IHotkeySource> CreateHotkeySource,
     Func<int, bool>? IsKeyPhysicallyDown, Version? AppVersion, TimeProvider? Time = null,
-    PlatformConventions? Conventions = null);
+    PlatformConventions? Conventions = null,
+    Func<IReadOnlyList<HotkeyPermission>>? MissingHotkeyPermissions = null);
 
 /// <summary>설정을 읽고 받아쓰기 서비스를 구성해 서버와 단축키, 업데이트 확인을 관리한다.</summary>
 public sealed class VoxtApp : IDisposable
@@ -29,8 +30,16 @@ public sealed class VoxtApp : IDisposable
     public Updater Updater { get; }
     public IHotkeySource? Hook { get; private set; }
 
-    /// <summary>운영체제 권한이 없어 훅을 켜지 못했으면 그 안내와 허용할 곳 (설정 창이 보여 준다).</summary>
+    /// <summary>운영체제 권한이 없어 훅을 켜지 못했으면 그 예외 (시작할 때 설정 창을 열지 정한다).</summary>
     public HotkeyPermissionException? HookPermission { get; private set; }
+
+    /// <summary>
+    /// 훅을 켜지 못했을 때 아직 허용되지 않은 권한 (설정 창이 권한마다 줄을 보인다). 지금 상태를 다시 묻고,
+    /// 물을 수 없으면 실패할 때의 목록. 훅이 켜져 있으면 비어 있다.
+    /// </summary>
+    public IReadOnlyList<HotkeyPermission> MissingHotkeyPermissions() =>
+        Hook is not null || HookPermission is null ? []
+            : Platform.MissingHotkeyPermissions?.Invoke() ?? HookPermission.Missing;
     public bool IsFirstRun { get; }
 
     public VoxtApp(VoxtPlatform platform)

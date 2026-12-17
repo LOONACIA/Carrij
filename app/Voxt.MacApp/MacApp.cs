@@ -49,7 +49,7 @@ public sealed class MacApp : Application
         var platform = new VoxtPlatform(_paths, dispatcher, _overlay, _menuBar,
             new MacAudioRecorder(), new MacMicrophones(), new MacPaster(), new MacProcessLauncher(), new MacDnsSdBrowser(),
             (m, a) => new MacKeyboardHook(m, a), MacKeyboardHook.IsPhysicallyDown, typeof(MacApp).Assembly.GetName().Version,
-            Conventions: PlatformConventions.MacOS);
+            Conventions: PlatformConventions.MacOS, MissingHotkeyPermissions: MacPermissions.Missing);
         _vox = new VoxtApp(platform);
         _autostart = new MacAutostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt"));
 

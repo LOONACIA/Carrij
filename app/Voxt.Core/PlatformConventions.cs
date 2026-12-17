@@ -20,6 +20,9 @@ public sealed class PlatformConventions
     public string ThisDeviceSubject => this == MacOS ? "이 Mac이" : "이 PC가";
     public string ThisDeviceTopic => this == MacOS ? "이 Mac은" : "이 PC는";
     public string ThisDeviceOr => this == MacOS ? "이 Mac이나" : "이 PC나";
+
+    /// <summary>앱을 끈 뒤 다시 여는 곳 (메뉴 막대·트레이 앱이라 Dock·작업 표시줄에 없다).</summary>
+    public string ReopenApp => this == MacOS ? "Spotlight(⌘Space)에서 voxt를 다시 여세요" : "시작 메뉴에서 voxt를 다시 여세요";
     public string WithThisDevice => this == MacOS ? "이 Mac과" : "이 PC와";
     public string ToThisDevice => this == MacOS ? "이 Mac으로" : "이 PC로";
 
