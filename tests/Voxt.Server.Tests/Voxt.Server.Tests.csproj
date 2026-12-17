@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Voxt.Server\Voxt.Server.csproj" />
+    <ProjectReference Include="..\..\server\Voxt.Server\Voxt.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>

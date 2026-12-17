@@ -4,8 +4,8 @@
 
 ## 준비
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download). Windows 앱(`app/Voxt.WinApp`)은 Windows에서 실행된다. 로직(`app/Voxt.Core`)과 설정 창 ViewModel(`app/Voxt.Presentation`), 그 테스트(`app/Voxt.Core.Tests`)는 macOS에서도 빌드·실행된다. 서버(`server/Voxt.Server`)는 Windows·macOS에서 빌드된다
-- macOS에서 Windows 프로젝트는 `-p:EnableWindowsTargeting=true`로 컴파일만 된다 (예: `dotnet build app/Voxt.Tests -p:EnableWindowsTargeting=true`). Windows 앱의 실행과 확인은 Windows에서
+- [.NET 10 SDK](https://dotnet.microsoft.com/download). Windows 앱(`app/Voxt.WinApp`)은 Windows에서 실행된다. 로직(`app/Voxt.Core`)과 설정 창 ViewModel(`app/Voxt.Presentation`), 그 테스트(`tests/Voxt.Core.Tests`)는 macOS에서도 빌드·실행된다. 서버(`server/Voxt.Server`)는 Windows·macOS에서 빌드된다
+- macOS에서 Windows 프로젝트는 `-p:EnableWindowsTargeting=true`로 컴파일만 된다 (예: `dotnet build tests/Voxt.Windows.Tests -p:EnableWindowsTargeting=true`). Windows 앱의 실행과 확인은 Windows에서
 - macOS 앱(`app/Voxt.Ui` Avalonia 화면, `app/Voxt.Mac` macOS 구현)은 macOS에서 빌드·실행한다. 서버 감시 프로그램(`voxt-watch`)을 clang으로 빌드하므로 Xcode 명령줄 도구(`xcode-select --install`)가 필요하다
 
 ## 빌드와 실행
@@ -41,16 +41,17 @@ open out/mac/voxt.app          # 메뉴 막대에 아이콘이 생긴다
 ## 테스트
 
 ```powershell
-dotnet test app                   # 앱과 서버 테스트 (app/voxt.slnx에 서버 프로젝트도 있다)
-dotnet test app/Voxt.Core.Tests   # 로직·ViewModel 테스트만 (macOS에서도)
-dotnet test app/Voxt.Mac.Tests    # macOS 구현: 서버 프로세스 트리 정리, 보조키 판정 (macOS에서)
+dotnet test                         # 저장소 루트에서: 앱과 서버 테스트 모두 (voxt.slnx)
+dotnet test tests/Voxt.Core.Tests   # 로직·ViewModel 테스트만 (macOS에서도)
+dotnet test tests/Voxt.Server.Tests # 서버
+dotnet test tests/Voxt.Mac.Tests    # macOS 구현: 서버 프로세스 트리 정리, 보조키 판정 (macOS에서)
 ```
 
-- Windows 앱 테스트(`Voxt.Tests`)는 서버 프로세스를 실제로 띄운다. 모델은 곧바로 뜨는 가짜(`--model fake`)를 쓴다
+- Windows 앱 테스트(`Voxt.Windows.Tests`)는 서버 프로세스를 실제로 띄운다. 모델은 곧바로 뜨는 가짜(`--model fake`)를 쓴다
 - 실제 모델로 서버 시작·변환·종료를 보려면 (느림):
 
   ```powershell
-  $env:VOXT_E2E_MODEL='2.0'; $env:VOXT_E2E_WAV='<말소리.wav>'; dotnet test app --filter ServerIntegration
+  $env:VOXT_E2E_MODEL='2.0'; $env:VOXT_E2E_WAV='<말소리.wav>'; dotnet test --filter ServerIntegration
   ```
 
 - 앱과 서버를 함께 바꿀 때는 가짜 서버로 HTTP 흐름(페어링, 인증, 받아쓰기)을 먼저 돌려 본다:
@@ -85,7 +86,8 @@ pwsh tools/release.ps1
 
 | 폴더 | |
 |---|---|
-| `server/` | 추론 서버 (`Voxt.Server/`: C#, ONNX Runtime, OpenAI 호환 `/v1/audio/transcriptions`, `Voxt.Server.Tests/`). `deploy/macos/`: Mac 상시 서버 설치 (`setup.sh`는 릴리스의 한 줄 설치) |
-| `app/` | 트레이(메뉴 막대) 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Windows`: Windows 구현(키보드 훅, 녹음, 붙여넣기, 서버 프로세스). `Voxt.WinApp`: Windows 앱 조립·트레이. `Voxt.Mac`: macOS 구현. `Voxt.MacApp`: macOS 앱 조립·메뉴 막대. `Voxt.Core.Tests`·`Voxt.Tests`·`Voxt.Mac.Tests`: 테스트 |
+| `server/` | 추론 서버 (`Voxt.Server/`: C#, ONNX Runtime, OpenAI 호환 `/v1/audio/transcriptions`). `deploy/macos/`: Mac 상시 서버 설치 (`setup.sh`는 릴리스의 한 줄 설치) |
+| `app/` | 트레이(메뉴 막대) 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Windows`: Windows 구현(키보드 훅, 녹음, 붙여넣기, 서버 프로세스). `Voxt.WinApp`: Windows 앱 조립·트레이. `Voxt.Mac`: macOS 구현. `Voxt.MacApp`: macOS 앱 조립·메뉴 막대 |
+| `tests/` | 테스트. `Voxt.Core.Tests`: 로직·ViewModel, `Voxt.Windows.Tests`·`Voxt.Mac.Tests`: 운영체제 구현, `Voxt.Server.Tests`: 서버. 루트의 `voxt.slnx`가 모두 묶는다 |
 | `tools/` | 화면 미리보기 (`preview-ui.cs`), 릴리스 파일 만들기 (`release.ps1`), Mac 앱 번들 (`mac-app.sh`) |
 | `docs/` | 설계와 결정 기록, 개발 문서 |

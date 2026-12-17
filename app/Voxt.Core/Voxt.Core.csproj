@@ -16,7 +16,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Voxt.Core.Tests" />
     <InternalsVisibleTo Include="voxt-preview" />
-    <InternalsVisibleTo Include="Voxt.Tests" />
+    <InternalsVisibleTo Include="Voxt.Windows.Tests" />
   </ItemGroup>
 
 </Project>

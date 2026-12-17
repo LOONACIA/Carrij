@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/app/">
+    <Project Path="app/Voxt.Core/Voxt.Core.csproj" />
+    <Project Path="app/Voxt.Presentation/Voxt.Presentation.csproj" />
+    <Project Path="app/Voxt.Ui/Voxt.Ui.csproj" />
+    <Project Path="app/Voxt.Mac/Voxt.Mac.csproj" />
+    <Project Path="app/Voxt.MacApp/Voxt.MacApp.csproj" />
+    <Project Path="app/Voxt.Windows/Voxt.Windows.csproj" />
+    <Project Path="app/Voxt.WinApp/Voxt.WinApp.csproj" />
+  </Folder>
+  <Folder Name="/server/">
+    <Project Path="server/Voxt.Server/Voxt.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Voxt.Core.Tests/Voxt.Core.Tests.csproj" />
+    <Project Path="tests/Voxt.Mac.Tests/Voxt.Mac.Tests.csproj" />
+    <Project Path="tests/Voxt.Server.Tests/Voxt.Server.Tests.csproj" />
+    <Project Path="tests/Voxt.Windows.Tests/Voxt.Windows.Tests.csproj" />
+  </Folder>
+</Solution>

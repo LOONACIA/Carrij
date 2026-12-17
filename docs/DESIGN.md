@@ -211,10 +211,12 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ```
 voxt/
-├── server/     # 추론 서버: Voxt.Server(C#), Voxt.Server.Tests, deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
-├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt.Ui(Avalonia 공용 화면), Voxt.Windows(Windows 구현), Voxt.WinApp(Windows 앱: 조립·트레이, Velopack 진입점), Voxt.Mac(macOS 구현), Voxt.MacApp(Mac 앱), 테스트(Voxt.Core.Tests, Voxt.Tests, Voxt.Mac.Tests)
+├── server/     # 추론 서버: Voxt.Server(C#), deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
+├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt.Ui(Avalonia 공용 화면), Voxt.Windows(Windows 구현), Voxt.WinApp(Windows 앱: 조립·트레이, Velopack 진입점), Voxt.Mac(macOS 구현), Voxt.MacApp(Mac 앱)
+├── tests/      # Voxt.Core.Tests, Voxt.Windows.Tests, Voxt.Mac.Tests, Voxt.Server.Tests
 ├── tools/      # 화면 미리보기(preview-ui.cs), 릴리스 파일 만들기(release.ps1), Mac 앱 번들(mac-app.sh)
 ├── docs/
+├── voxt.slnx               # 앱·서버·테스트를 묶는 솔루션
 ├── dotnet-tools.json        # vpk (Velopack 설치 파일 만들기)
 ├── LICENSE, THIRD-PARTY-NOTICES.md
 └── README.md

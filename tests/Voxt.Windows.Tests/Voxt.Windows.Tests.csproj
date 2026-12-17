@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Voxt.Windows\Voxt.Windows.csproj" />
+    <ProjectReference Include="..\..\app\Voxt.Windows\Voxt.Windows.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +24,6 @@
   </ItemGroup>
 
   <!-- ServerIntegrationTests가 실제 서버 프로세스를 띄운다 -->
-  <Import Project="..\BundleServer.targets" />
+  <Import Project="..\..\app\BundleServer.targets" />
 
 </Project>

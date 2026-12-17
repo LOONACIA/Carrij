@@ -13,6 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="voxt" /> <!-- Windows 앱 (Voxt.WinApp) -->
-    <InternalsVisibleTo Include="Voxt.Tests" />
+    <InternalsVisibleTo Include="Voxt.Windows.Tests" />
   </ItemGroup>
 </Project>

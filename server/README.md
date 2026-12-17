@@ -84,7 +84,7 @@ voxt-server pair
 ## 테스트
 
 ```powershell
-dotnet test server/Voxt.Server.Tests
+dotnet test tests/Voxt.Server.Tests
 ```
 
 모델 없이 실제 HTTP 서버를 띄워 인증(실행별 토큰, 기기 토큰), 페어링 코드(만료, 한 번만, 틀린 횟수), 상태 파일, 크기 제한, WAV 변환, mDNS 주소 고르기를 검사한다.

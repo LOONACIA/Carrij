@@ -351,3 +351,9 @@ Codex·Antigravity에 사용자 흐름을, 별도 리뷰어에 C# 서버 코드�
 - 지금: 앱 프로젝트(`Voxt.Core`, `Voxt.WinApp` …)와 같은 점 표기로 서버는 `Voxt.Server`, 테스트는 `Voxt.Server.Tests`. 이름이 겹치지 않게 앱 쪽은 `Voxt.Client`(폴더도 `Client/`)로 바꿨다. 서버 쪽에서 보면 앱은 클라이언트다.
 - 실행 파일 이름 `voxt-server`, 릴리스 파일 이름, 설치 경로는 그대로다. 설치한 서버와 업데이트에 영향이 없다.
 
+### 테스트는 루트의 tests/에, 솔루션은 루트에 (2026-12-17)
+
+- 이전: 앱 테스트는 `app/` 아래(`Voxt.Core.Tests`, `Voxt.Tests`, `Voxt.Mac.Tests`), 서버 테스트는 `server/` 아래, 솔루션은 `app/voxt.slnx`가 `../server`까지 묶었다.
+- 지금: 테스트 네 개를 `tests/`에 모으고(`Voxt.Tests`는 무엇을 시험하는지 드러나게 `Voxt.Windows.Tests`로), `voxt.slnx`를 루트로 옮겼다. 저장소 루트에서 `dotnet test` 하나로 모두 돈다. `app/`과 `server/`에는 배포하는 코드만 남는다.
+- `src/` 폴더는 만들지 않았다: `app/`과 `server/`가 이미 배포 단위를 나눈다.
+
