@@ -42,7 +42,9 @@ internal static class ModelStatusCommand
     {
         if (args.Length == 0 || ModelStore.Find(args[0]) is not { } spec)
         {
-            Console.Error.WriteLine($"사용법: voxt-server model-delete <{string.Join("|", ModelStore.Catalog.Select(m => m.Alias))}> [--models-dir 폴더]");
+            Console.Error.WriteLine(ServerText.Terminal(
+                $"사용법: voxt-server model-delete <{string.Join("|", ModelStore.Catalog.Select(m => m.Alias))}> [--models-dir 폴더]",
+                $"Usage: voxt-server model-delete <{string.Join("|", ModelStore.Catalog.Select(m => m.Alias))}> [--models-dir DIR]"));
             return 2;
         }
         string? dir = args is [_, "--models-dir", var d] ? d : null;
@@ -54,7 +56,9 @@ internal static class ModelStatusCommand
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Console.Error.WriteLine($"지우지 못했습니다 (쓰는 중일 수 있음): {e.Message}");
+            Console.Error.WriteLine(ServerText.Terminal(
+                $"지우지 못했습니다 (쓰는 중일 수 있음): {e.Message}",
+                $"Couldn't delete the model. It may be in use: {e.Message}"));
             return 1;
         }
     }
@@ -64,19 +68,23 @@ internal static class ModelStatusCommand
     {
         if (args.Length == 0 || !SwitchableEngine.Choices.Contains(args[0]))
         {
-            Console.Error.WriteLine($"사용법: voxt-server set-model <{string.Join("|", SwitchableEngine.Choices)}> [--state-dir 폴더]");
+            Console.Error.WriteLine(ServerText.Terminal(
+                $"사용법: voxt-server set-model <{string.Join("|", SwitchableEngine.Choices)}> [--state-dir 폴더]",
+                $"Usage: voxt-server set-model <{string.Join("|", SwitchableEngine.Choices)}> [--state-dir DIR]"));
             return 2;
         }
         string? dir = args is [_, "--state-dir", var d] ? d : null;
         try
         {
             new Voxt.Server.Pairing.StateDir(dir ?? Voxt.Server.Pairing.StateDir.DefaultPath()).SaveModel(args[0]);
-            Console.WriteLine($"원격 서버의 모델: {args[0]} (서버를 다시 시작하면 적용)");
+            Console.WriteLine(ServerText.Terminal(
+                $"원격 서버의 모델: {args[0]} (서버를 다시 시작하면 적용)",
+                $"Remote server model: {args[0]} (takes effect after restart)"));
             return 0;
         }
         catch (Exception e) when (e is Voxt.Server.Pairing.StateFileException or IOException or UnauthorizedAccessException)
         {
-            Console.Error.WriteLine(e.Message);
+            Console.Error.WriteLine(e is Voxt.Server.Pairing.StateFileException stateError ? stateError.Text.ForTerminal : e.Message);
             return 1;
         }
     }

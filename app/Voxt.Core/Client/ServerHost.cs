@@ -152,7 +152,7 @@ public sealed partial class ServerHost : IDisposable
         if (_settings.Threads is int threads) args.AddRange(["--threads", threads.ToString()]);
         // 공유: 다른 PC가 찾고 페어링하는 원격 서버로. 이 PC는 실행별 토큰으로 그대로 붙는다 (설계 §6.7)
         if (_settings.Share) args.AddRange(["--remote", "--hosted", "--port", SharePort.ToString()]);
-        var env = new Dictionary<string, string> { ["VOXT_TOKEN"] = token };
+        var env = new Dictionary<string, string> { ["VOXT_TOKEN"] = token, ["VOXT_LANG"] = UiText.Current.LanguageCode };
 
         SetStatus(ct, new ServerStatus(ServerState.Starting, UiText.Current.ServerStarting));
         Log.Info($"서버 실행: {exe} {string.Join(' ', args)}");

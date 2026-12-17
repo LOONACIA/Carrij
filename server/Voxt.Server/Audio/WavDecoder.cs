@@ -3,7 +3,10 @@ using System.Text;
 
 namespace Voxt.Server.Audio;
 
-internal sealed class AudioDecodeException(string message) : Exception(message);
+internal sealed class AudioDecodeException(ServerText text) : Exception(text.Korean)
+{
+    public ServerText Text { get; } = text;
+}
 
 /// <summary>
 /// 업로드된 WAV를 16kHz mono float32로 바꾼다. 디스크를 쓰지 않는다.
@@ -17,9 +20,14 @@ internal static class WavDecoder
 
     public static float[] Decode(ReadOnlySpan<byte> data)
     {
-        if (data.IsEmpty) throw new AudioDecodeException("오디오가 비어 있습니다.");
+        if (data.IsEmpty)
+            throw new AudioDecodeException(new(
+                "오디오가 비어 있습니다.",
+                "The audio is empty."));
         if (data.Length < 12 || !data[..4].SequenceEqual("RIFF"u8) || !data.Slice(8, 4).SequenceEqual("WAVE"u8))
-            throw new AudioDecodeException("오디오를 읽을 수 없습니다: WAV(RIFF) 형식만 받습니다.");
+            throw new AudioDecodeException(new(
+                "오디오를 읽을 수 없습니다: WAV(RIFF) 형식만 받습니다.",
+                "Only WAV (RIFF) audio is supported."));
 
         int format = 0, channels = 0, rate = 0, bits = 0;
         ReadOnlySpan<byte> samples = default;
@@ -33,11 +41,17 @@ internal static class WavDecoder
             // 녹음을 끝내기 전에 헤더를 쓴 파일은 data 크기가 0이나 0xFFFFFFFF일 수 있다: 남은 바이트를 모두 쓴다
             long avail = data.Length - body;
             if (id == "data" && (size == 0 || size > avail)) size = avail;
-            if (size > avail) throw new AudioDecodeException("오디오를 읽을 수 없습니다: WAV가 잘렸습니다.");
+            if (size > avail)
+                throw new AudioDecodeException(new(
+                    "오디오를 읽을 수 없습니다: WAV가 잘렸습니다.",
+                    "The WAV file is incomplete."));
             var chunk = data.Slice(body, (int)size);
             if (id == "fmt ")
             {
-                if (chunk.Length < 16) throw new AudioDecodeException("오디오를 읽을 수 없습니다: fmt 청크가 짧습니다.");
+                if (chunk.Length < 16)
+                    throw new AudioDecodeException(new(
+                        "오디오를 읽을 수 없습니다: fmt 청크가 짧습니다.",
+                        "The WAV fmt chunk is too short."));
                 format = BinaryPrimitives.ReadUInt16LittleEndian(chunk);
                 channels = BinaryPrimitives.ReadUInt16LittleEndian(chunk[2..]);
                 rate = BinaryPrimitives.ReadInt32LittleEndian(chunk[4..]);
@@ -52,18 +66,28 @@ internal static class WavDecoder
             }
             pos = body + (int)size + (int)(size & 1);
         }
-        if (!haveFmt || !haveData) throw new AudioDecodeException("오디오를 읽을 수 없습니다: fmt 또는 data 청크가 없습니다.");
+        if (!haveFmt || !haveData)
+            throw new AudioDecodeException(new(
+                "오디오를 읽을 수 없습니다: fmt 또는 data 청크가 없습니다.",
+                "The WAV file is missing the fmt or data chunk."));
         if (channels < 1 || rate < 1000 || rate > 384_000)
-            throw new AudioDecodeException($"오디오를 읽을 수 없습니다: 채널 {channels}, {rate}Hz.");
+            throw new AudioDecodeException(new(
+                $"오디오를 읽을 수 없습니다: 채널 {channels}, {rate}Hz.",
+                $"Can't read audio with {channels} channels at {rate} Hz."));
         bool pcm = format == 1 && bits is 8 or 16 or 24 or 32;
         bool flt = format == 3 && bits is 32 or 64;
-        if (!pcm && !flt) throw new AudioDecodeException($"지원하지 않는 WAV 형식입니다 (형식 {format}, {bits}비트).");
+        if (!pcm && !flt)
+            throw new AudioDecodeException(new(
+                $"지원하지 않는 WAV 형식입니다 (형식 {format}, {bits}비트).",
+                $"Unsupported WAV format (format {format}, {bits} bits)."));
 
         int width = bits / 8;
         int frames = samples.Length / (width * channels);
         // 크기 제한은 바이트라서, 표본화율이 낮으면 작은 파일도 몇 시간짜리가 된다 (다시 표본화와 추론이 그만큼 걸리고 다른 기기를 막음)
         if (frames / (double)rate > MaxSeconds)
-            throw new AudioDecodeException($"오디오가 너무 깁니다 ({frames / (double)rate / 60:0.0}분, 최대 {MaxSeconds / 60}분).");
+            throw new AudioDecodeException(new(
+                $"오디오가 너무 깁니다 ({frames / (double)rate / 60:0.0}분, 최대 {MaxSeconds / 60}분).",
+                $"Audio is too long ({frames / (double)rate / 60:0.0} min, maximum {MaxSeconds / 60} min)."));
         var mono = new float[frames];
         for (int f = 0; f < frames; f++)
         {

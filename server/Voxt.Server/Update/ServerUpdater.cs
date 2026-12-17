@@ -6,7 +6,10 @@ using System.Security.Cryptography;
 namespace Voxt.Server.Update;
 
 /// <summary>받기·해시·풀기에 실패했다. 설치 폴더는 그대로다.</summary>
-internal sealed class UpdateFailedException(string message, Exception? inner = null) : Exception(message, inner);
+internal sealed class UpdateFailedException(ServerText text, Exception? inner = null) : Exception(text.Korean, inner)
+{
+    public ServerText Text { get; } = text;
+}
 
 internal abstract record UpdateOutcome
 {
@@ -50,7 +53,10 @@ internal sealed class ServerUpdater(string installDir, Func<string, string, Canc
         return new ServerUpdater(dir, async (name, path, ct) =>
         {
             using var response = await http.GetAsync($"{source}/{name}", HttpCompletionOption.ResponseHeadersRead, ct);
-            if (!response.IsSuccessStatusCode) throw new UpdateFailedException($"{name}을 받지 못했습니다 (HTTP {(int)response.StatusCode}).");
+            if (!response.IsSuccessStatusCode)
+                throw new UpdateFailedException(new(
+                    $"{name}을 받지 못했습니다 (HTTP {(int)response.StatusCode}).",
+                    $"Couldn't download {name} (HTTP {(int)response.StatusCode})."));
             await using var file = File.Create(path);
             await response.Content.CopyToAsync(file, ct);
         }, RunVersion);
@@ -74,7 +80,10 @@ internal sealed class ServerUpdater(string installDir, Func<string, string, Canc
             var expected = File.ReadAllText(archive + ".sha256").Split((char[])[' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
             string actual;
             await using (var f = File.OpenRead(archive)) actual = Convert.ToHexString(await SHA256.HashDataAsync(f, ct));
-            if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase)) throw new UpdateFailedException("받은 파일의 해시가 맞지 않습니다.");
+            if (!string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase))
+                throw new UpdateFailedException(new(
+                    "받은 파일의 해시가 맞지 않습니다.",
+                    "The downloaded file doesn't match its checksum."));
 
             // 돌고 있는 서버가 쓰는 파일을 덮어쓰지 않도록 옆 폴더에 푼다. 묶음 밖을 가리키는 항목은 TarFile이 거부한다
             if (Directory.Exists(next)) Directory.Delete(next, true);
@@ -83,10 +92,14 @@ internal sealed class ServerUpdater(string installDir, Func<string, string, Canc
             await using (var gz = new GZipStream(f, CompressionMode.Decompress))
                 await TarFile.ExtractToDirectoryAsync(gz, next, overwriteFiles: false, ct);
             if (!File.Exists(Path.Combine(next, "voxt-server")) || !File.Exists(Path.Combine(next, "run-server.sh")))
-                throw new UpdateFailedException("받은 묶음에 서버 실행 파일이 없습니다.");
+                throw new UpdateFailedException(new(
+                    "받은 묶음에 서버 실행 파일이 없습니다.",
+                    "The downloaded package is missing the server executable."));
             MakeExecutable(next);
 
-            var latest = versionOf(next) ?? throw new UpdateFailedException("받은 서버의 버전을 알 수 없습니다.");
+            var latest = versionOf(next) ?? throw new UpdateFailedException(new(
+                "받은 서버의 버전을 알 수 없습니다.",
+                "Couldn't determine the downloaded server version."));
             if (!IsNewer(latest, currentVersion))
             {
                 Directory.Delete(next, true);
@@ -110,7 +123,9 @@ internal sealed class ServerUpdater(string installDir, Func<string, string, Canc
         }
         catch (Exception e) when (e is not (UpdateFailedException or OperationCanceledException))
         {
-            throw new UpdateFailedException($"업데이트하지 못했습니다: {e.Message}", e);
+            throw new UpdateFailedException(new(
+                $"업데이트하지 못했습니다: {e.Message}",
+                $"Update failed: {e.Message}"), e);
         }
         finally
         {

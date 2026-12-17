@@ -67,7 +67,7 @@ Copy-Item $ortNotices (Join-Path $mac 'ThirdPartyNotices-onnxruntime.txt')
 $required = @{
     $win = 'voxt.exe', 'Velopack.dll', 'Fonts/OFL-CourierPrime.txt', 'Fonts/OFL-MaruBuri.txt', 'Icons/LICENSE-FluentSystemIcons.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
         'server/voxt-server.exe', 'server/onnxruntime.dll', 'server/ThirdPartyNotices-onnxruntime.txt'
-    $mac = 'voxt-server', 'libonnxruntime.dylib', 'install.sh', 'pair.sh', 'run-server.sh', 'uninstall.sh', 'LICENSE',
+    $mac = 'voxt-server', 'libonnxruntime.dylib', 'install.sh', 'messages.sh', 'pair.sh', 'run-server.sh', 'uninstall.sh', 'LICENSE',
         'THIRD-PARTY-NOTICES.md', 'ThirdPartyNotices-onnxruntime.txt'
 }
 foreach ($dir in $required.Keys) {

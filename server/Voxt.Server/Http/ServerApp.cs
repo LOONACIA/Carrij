@@ -104,20 +104,26 @@ internal static class ServerApp
             long maxBody = pairing ? PairMaxBody : options.MaxBody;
             if ((expected is not null || state is not null) && !pairing && !Authorized(req.Headers.Authorization.ToString()))
             {
-                await Error(ctx, 401, "토큰이 없거나 틀렸습니다.", "unauthorized");
+                await Error(ctx, 401, new(
+                    "토큰이 없거나 틀렸습니다.",
+                    "Missing or invalid token."), "unauthorized");
                 return;
             }
             if (HttpMethods.IsPost(req.Method) || HttpMethods.IsPut(req.Method) || HttpMethods.IsPatch(req.Method))
             {
                 if (req.ContentLength is not { } size)
                 {
-                    await Error(ctx, 411, "Content-Length가 필요합니다.", "length_required");
+                    await Error(ctx, 411, new(
+                        "Content-Length가 필요합니다.",
+                        "Content-Length is required."), "length_required");
                     return;
                 }
                 if (size > maxBody)
                 {
                     var limit = maxBody >= 1024 * 1024 ? $"{maxBody / (1024 * 1024)}MB" : $"{maxBody}B";
-                    await Error(ctx, 413, $"요청이 너무 큽니다 (최대 {limit}).", "request_too_large");
+                    await Error(ctx, 413, new(
+                        $"요청이 너무 큽니다 (최대 {limit}).",
+                        $"The request is too large (maximum {limit})."), "request_too_large");
                     return;
                 }
             }
@@ -128,11 +134,16 @@ internal static class ServerApp
             catch (Exception ex) when (!ctx.Response.HasStarted)
             {
                 Log.Error($"{req.Method} {req.Path} 처리 실패", ex);
-                await Error(ctx, 500, "서버 내부 오류입니다. 서버 로그를 확인하세요.", "server_error");
+                await Error(ctx, 500, new(
+                    "서버 내부 오류입니다. 서버 로그를 확인하세요.",
+                    "Internal server error. Check the server logs."), "server_error");
                 return;
             }
             if (ctx.Response.StatusCode is 404 or 405 && !ctx.Response.HasStarted)
-                await Error(ctx, ctx.Response.StatusCode, ctx.Response.StatusCode == 404 ? "Not Found" : "Method Not Allowed", "invalid_request_error");
+                await Error(ctx, ctx.Response.StatusCode, ctx.Response.StatusCode == 404
+                    ? new("요청한 경로를 찾을 수 없습니다.", "Not Found", Legacy: "Not Found")
+                    : new("허용되지 않는 요청 방식입니다.", "Method Not Allowed", Legacy: "Method Not Allowed"),
+                    "invalid_request_error");
         });
 
         app.MapGet("/health", (HttpContext ctx) =>
@@ -173,7 +184,9 @@ internal static class ServerApp
                 }
                 if (code is null)
                 {
-                    await Error(ctx, 400, "요청 형식이 잘못됐습니다: code", "invalid_request_error");
+                    await Error(ctx, 400, new(
+                        "요청 형식이 잘못됐습니다: code",
+                        "Invalid request: code"), "invalid_request_error");
                     return;
                 }
                 try
@@ -188,7 +201,7 @@ internal static class ServerApp
                 catch (PairingException e)
                 {
                     Log.Warn($"페어링 거부: {e.Type}");
-                    await Error(ctx, e.Status, e.Message, e.Type);
+                    await Error(ctx, e.Status, e.Text, e.Type);
                 }
             });
 
@@ -199,7 +212,9 @@ internal static class ServerApp
                 var auth = ctx.Request.Headers.Authorization.ToString();
                 if (!auth.StartsWith("Bearer ", StringComparison.Ordinal) || state.Verify(auth[7..]) is not { } deviceId)
                 {
-                    await Error(ctx, 400, "페어링한 기기의 토큰으로만 연결을 끊을 수 있습니다.", "not_a_device");
+                    await Error(ctx, 400, new(
+                        "페어링한 기기의 토큰으로만 연결을 끊을 수 있습니다.",
+                        "Only a paired device can disconnect."), "not_a_device");
                     return;
                 }
                 state.RemoveDeviceById(deviceId);
@@ -232,18 +247,24 @@ internal static class ServerApp
                 }
                 if (options.Updater is not { } updater)
                 {
-                    await Error(ctx, 501, "이 서버는 앱에서 업데이트할 수 없습니다 (Mac에 서비스로 설치한 서버만). 서버 컴퓨터에서 설치 명령을 다시 실행하세요.",
+                    await Error(ctx, 501, new(
+                        "이 서버는 앱에서 업데이트할 수 없습니다 (Mac에 서비스로 설치한 서버만). 서버 컴퓨터에서 설치 명령을 다시 실행하세요.",
+                        "Only Mac services can update from the app. Run the installation command again on the server."),
                         "update_unsupported");
                     return;
                 }
                 if (Volatile.Read(ref transcribing) > 0)
                 {
-                    await Error(ctx, 409, "받아쓰는 중입니다. 잠시 뒤 다시 하세요.", "busy");
+                    await Error(ctx, 409, new(
+                        "받아쓰는 중입니다. 잠시 뒤 다시 하세요.",
+                        "The server is transcribing. Try again shortly."), "busy");
                     return;
                 }
                 if (!updater.TryBegin())
                 {
-                    await Error(ctx, 409, "이미 업데이트하는 중입니다.", "update_in_progress");
+                    await Error(ctx, 409, new(
+                        "이미 업데이트하는 중입니다.",
+                        "An update is already in progress."), "update_in_progress");
                     return;
                 }
                 try
@@ -275,7 +296,7 @@ internal static class ServerApp
                 catch (UpdateFailedException e)
                 {
                     Log.Error($"업데이트 실패: {e.Message}", e.InnerException);
-                    await Error(ctx, 502, e.Message, "update_failed");
+                    await Error(ctx, 502, e.Text, "update_failed");
                 }
                 finally
                 {
@@ -299,7 +320,9 @@ internal static class ServerApp
                 }
                 if (model is null || !SwitchableEngine.Choices.Contains(model, StringComparer.OrdinalIgnoreCase))
                 {
-                    await Error(ctx, 400, $"모델은 {string.Join(", ", SwitchableEngine.Choices)} 중 하나여야 합니다.", "invalid_model");
+                    await Error(ctx, 400, new(
+                        $"모델은 {string.Join(", ", SwitchableEngine.Choices)} 중 하나여야 합니다.",
+                        $"Choose one of these models: {string.Join(", ", SwitchableEngine.Choices)}."), "invalid_model");
                     return;
                 }
                 model = SwitchableEngine.Choices.First(c => string.Equals(c, model, StringComparison.OrdinalIgnoreCase));
@@ -310,7 +333,9 @@ internal static class ServerApp
                 catch (Exception e) when (e is StateFileException or IOException or UnauthorizedAccessException)
                 {
                     Log.Error($"고른 모델을 저장하지 못했습니다: {e.Message}");
-                    await Error(ctx, 500, "서버가 설정 파일에 쓰지 못했습니다. 서버 로그를 확인하세요.", "state_broken");
+                    await Error(ctx, 500, new(
+                        "서버가 설정 파일에 쓰지 못했습니다. 서버 로그를 확인하세요.",
+                        "Couldn't save the server settings. Check the server logs."), "state_broken");
                     return;
                 }
                 bool changed = switchable.Switch(model);
@@ -339,12 +364,16 @@ internal static class ServerApp
                 {
                     if (ModelStore.Find(model) is not { } spec || !SwitchableEngine.Choices.Contains(spec.Alias))
                     {
-                        await Error(ctx, 400, $"모델은 {string.Join(", ", SwitchableEngine.Choices)} 중 하나여야 합니다.", "invalid_model");
+                        await Error(ctx, 400, new(
+                            $"모델은 {string.Join(", ", SwitchableEngine.Choices)} 중 하나여야 합니다.",
+                            $"Choose one of these models: {string.Join(", ", SwitchableEngine.Choices)}."), "invalid_model");
                         return;
                     }
                     if (string.Equals(spec.Alias, switchable.Model, StringComparison.OrdinalIgnoreCase))
                     {
-                        await Error(ctx, 409, "지금 쓰는 모델은 지울 수 없습니다. 다른 모델로 바꾼 뒤 지우세요.", "model_in_use");
+                        await Error(ctx, 409, new(
+                            "지금 쓰는 모델은 지울 수 없습니다. 다른 모델로 바꾼 뒤 지우세요.",
+                            "Switch to another model before deleting the current one."), "model_in_use");
                         return;
                     }
                     bool deleted;
@@ -355,7 +384,9 @@ internal static class ServerApp
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
                         Log.Warn($"받은 모델을 지우지 못했습니다: {spec.Alias}: {e.Message}");
-                        await Error(ctx, 500, "모델 파일을 지우지 못했습니다 (바꾼 직전이면 잠시 뒤 다시). 서버 로그를 확인하세요.", "delete_failed");
+                        await Error(ctx, 500, new(
+                            "모델 파일을 지우지 못했습니다 (바꾼 직전이면 잠시 뒤 다시). 서버 로그를 확인하세요.",
+                            "Couldn't delete model files. If you just switched models, try again shortly. Check the server logs."), "delete_failed");
                         return;
                     }
                     await Json(ctx, 200, new JsonObject { ["model"] = spec.Alias, ["deleted"] = deleted });
@@ -368,7 +399,9 @@ internal static class ServerApp
             var requestId = ctx.Request.Headers["X-Request-Id"].FirstOrDefault() ?? "-";
             if (!ctx.Request.HasFormContentType)
             {
-                await Error(ctx, 400, "요청 형식이 잘못됐습니다: file", "invalid_request_error");
+                await Error(ctx, 400, new(
+                    "요청 형식이 잘못됐습니다: file",
+                    "Invalid request: file"), "invalid_request_error");
                 return;
             }
             IFormCollection form;
@@ -379,19 +412,25 @@ internal static class ServerApp
             catch (Microsoft.AspNetCore.Http.BadHttpRequestException e)
             {
                 // 본문이 크기 제한을 넘었거나 도중에 끊겼다 (서버 오류가 아니다)
-                await Error(ctx, e.StatusCode == 413 ? 413 : 400, $"요청을 읽지 못했습니다: {e.Message}", "invalid_request_error");
+                await Error(ctx, e.StatusCode == 413 ? 413 : 400, new(
+                    $"요청을 읽지 못했습니다: {e.Message}",
+                    $"Couldn't read the request: {e.Message}"), "invalid_request_error");
                 return;
             }
             catch (Exception e) when (e is InvalidDataException or IOException && !ctx.RequestAborted.IsCancellationRequested)
             {
                 // 경계가 없거나 본문이 중간에 끝난 multipart
-                await Error(ctx, 400, $"multipart 형식이 잘못됐습니다: {e.Message}", "invalid_request_error");
+                await Error(ctx, 400, new(
+                    $"multipart 형식이 잘못됐습니다: {e.Message}",
+                    $"Invalid multipart data: {e.Message}"), "invalid_request_error");
                 return;
             }
             var file = form.Files.GetFile("file");
             if (file is null)
             {
-                await Error(ctx, 400, "요청 형식이 잘못됐습니다: file", "invalid_request_error");
+                await Error(ctx, 400, new(
+                    "요청 형식이 잘못됐습니다: file",
+                    "Invalid request: file"), "invalid_request_error");
                 return;
             }
             // model 필드는 OpenAI 호환용으로 받기만 한다. 서버는 로딩된 모델 하나만 쓴다
@@ -400,22 +439,30 @@ internal static class ServerApp
             var format = form["response_format"].FirstOrDefault() ?? "json";
             if (language != "auto" && !Languages.Contains(language))
             {
-                await Error(ctx, 400, $"지원하지 않는 language: {language}", "invalid_request_error");
+                await Error(ctx, 400, new(
+                    $"지원하지 않는 language: {language}",
+                    $"Unsupported language: {language}"), "invalid_request_error");
                 return;
             }
             if (mode is not ("clean" or "verbatim"))
             {
-                await Error(ctx, 400, $"transcript_mode는 clean 또는 verbatim: {mode}", "invalid_request_error");
+                await Error(ctx, 400, new(
+                    $"transcript_mode는 clean 또는 verbatim: {mode}",
+                    $"transcript_mode must be clean or verbatim: {mode}"), "invalid_request_error");
                 return;
             }
             if (format is not ("json" or "verbose_json" or "text"))
             {
-                await Error(ctx, 400, $"지원하지 않는 response_format: {format}", "invalid_request_error");
+                await Error(ctx, 400, new(
+                    $"지원하지 않는 response_format: {format}",
+                    $"Unsupported response_format: {format}"), "invalid_request_error");
                 return;
             }
             if (engine.Status != "ready")
             {
-                await Error(ctx, 503, $"모델이 준비되지 않았습니다 ({engine.Status}).", "model_not_ready");
+                await Error(ctx, 503, new(
+                    $"모델이 준비되지 않았습니다 ({engine.Status}).",
+                    $"The model isn't ready ({engine.Status})."), "model_not_ready");
                 return;
             }
 
@@ -428,7 +475,7 @@ internal static class ServerApp
             }
             catch (AudioDecodeException e)
             {
-                await Error(ctx, 400, e.Message, "invalid_audio");
+                await Error(ctx, 400, e.Text, "invalid_audio");
                 return;
             }
             double duration = audio.Length / 16000.0;
@@ -442,7 +489,9 @@ internal static class ServerApp
             }
             catch (InvalidOperationException) when (engine.Status != "ready") // 기다리는 사이 모델을 바꿨다
             {
-                await Error(ctx, 503, $"모델이 준비되지 않았습니다 ({engine.Status}).", "model_not_ready");
+                await Error(ctx, 503, new(
+                    $"모델이 준비되지 않았습니다 ({engine.Status}).",
+                    $"The model isn't ready ({engine.Status})."), "model_not_ready");
                 return;
             }
             catch (OperationCanceledException) when (ctx.RequestAborted.IsCancellationRequested)
@@ -486,9 +535,14 @@ internal static class ServerApp
         return ctx.Response.WriteAsync(body.ToJsonString(JsonOptions));
     }
 
-    private static Task Error(HttpContext ctx, int status, string message, string type) =>
+    private static Task Error(HttpContext ctx, int status, ServerText message, string type) =>
         Json(ctx, status, new JsonObject
         {
-            ["error"] = new JsonObject { ["message"] = message, ["type"] = type, ["code"] = status },
+            ["error"] = new JsonObject
+            {
+                ["message"] = message.ForRequest(ctx.Request.Headers.AcceptLanguage.FirstOrDefault()),
+                ["type"] = type,
+                ["code"] = status,
+            },
         });
 }

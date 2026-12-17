@@ -5,4 +5,5 @@
 #   sh pair.sh --list       페어링한 기기 목록
 #   sh pair.sh --remove 이름  그 기기의 연결 끊기
 set -eu
+. "$(dirname "$0")/messages.sh"
 exec "$(cd "$(dirname "$0")" && pwd)/voxt-server" pair "$@"

@@ -39,7 +39,9 @@ if (opt.ShowVersion)
 var token = Environment.GetEnvironmentVariable("VOXT_TOKEN") is { Length: > 0 } t ? t : null;
 if (token is null && !opt.NoAuth && !opt.Remote)
 {
-    Console.Error.WriteLine("VOXT_TOKEN 환경 변수가 필요합니다 (수동 테스트는 --no-auth).");
+    Console.Error.WriteLine(ServerText.Terminal(
+        "VOXT_TOKEN 환경 변수가 필요합니다 (수동 테스트는 --no-auth).",
+        "VOXT_TOKEN is required. Use --no-auth for manual testing."));
     return 1;
 }
 
@@ -97,7 +99,10 @@ try
 }
 catch (Exception e) when (e is IOException or StateFileException or FormatException or UnauthorizedAccessException)
 {
-    Console.Error.WriteLine($"서버를 시작하지 못했습니다: {e.Message}");
+    var detail = e is StateFileException stateError ? stateError.Text.ForTerminal : e.Message;
+    Console.Error.WriteLine(ServerText.Terminal(
+        $"서버를 시작하지 못했습니다: {detail}",
+        $"Couldn't start the server: {detail}"));
     return 1;
 }
 stop = () => app.Lifetime.StopApplication();
@@ -156,7 +161,8 @@ return 0;
 /// <summary>명령줄 옵션. 예전 Python 서버의 옵션을 그대로 받는다 (--dtype는 받기만 한다).</summary>
 internal sealed record ServerOptions
 {
-    public const string Usage = """
+    public static string Usage => ServerText.Terminal(
+        """
         voxt-server [옵션]          음성 인식 서버를 띄운다 (stdout 첫 줄: VOXT_LISTENING port=N)
         voxt-server pair [...]      원격 서버에 기기를 페어링하는 코드 받기 (pair --help)
         voxt-server set-model 모델   원격 서버가 다음 시작부터 쓸 모델 (2.0|nano, 앱의 모델 칸과 같은 값)
@@ -182,7 +188,34 @@ internal sealed record ServerOptions
 
         환경 변수: VOXT_TOKEN(실행별 토큰, --remote가 아니면 필요), HF_ENDPOINT(Hugging Face 미러),
                    VOXT_UPDATE_BASE(원격 서버 업데이트를 받을 곳. 시험용, 기본은 GitHub 최신 릴리스)
-        """;
+        """,
+        """
+        voxt-server [options]       Start the speech recognition server (first line on stdout: VOXT_LISTENING port=N)
+        voxt-server pair [...]      Get a pairing code for the remote server (pair --help)
+        voxt-server set-model MODEL Set the remote server model for the next start (2.0|nano)
+        voxt-server model-delete MODEL Delete downloaded model files [--models-dir DIR]
+        voxt-server model-status [--model] [--device] [--models-dir]
+                                    Show whether the model is ready and bytes left to download (one line of JSON)
+
+          --model 2.0|nano|fake|DIR   Default: 2.0. Downloads from Hugging Face on first use. Use fake for testing.
+          --device auto|webgpu|cpu    Encoder device. auto uses WebGPU on Mac and CPU elsewhere. The decoder always uses CPU.
+          --threads N                 CPU inference threads (default: core count, up to 8)
+          --remote                    Advertise on the LAN via mDNS and accept paired device tokens
+                                      (defaults: --host 0.0.0.0, --port 8765)
+          --hosted                    Remote server started by voxt. Forward update requests to the app on stdout
+                                      (VOXT_UPDATE_REQUESTED)
+          --name NAME                 Remote server name (default: computer name)
+          --state-dir DIR             Store the remote server ID and paired device list here
+          --models-dir DIR            Download models here
+          --host ADDRESS              Default: 127.0.0.1 (0.0.0.0 with --remote)
+          --port N                    Use 0 for an available port. Default: 0 (8765 with --remote)
+          --max-body-mb N             Request size limit (default: 16)
+          --no-auth                   Skip token checks for manual testing
+          --version
+
+        Environment: VOXT_TOKEN (required unless using --remote or --no-auth), HF_ENDPOINT (Hugging Face mirror),
+                     VOXT_UPDATE_BASE (remote update source for testing, defaults to the latest GitHub release)
+        """);
 
     public string Model { get; init; } = "2.0";
     public string Device { get; init; } = "auto";
@@ -213,8 +246,10 @@ internal sealed record ServerOptions
                 inline = a[(eq + 1)..];
                 a = a[..eq];
             }
-            string Value() => inline ?? (i + 1 < args.Length ? args[++i] : throw new ArgumentException($"{a}에 값이 필요합니다."));
-            int Int() => int.TryParse(Value(), out var n) ? n : throw new ArgumentException($"{a}는 정수여야 합니다.");
+            string Value() => inline ?? (i + 1 < args.Length ? args[++i] :
+                throw new ArgumentException(ServerText.Terminal($"{a}에 값이 필요합니다.", $"{a} requires a value.")));
+            int Int() => int.TryParse(Value(), out var n) ? n :
+                throw new ArgumentException(ServerText.Terminal($"{a}는 정수여야 합니다.", $"{a} must be an integer."));
             switch (a)
             {
                 case "--model": o = o with { Model = Value() }; break;
@@ -226,7 +261,10 @@ internal sealed record ServerOptions
                         Log.Warn($"--device {device}는 더 쓰지 않습니다. auto로 돌립니다.");
                         device = "auto";
                     }
-                    if (device is not ("auto" or "webgpu" or "cpu")) throw new ArgumentException($"--device는 auto, webgpu, cpu 중 하나: {device}");
+                    if (device is not ("auto" or "webgpu" or "cpu"))
+                        throw new ArgumentException(ServerText.Terminal(
+                            $"--device는 auto, webgpu, cpu 중 하나: {device}",
+                            $"--device must be auto, webgpu, or cpu: {device}"));
                     o = o with { Device = device };
                     break;
                 case "--dtype": Value(); break; // 예전 Python 서버의 옵션 (Mac 서비스 스크립트 호환). 정밀도는 장치에 따라 정해진다
@@ -239,13 +277,19 @@ internal sealed record ServerOptions
                 case "--host": host = Value(); break;
                 case "--port":
                     port = Int();
-                    if (port is < 0 or > 65535) throw new ArgumentException($"--port는 0~65535: {port}");
+                    if (port is < 0 or > 65535)
+                        throw new ArgumentException(ServerText.Terminal(
+                            $"--port는 0~65535: {port}",
+                            $"--port must be between 0 and 65535: {port}"));
                     break;
                 case "--max-body-mb": o = o with { MaxBodyMb = Math.Max(1, Int()) }; break;
                 case "--no-auth": o = o with { NoAuth = true }; break;
                 case "-h" or "--help": o = o with { Help = true }; break;
                 case "--version": o = o with { ShowVersion = true }; break;
-                default: throw new ArgumentException($"알 수 없는 옵션: {args[i]}");
+                default:
+                    throw new ArgumentException(ServerText.Terminal(
+                        $"알 수 없는 옵션: {args[i]}",
+                        $"Unknown option: {args[i]}"));
             }
         }
         return o with

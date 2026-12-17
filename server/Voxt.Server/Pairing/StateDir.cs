@@ -292,11 +292,15 @@ internal sealed class StateDir
         {
             var state = ReadJson(PairingFile, brokenOk: true);
             if (state is null || state["code_hash"] is not JsonValue)
-                throw new PairingException(403, "pairing_closed", "페어링이 열려 있지 않습니다. 서버 컴퓨터에서 pair 명령으로 코드를 받으세요.");
+                throw new PairingException(403, "pairing_closed", new(
+                    "페어링이 열려 있지 않습니다. 서버 컴퓨터에서 pair 명령으로 코드를 받으세요.",
+                    "Pairing is closed. Run pair on the server to get a code."));
             if (_clock() > (Num(state, "expires") ?? 0))
             {
                 ClosePairing();
-                throw new PairingException(403, "pairing_expired", "코드가 만료됐습니다. pair 명령을 다시 실행하세요.");
+                throw new PairingException(403, "pairing_expired", new(
+                    "코드가 만료됐습니다. pair 명령을 다시 실행하세요.",
+                    "Code expired. Run pair again."));
             }
             if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(Hash(code)), Encoding.ASCII.GetBytes(Str(state, "code_hash"))))
             {
@@ -304,11 +308,15 @@ internal sealed class StateDir
                 if (attempts >= MaxAttempts)
                 {
                     ClosePairing();
-                    throw new PairingException(403, "pairing_locked", "코드가 여러 번 틀려 폐기했습니다. pair 명령을 다시 실행하세요.");
+                    throw new PairingException(403, "pairing_locked", new(
+                        "코드가 여러 번 틀려 폐기했습니다. pair 명령을 다시 실행하세요.",
+                        "Too many incorrect attempts. Run pair again for a new code."));
                 }
                 state["attempts"] = attempts;
                 WriteJson(PairingFile, state);
-                throw new PairingException(403, "pairing_wrong_code", $"코드가 틀렸습니다 ({MaxAttempts - attempts}번 남음).");
+                throw new PairingException(403, "pairing_wrong_code", new(
+                    $"코드가 틀렸습니다 ({MaxAttempts - attempts}번 남음).",
+                    $"Incorrect pairing code. Attempts left: {MaxAttempts - attempts}."));
             }
             (string Token, Device Device) result;
             try
@@ -318,12 +326,16 @@ internal sealed class StateDir
             catch (StateFileException e)
             {
                 Log.Error($"페어링 실패: {e.Message}");
-                throw new PairingException(500, "state_broken", "서버의 기기 목록 파일이 깨져 있습니다. 서버 로그를 확인하세요.");
+                throw new PairingException(500, "state_broken", new(
+                    "서버의 기기 목록 파일이 깨져 있습니다. 서버 로그를 확인하세요.",
+                    "The paired device list is damaged. Check the server logs."));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Log.Error($"페어링 실패: 기기 목록을 쓸 수 없습니다: {e.Message}");
-                throw new PairingException(500, "state_broken", "서버가 기기 목록 파일에 쓰지 못했습니다. 서버 로그를 확인하세요.");
+                throw new PairingException(500, "state_broken", new(
+                    "서버가 기기 목록 파일에 쓰지 못했습니다. 서버 로그를 확인하세요.",
+                    "Couldn't save the paired device list. Check the server logs."));
             }
             try
             {
@@ -366,7 +378,9 @@ internal sealed class StateDir
         catch (IOException e)
         {
             if (brokenOk) return null;
-            throw new StateFileException($"{path}을(를) 읽을 수 없습니다 ({e.Message}). 고치거나 지운 뒤 다시 시도하세요.");
+            throw new StateFileException(new(
+                $"{path}을(를) 읽을 수 없습니다 ({e.Message}). 고치거나 지운 뒤 다시 시도하세요.",
+                $"Couldn't read {path} ({e.Message}). Fix or delete the file and try again."));
         }
         try
         {
@@ -376,7 +390,9 @@ internal sealed class StateDir
         {
         }
         if (brokenOk) return null;
-        throw new StateFileException($"{path}의 형식이 잘못됐습니다. 고치거나 지운 뒤 다시 시도하세요.");
+        throw new StateFileException(new(
+            $"{path}의 형식이 잘못됐습니다. 고치거나 지운 뒤 다시 시도하세요.",
+            $"Invalid format in {path}. Fix or delete the file and try again."));
     }
 
     /// <summary>임시 파일에 쓰고 바꿔치기해서, 읽는 쪽이 반쯤 쓴 파일을 보지 않게 한다. Mac·Linux에서 권한 600.</summary>
@@ -400,10 +416,14 @@ internal sealed class StateDir
 internal sealed record Device(string Id, string Name, double PairedAt, double? LastSeen);
 
 /// <summary>상태 파일이 있는데 읽을 수 없다. 덮어쓰면 기기 목록·서버 ID를 잃으므로 쓰지 않고 멈춘다.</summary>
-internal sealed class StateFileException(string message) : Exception(message);
-
-internal sealed class PairingException(int status, string type, string message) : Exception(message)
+internal sealed class StateFileException(ServerText text) : Exception(text.Korean)
 {
+    public ServerText Text { get; } = text;
+}
+
+internal sealed class PairingException(int status, string type, ServerText text) : Exception(text.Korean)
+{
+    public ServerText Text { get; } = text;
     public int Status { get; } = status;
     public string Type { get; } = type;
 }

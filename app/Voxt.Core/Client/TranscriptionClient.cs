@@ -72,13 +72,19 @@ public sealed class TranscriptionClient : IDisposable
         Timeout = Timeout.InfiniteTimeSpan, // 요청마다 CancellationToken으로 제한
     };
 
+    private Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        request.Headers.AcceptLanguage.ParseAdd(UiText.Current.LanguageCode);
+        return _http.SendAsync(request, ct);
+    }
+
     public async Task<ServerHealth> GetHealthAsync(ServerEndpoint endpoint, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(5));
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint.BaseUri, "health"));
         Authorize(request, endpoint);
-        using var response = await _http.SendAsync(request, cts.Token);
+        using var response = await SendAsync(request, cts.Token);
         var body = await response.Content.ReadAsStringAsync(cts.Token);
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, body);
         using var doc = JsonDocument.Parse(body);
@@ -105,7 +111,7 @@ public sealed class TranscriptionClient : IDisposable
         Authorize(request, endpoint);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromMinutes(10));
-        using var response = await _http.SendAsync(request, cts.Token);
+        using var response = await SendAsync(request, cts.Token);
         var text = await response.Content.ReadAsStringAsync(cts.Token);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return ServerUpdateResult.NeedsCommand;
         if (response.StatusCode == HttpStatusCode.NotImplemented) return ServerUpdateResult.Manual;
@@ -128,7 +134,7 @@ public sealed class TranscriptionClient : IDisposable
         {
             Content = JsonContent(body),
         };
-        using var response = await _http.SendAsync(request, cts.Token);
+        using var response = await SendAsync(request, cts.Token);
         var text = await response.Content.ReadAsStringAsync(cts.Token);
         if (response.StatusCode == HttpStatusCode.NotFound)
             throw new ServerRejectedException(UiText.Current.PairUnsupported,
@@ -181,7 +187,7 @@ public sealed class TranscriptionClient : IDisposable
         Authorize(request, endpoint);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(5));
-        using var response = await _http.SendAsync(request, cts.Token);
+        using var response = await SendAsync(request, cts.Token);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return false;
         if (response.StatusCode == HttpStatusCode.Unauthorized) return true;
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, await response.Content.ReadAsStringAsync(cts.Token));
@@ -193,7 +199,7 @@ public sealed class TranscriptionClient : IDisposable
         Authorize(request, endpoint);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(15)); // 지우기는 몇 GB를 지우므로 조금 넉넉히
-        using var response = await _http.SendAsync(request, cts.Token);
+        using var response = await SendAsync(request, cts.Token);
         var text = await response.Content.ReadAsStringAsync(cts.Token);
         // 새 서버는 이 경로들에서 404를 내지 않는다 (없는 모델을 지우면 200 deleted=false)
         if (response.StatusCode == HttpStatusCode.NotFound)
@@ -227,7 +233,7 @@ public sealed class TranscriptionClient : IDisposable
         request.Headers.Add("X-Request-Id", requestId);
         try
         {
-            using var response = await _http.SendAsync(request, cts.Token);
+            using var response = await SendAsync(request, cts.Token);
             var body = await response.Content.ReadAsStringAsync(cts.Token);
             if (!response.IsSuccessStatusCode)
                 throw new TranscriptionException(Rejected(response.StatusCode, body).Message, unauthorized: response.StatusCode == HttpStatusCode.Unauthorized);

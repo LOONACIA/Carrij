@@ -152,6 +152,7 @@ public sealed class ServerDiscovery(IServerBrowser browser)
         try
         {
             using var http = new HttpClient { Timeout = timeout };
+            http.DefaultRequestHeaders.AcceptLanguage.ParseAdd(UiText.Current.LanguageCode);
             using var response = await http.GetAsync($"http://127.0.0.1:{DefaultPort}/health", ct);
             var body = await response.Content.ReadAsStringAsync(ct);
             return response.StatusCode == HttpStatusCode.Unauthorized

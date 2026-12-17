@@ -4,6 +4,8 @@ public abstract partial class UiText
 {
     public static UiText Current { get; private set; } = new KoreanText(false);
 
+    public abstract string LanguageCode { get; }
+
     public static string ResolveLanguage(string? systemLanguage, string? setting) => setting switch
     {
         "ko" or "en" => setting,
@@ -41,6 +43,7 @@ public abstract partial class UiText
 
 public sealed partial class KoreanText(bool isMac) : UiText
 {
+    public override string LanguageCode => "ko";
     private bool IsMac { get; } = isMac;
     private string ThisDeviceSubject => IsMac ? "이 Mac이" : "이 PC가";
     private string ThisDeviceTopic => IsMac ? "이 Mac은" : "이 PC는";
@@ -53,6 +56,7 @@ public sealed partial class KoreanText(bool isMac) : UiText
 
 public sealed partial class EnglishText(bool isMac) : UiText
 {
+    public override string LanguageCode => "en";
     private bool IsMac { get; } = isMac;
     private string Device => IsMac ? "this Mac" : "this PC";
     private string ServerFolder => IsMac ? "the server folder inside the voxt app" : "the server folder next to voxt.exe";
