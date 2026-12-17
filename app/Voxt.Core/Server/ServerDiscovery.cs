@@ -138,6 +138,28 @@ public sealed class ServerDiscovery(IServerBrowser browser)
         return hit;
     }
 
+    /// <summary>
+    /// 이 컴퓨터의 기본 포트(127.0.0.1:8765)에 원격용 voxt 서버가 떠 있는지. 같은 컴퓨터 안의 통신이라 macOS 로컬 네트워크 권한과
+    /// 관계없다 (처음 실행에 허용 창이 떠 있는 동안 mDNS로는 아무것도 보이지 않는다). 토큰 없이 /health를 물으면 voxt 서버는
+    /// voxt 오류 형식의 401로, 토큰을 안 받는 서버는 server_id가 든 200으로 답한다. 이 앱이 띄우는 서버는 다른 포트를 쓴다.
+    /// </summary>
+    public static async Task<bool> IsServerOnLoopbackAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = timeout };
+            using var response = await http.GetAsync($"http://127.0.0.1:{DefaultPort}/health", ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            return response.StatusCode == HttpStatusCode.Unauthorized
+                ? body.Contains("\"unauthorized\"", StringComparison.Ordinal)
+                : response.IsSuccessStatusCode && body.Contains("\"server_id\"", StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>서버 ID로 찾는다. 찾으면 바로 끝낸다.</summary>
     public async Task<DiscoveredServer?> FindByIdAsync(string id, TimeSpan timeout, CancellationToken ct)
     {

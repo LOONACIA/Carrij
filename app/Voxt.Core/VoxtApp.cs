@@ -96,10 +96,9 @@ public sealed class VoxtApp : IDisposable
             }
             // 모델이 있어도 이 컴퓨터가 이미 voxt 서버면(서버와 모델 폴더를 같이 쓴다) 모델을 한 번 더 올리기 전에 묻는다.
             // 묻는 창에 "이미 서버로 쓰이고 있습니다" 안내가 뜬다
-            else if (model is { Ready: true }
-                     && Task.Run(() => _discovery.FindLocalAsync(TimeSpan.FromSeconds(3), CancellationToken.None)).GetAwaiter().GetResult() is { } local)
+            else if (model is { Ready: true } && Task.Run(FindThisComputersServerAsync).GetAwaiter().GetResult() is { } local)
             {
-                Log.Info($"처음 실행: 이 컴퓨터가 이미 voxt 서버({local.Name})라 이 PC에서 돌릴지 묻습니다");
+                Log.Info($"처음 실행: 이 컴퓨터가 이미 voxt 서버({local})라 이 PC에서 돌릴지 묻습니다");
                 Settings.Set(["server", "runLocal"], false, s => s.Server.RunLocal = false);
             }
         }
@@ -124,6 +123,14 @@ public sealed class VoxtApp : IDisposable
     public void OnSuspendOrLock() => Dictation.OnSuspendOrLock();
 
     /// <summary>키보드 훅을 건다. 실패하면 null을 돌려주고 <paramref name="error"/>에 이유를 담는다.</summary>
+    /// <summary>이 컴퓨터가 이미 voxt 서버인지: mDNS로 찾고, 못 찾으면 이 컴퓨터의 기본 포트에 직접 묻는다 (macOS 로컬 네트워크 허용 전).</summary>
+    private async Task<string?> FindThisComputersServerAsync()
+    {
+        if (await _discovery.FindLocalAsync(TimeSpan.FromSeconds(3), CancellationToken.None) is { } local) return local.Name;
+        return await ServerDiscovery.IsServerOnLoopbackAsync(TimeSpan.FromSeconds(1), CancellationToken.None)
+            ? $"127.0.0.1:{ServerDiscovery.DefaultPort}" : null;
+    }
+
     private IHotkeySource? StartHook(HotkeyStateMachine machine, out string? error)
     {
         var hook = Platform.CreateHotkeySource(machine, (action, reason) => Platform.Dispatcher.Post(() => Dictation.OnHotkey(action, reason)));

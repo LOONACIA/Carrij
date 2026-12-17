@@ -6,7 +6,7 @@ namespace Voxt.Mac;
 
 /// <summary>
 /// 알림 센터에 알림을 띄운다 (Windows의 트레이 풍선에 해당). 앱 번들(번들 ID)로 실행할 때만 된다.
-/// 처음 띄울 때 macOS가 허용을 묻는다. 거부했으면 조용히 넘어간다 (로그에는 남는다).
+/// 앱을 시작할 때(<see cref="RequestAuthorization"/>) macOS가 허용을 묻는다. 거부했으면 조용히 넘어간다 (로그에는 남는다).
 /// </summary>
 public static unsafe partial class MacNotifications
 {
@@ -23,22 +23,39 @@ public static unsafe partial class MacNotifications
         }
     }
 
+    /// <summary>아직 정하지 않았으면 macOS가 알림 허용을 묻는다 (앱 시작 때). 이미 정했으면 묻지 않는다.</summary>
+    public static void RequestAuthorization()
+    {
+        if (!IsAvailable) return;
+        lock (Gate)
+        {
+            using var pool = new Pool();
+            Prepare();
+        }
+    }
+
+    // Gate 안에서 부른다
+    private static void Prepare()
+    {
+        if (_center == 0)
+        {
+            _ = NativeLibrary.Load("/System/Library/Frameworks/UserNotifications.framework/UserNotifications");
+            _center = Send(Send(Class("UNUserNotificationCenter"), Sel("currentNotificationCenter")), Sel("retain"));
+        }
+        if (!_asked)
+        {
+            _asked = true;
+            Authorize(_center, Sel("requestAuthorizationWithOptions:completionHandler:"), 1 << 2 /* alert */, Completion.Block);
+        }
+    }
+
     public static void Show(string title, string text)
     {
         if (!IsAvailable) return;
         lock (Gate)
         {
             using var pool = new Pool();
-            if (_center == 0)
-            {
-                _ = NativeLibrary.Load("/System/Library/Frameworks/UserNotifications.framework/UserNotifications");
-                _center = Send(Send(Class("UNUserNotificationCenter"), Sel("currentNotificationCenter")), Sel("retain"));
-            }
-            if (!_asked)
-            {
-                _asked = true;
-                Authorize(_center, Sel("requestAuthorizationWithOptions:completionHandler:"), 1 << 2 /* alert */, Completion.Block);
-            }
+            Prepare();
             var content = Send(Send(Class("UNMutableNotificationContent"), Sel("alloc")), Sel("init"));
             Add(content, Sel("setTitle:"), String(title));
             Add(content, Sel("setBody:"), String(text));
