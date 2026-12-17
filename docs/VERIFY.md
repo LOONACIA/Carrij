@@ -308,6 +308,6 @@ Mac 서버를 사용자 서비스로 (sudo 없이, 2026-12-16):
 남은 Windows 코드 정리 (2026-12-17, 설계 §4.2 "코드 구조"):
 - [x] macOS: Core·Presentation 빌드, `Voxt.Core.Tests` 129개, Windows 프로젝트와 미리보기 컴파일, Core·Presentation에 Windows API 없음 (`DispatcherTimer` 포함)
 - [x] macOS: `OverlayPresenter`를 가짜 시간으로: 정한 시간 뒤 숨김, 그 전에 새 상태가 오면 숨기지 않음, HideNow 뒤 늦게 온 타이머가 다음 상태를 숨기지 않음 (커밋하지 않은 확인)
-- [ ] Windows: `dotnet test app`, 미리보기를 정리 전 캡처와 픽셀 비교 (`choose-dialog`·`choose-dialog-model`, `overlay-*`), `a11y.txt`
+- [x] Windows: `dotnet test app` (Core 129개, 서버 29개, 앱 6개 통과). 미리보기를 정리 전(`84698a9`)과 픽셀 비교: `choose-*`·`overlay-*`를 포함해 모두 같음. 다른 것은 매번 새로 만드는 토큰(`pending-invite`·`pending-pair`)과 `overlay-working`의 몇 픽셀뿐이고, `overlay-working`은 다시 찍으면 정리 전과 같아 잉크 줄 애니메이션을 찍는 순간 차이. 새 `remote-local`은 눈으로 봄. `a11y*.txt` 네 개도 같음(토큰만 다름)
 - [ ] 직접: 첫 실행 "어디서 받아쓸까요?"를 마우스·키보드로(이 PC → 모델, 뒤로, Esc, 다른 컴퓨터의 서버, 나중에), 설정 창 Esc(단축키 입력 중·서버 카드·닫기), 오버레이가 정한 시간 뒤 사라지고 녹음 중 눈금이 움직임, 새 버전 알림이 열린 설정 창에 바로 보임
 
