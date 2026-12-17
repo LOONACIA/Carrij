@@ -304,3 +304,10 @@ Mac 서버를 사용자 서비스로 (sudo 없이, 2026-12-16):
 - [x] Windows: 미리보기 `a11y.txt`가 정리 전과 같음. 처음에는 키캡이 `Keycap { Text = Ctrl, ... }`으로, 음량 눈금 48개가 목록 항목으로 읽혀 `PlainItems`를 고침 (UI.md "코드")
 - [x] Windows: 서버 목록·페어링 코드 칸·받은 모델도 목록으로 읽히지 않음 (미리보기 `a11y`가 펼친 상태도 덤프하게 함). 고치기 전 `PlainItems`로 돌리면 네 곳 모두 `ServerItem { Name = … }` 같은 목록 항목으로 나옴. 코드 칸의 빈 글자 6개는 정리 전에도 같음
 - [ ] 직접: 실제 voxt로 받아쓰기, 설정 창의 칸을 하나씩 바꾸기(마이크 고르기·테스트, 단축키 바꾸기와 Esc, 모델·언어·방식, 세부 조정 − +, 자동 실행), 원격 서버 연결·끊기, 페어링 코드 칸에 "123 456" 붙여 넣기, 스크린리더 알림, "명령 복사"를 누르면 설치 명령 칸이 바로 열림
+
+남은 Windows 코드 정리 (2026-12-17, 설계 §4.2 "코드 구조"):
+- [x] macOS: Core·Presentation 빌드, `Voxt.Core.Tests` 129개, Windows 프로젝트와 미리보기 컴파일, Core·Presentation에 Windows API 없음 (`DispatcherTimer` 포함)
+- [x] macOS: `OverlayPresenter`를 가짜 시간으로: 정한 시간 뒤 숨김, 그 전에 새 상태가 오면 숨기지 않음, HideNow 뒤 늦게 온 타이머가 다음 상태를 숨기지 않음 (커밋하지 않은 확인)
+- [ ] Windows: `dotnet test app`, 미리보기를 정리 전 캡처와 픽셀 비교 (`choose-dialog`·`choose-dialog-model`, `overlay-*`), `a11y.txt`
+- [ ] 직접: 첫 실행 "어디서 받아쓸까요?"를 마우스·키보드로(이 PC → 모델, 뒤로, Esc, 다른 컴퓨터의 서버, 나중에), 설정 창 Esc(단축키 입력 중·서버 카드·닫기), 오버레이가 정한 시간 뒤 사라지고 녹음 중 눈금이 움직임, 새 버전 알림이 열린 설정 창에 바로 보임
+

@@ -37,6 +37,7 @@
 - 사용자가 바꾼 값은 지금 설정과 다를 때만 적용한다. 설정을 화면에 다시 채울 때 저장이 일어나지 않게 하는 방법이다 (막는 플래그를 두지 않는다)
 - 안내 줄은 ViewModel의 `Hint`(글·종류·알릴지)로 내고 창이 그린다 (아이콘·색·스크린리더 알림). 같은 글이어도 보일 때마다 다시 알린다
 - 색은 `DynamicResource`나 코드 비하인드의 `SetResourceReference`로 칠한다 (테마가 바뀌면 따라가게). 스타일이 없던 요소에 트리거를 넣으려고 지역 `Style`을 붙이지 않는다
+- 창 이벤트(활성화, Esc)는 ViewModel 메서드로 넘기고 할 일은 ViewModel이 정한다 (`OnWindowActivated`, `HandleEscape`). 대화 상자도 같다 (`ServerChoiceViewModel`)
 - 패널에 자식을 넣던 목록(키캡, 음량 눈금, 서버 목록 등)은 `PlainItems`로: 스크린리더에 목록으로 읽히지 않고 Tab에 서지 않아 패널과 같다
 
 ## 확인
