@@ -553,7 +553,7 @@
                                                 <TextBlock x:Name="PairTitle" Text="{Binding Server.Pairing.PairTitle}"
                                                            FontFamily="{StaticResource SerifFont}" FontSize="16" />
                                                 <TextBlock Classes="Caption" Margin="0,4,0,0" IsVisible="{Binding Server.Pairing.CommandVisible}"
-                                                           Text="Mac 터미널에 이 명령을 붙여 넣으면 저절로 연결됩니다." />
+                                                           Text="{Binding Server.Pairing.CommandCaption}" />
                                                 <DockPanel Margin="0,10,0,0" IsVisible="{Binding Server.Pairing.CommandVisible}">
                                                     <Button x:Name="CopyPairPanelButton" Command="{Binding Server.Invite.CopyPairPanelCommand}"
                                                             Classes="ActionButton" DockPanel.Dock="Right" Content="복사"
@@ -569,9 +569,9 @@
                                                            IsVisible="{Binding !Server.Pairing.CommandVisible}" Text="{Binding Server.Pairing.CodeLead}" />
                                                 <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,16,0,0" TextWrapping="Wrap"
                                                            IsVisible="{Binding Server.Pairing.CommandVisible}">
-                                                    <Run Text="또는 Mac에서" />
+                                                    <Run Text="{Binding Server.Pairing.PairScriptBefore}" />
                                                     <Run Text="sh ~/voxt-server/pair.sh" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource TextPrimary}" />
-                                                    <Run Text="가 보여 주는 숫자 6자리:" />
+                                                    <Run Text="{Binding Server.Pairing.PairScriptAfter}" />
                                                 </TextBlock>
                                                 <Grid Margin="0,10,0,0" HorizontalAlignment="Left">
                                                     <ui:PlainItems x:Name="CodeCaps" ItemsSource="{Binding Server.Pairing.CodeCaps}" IsHitTestVisible="False">

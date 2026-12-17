@@ -355,6 +355,9 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 vm.Server.ServerKindIndex = 1;
                 vm.Server.Pairing.BeginPairing(new Uri("http://192.168.0.20:8765/"), "DESKTOP", hostedByApp: true);
                 Snap("pair");
+                // 주소를 직접 적어 어떤 서버인지 모를 때: Windows PC와 Mac을 함께 안내
+                vm.Server.Pairing.BeginPairing(new Uri("http://192.168.0.20:8765/"), "192.168.0.20", hostedByApp: null);
+                Snap("pair-manual");
                 break;
             }
             case "caption":

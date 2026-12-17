@@ -19,21 +19,31 @@ public sealed partial class PairingViewModel(ServerViewModel server, DictationSe
     /// <summary>Mac 서버처럼 터미널에 붙여 넣을 명령이 있는지. voxt 앱이 공유하는 서버는 그 PC의 설정 창에 코드가 보인다.</summary>
     [ObservableProperty] private bool _commandVisible = true;
     [ObservableProperty] private string _codeLead = "";
+    [ObservableProperty] private string _commandCaption = "";
+    [ObservableProperty] private string _pairScriptBefore = "";
+    [ObservableProperty] private string _pairScriptAfter = "";
 
     internal void Stop() => _pairCts?.Cancel();
 
-    internal void BeginPairing(Uri baseUri, string name, ServerInvite? preview = null, bool hostedByApp = false)
+    /// <param name="hostedByApp">voxt 앱이 공유하는 서버인지 (찾기의 TXT <c>host=app</c>). 주소를 직접 적어 모르면 null: 두 경우를 함께 안내한다.</param>
+    internal void BeginPairing(Uri baseUri, string name, ServerInvite? preview = null, bool? hostedByApp = false)
     {
         _pairCts?.Cancel();
         _pairTarget = (baseUri, name);
         PairTitle = $"{name}와 연결";
         PairPanelVisible = true;
         ShowPairHint("");
-        CommandVisible = !hostedByApp;
-        CodeLead = hostedByApp ? $"{name}의 voxt 설정 창 → '같은 네트워크에 공유' → 'PC 연결'이 보여 주는 숫자 6자리:" : "";
+        CommandVisible = hostedByApp != true;
+        CodeLead = hostedByApp == true ? $"{name}의 voxt 설정 창 → '같은 네트워크에 공유' → 'PC 연결'이 보여 주는 숫자 6자리:" : "";
+        CommandCaption = hostedByApp is null
+            ? "Mac 서버면 Mac 터미널에 이 명령을 붙여 넣어도 저절로 연결됩니다."
+            : "Mac 터미널에 이 명령을 붙여 넣으면 저절로 연결됩니다.";
+        (PairScriptBefore, PairScriptAfter) = hostedByApp is null
+            ? ("서버 컴퓨터가 보여 주는 숫자 6자리를 입력하세요. Windows PC면 voxt 설정 창 → '같은 네트워크에 공유' → 'PC 연결', Mac이면", "에 나옵니다:")
+            : ("또는 Mac에서", "가 보여 주는 숫자 6자리:");
         // 코드 대신 붙여 넣을 짧은 명령: 같은 비밀값을 이 서버에 계속 보내 본다 (찾기에 안 보이는 주소여도).
         // 앱이 공유하는 서버에는 명령을 붙여 넣을 터미널이 없으므로 코드만
-        if (!hostedByApp) server.Invite.Show(preview ?? dictation.StartInvite(baseUri, name), server.Invite.InvitePanelVisible);
+        if (hostedByApp != true) server.Invite.Show(preview ?? dictation.StartInvite(baseUri, name), server.Invite.InvitePanelVisible);
         Code = "";
         server.RequestFocus(FocusTarget.PairPanel);
     }

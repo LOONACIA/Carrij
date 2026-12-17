@@ -253,7 +253,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
     }
 
     /// <summary>목록이나 주소 칸에서 "연결": 기억해 둔 그 서버면 토큰으로 먼저 붙고, 처음이거나 연결이 해제됐을 때만 페어링한다.</summary>
-    private async void ConnectTo(Uri baseUri, string name, string? serverId, bool hostedByApp = false)
+    private async void ConnectTo(Uri baseUri, string name, string? serverId, bool? hostedByApp = false)
     {
         if (Remembers(baseUri, serverId) && await TryReconnectAsync(baseUri, name)) return;
         serverCard.Pairing.BeginPairing(baseUri, name, hostedByApp: hostedByApp);
@@ -309,6 +309,9 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
             SearchHint = new Hint("주소 형식이 잘못됐습니다", HintTone.Error);
             return;
         }
-        ConnectTo(uri, uri.Host, null);
+        // 찾기에 보인 서버면 그 정보로 (Windows PC가 공유하는 서버는 Mac 명령 대신 코드 안내). 모르면 둘 다 안내한다
+        var known = _found.Values.FirstOrDefault(s => string.Equals(s.BaseUri.Host, uri.Host, StringComparison.OrdinalIgnoreCase) && s.Port == uri.Port);
+        if (known is not null) ConnectTo(known.BaseUri, known.Name, known.Id, known.HostedByApp);
+        else ConnectTo(uri, uri.Host, null, hostedByApp: null);
     }
 }
