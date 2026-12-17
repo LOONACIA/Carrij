@@ -127,7 +127,7 @@ public partial class App : Application
         }
         if (_vox is null || _autostart is null || _tray is null || _overlay is null) return;
         var viewModel = SettingsViewModel.Create(_vox, new SettingsPlatform(
-            _autostart, new WindowsShell(), new WindowsClipboard(), new WasapiRecorderFactory(), ApplyUpdate));
+            _autostart, new WindowsShell(), new WindowsClipboard(_paster!), new WasapiRecorderFactory(), ApplyUpdate));
         _settingsWindow = new SettingsWindow(_vox.Settings, viewModel, _tray.CreateWindowIcon());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();

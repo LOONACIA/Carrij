@@ -84,6 +84,6 @@ pwsh tools/release.ps1
 | 폴더 | |
 |---|---|
 | `server/` | 추론 서버 (`VoxtServer/`: C#, ONNX Runtime, OpenAI 호환 `/v1/audio/transcriptions`, `VoxtServer.Tests/`). `deploy/macos/`: Mac 상시 서버 설치 (`setup.sh`는 릴리스의 한 줄 설치) |
-| `app/` | 트레이(메뉴 막대) 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt`: WPF 화면과 Windows 구현(키보드 훅, 녹음, 오버레이, 붙여넣기, 서버 프로세스). `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Mac`: macOS 구현. `Voxt.MacApp`: macOS 앱 조립·메뉴 막대. `Voxt.Core.Tests`·`Voxt.Tests`·`Voxt.Mac.Tests`: 테스트 |
+| `app/` | 트레이(메뉴 막대) 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt`: WPF 화면·트레이·조립. `Voxt.Windows`: Windows 구현(키보드 훅, 녹음, 붙여넣기, 서버 프로세스). `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Mac`: macOS 구현. `Voxt.MacApp`: macOS 앱 조립·메뉴 막대. `Voxt.Core.Tests`·`Voxt.Tests`·`Voxt.Mac.Tests`: 테스트 |
 | `tools/` | 화면 미리보기 (`preview.cs`: WPF, `preview-ui.cs`: Avalonia), 릴리스 파일 만들기 (`release.ps1`), Mac 앱 번들 (`mac-app.sh`) |
 | `docs/` | 설계와 결정 기록, 개발 문서 |

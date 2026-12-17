@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Windows.Interop;
 using Voxt.Input;
 using Voxt.Native;
 
@@ -25,13 +24,7 @@ internal sealed class ClipboardPaster : IDisposable, ITextOutput
     private static readonly uint FmtDropEffect = Win32.RegisterClipboardFormat("Preferred DropEffect");
 
     // EmptyClipboard가 소유자를 정하려면 창 핸들이 필요하다 → 메시지 전용 창
-    private readonly HwndSource _owner = new(new HwndSourceParameters("voxt-clipboard")
-    {
-        ParentWindow = new IntPtr(-3), // HWND_MESSAGE
-        WindowStyle = 0,
-        Width = 0,
-        Height = 0,
-    });
+    private readonly MessageWindow _owner = new("voxt-clipboard");
 
     private IntPtr Owner => _owner.Handle;
 
@@ -63,6 +56,11 @@ internal sealed class ClipboardPaster : IDisposable, ITextOutput
         return new PasteResult(PasteOutcome.Pasted, "붙여넣음");
     }
 
+    /// <summary>
+    /// 사용자가 고른 복사 (설정 창의 명령 복사 등). 받아쓴 글과 달리 클립보드 기록·클라우드에서 빼지 않는다.
+    /// </summary>
+    internal bool TryCopy(string text) => TrySetText(text, out _, excludeFromHistory: false);
+
     /// <summary>붙여넣지 않고 클립보드에만 넣는다.</summary>
     public PasteResult CopyOnly(string text, string message) =>
         TrySetText(text, out _)
@@ -80,7 +78,7 @@ internal sealed class ClipboardPaster : IDisposable, ITextOutput
         }
     }
 
-    private bool TrySetText(string text, out uint sequence)
+    private bool TrySetText(string text, out uint sequence, bool excludeFromHistory = true)
     {
         sequence = 0;
         if (!Open()) return false;
@@ -88,7 +86,7 @@ internal sealed class ClipboardPaster : IDisposable, ITextOutput
         {
             Win32.EmptyClipboard();
             if (!SetData(Win32.CF_UNICODETEXT, Encoding.Unicode.GetBytes(text + "\0"))) return false;
-            SetPrivacyFormats();
+            if (excludeFromHistory) SetPrivacyFormats();
         }
         finally
         {

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 포트의 Windows 구현 (키보드 훅, WASAPI 녹음, 붙여넣기, Job 객체, dnsapi, 자동 실행). WPF·WinForms 없이 Win32만 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Voxt</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Voxt.Core\Voxt.Core.csproj" />
+    <ProjectReference Include="..\Voxt.Presentation\Voxt.Presentation.csproj" />
+    <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="voxt" /> <!-- WPF 앱 -->
+    <InternalsVisibleTo Include="voxt-next" /> <!-- Avalonia Windows 앱 (교체 전 이름) -->
+    <InternalsVisibleTo Include="Voxt.Tests" />
+    <InternalsVisibleTo Include="voxt-preview" /> <!-- tools/preview.cs -->
+  </ItemGroup>
+</Project>

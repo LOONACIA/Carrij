@@ -96,11 +96,12 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - 세 층으로 나눈다. Windows 앱과 macOS 앱이 아래 두 층을 같이 쓰고 화면과 운영체제 구현만 따로 둔다
   - `app/Voxt.Core` (net10.0): 운영체제와 무관한 로직. 설정(`SettingsService`, 주석을 지키는 쓰기), 단축키 해석과 상태 머신, 오디오 변환, 서버 관리·찾기·페어링·명령으로 연결, 업데이트(Velopack), 받아쓰기 흐름(`DictationService`)과 앱 시작·종료(`VoxtApp`). 오버레이·트레이에 보일 문구도 여기서 정한다
   - `app/Voxt.Presentation` (net10.0, CommunityToolkit.Mvvm): 설정 창의 ViewModel. 무엇을 보일지(글, 쓸 수 있는지, 안내 줄)와 사용자가 바꾼 값을 적용하는 일
-  - `app/Voxt` (net10.0-windows, WPF): 화면(XAML, 그리기만 하는 코드 비하인드), 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기, Job 객체, dnsapi, `Platform/`), 조립(`App`)
+  - `app/Voxt.Windows` (net10.0-windows, WPF·WinForms 없음): 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기·클립보드, Job 객체, dnsapi, 자동 실행, 경로). WPF 앱과 Avalonia Windows 앱이 같이 쓴다
+  - `app/Voxt` (net10.0-windows, WPF): 화면(XAML, 그리기만 하는 코드 비하인드), 트레이, 조립(`App`). Avalonia Windows 앱으로 바꾸면 지운다
   - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 색·글꼴·아이콘·공용 컨트롤). WPF의 종이·타자기 화면을 옮기지 않고 새로 디자인했다: 중립 바탕에 흰(어두운 테마는 그래파이트) 둥근 카드, 빨강은 녹음·켜짐·주요 단추에만, 포커스 테두리는 파랑, 오버레이는 테마와 관계없이 어두운 캡슐. 같은 ViewModel에 바인딩한다. 지금은 macOS 앱이 쓰고, Windows는 Windows 확인(내레이터·UI 자동화 트리, 포커스, 트레이)을 통과하면 WPF에서 바꾼다
   - `app/Voxt.Mac` (net10.0, macOS): 포트의 macOS 구현 — 경로(`~/Library/Application Support/voxt`, 로그 `~/Library/Logs/voxt`), 자동 실행(LaunchAgent), 서버 프로세스, mDNS(dns_sd), 마이크 목록·녹음(CoreAudio·AudioQueue), 붙여넣기(NSPasteboard + ⌘V), 키보드 훅(CGEventTap). 외부 바인딩 패키지 없이 P/Invoke로
   - `app/Voxt.MacApp` (macOS 앱, 실행 파일 `voxt`): Voxt.Ui와 Voxt.Mac의 조립(`MacApp`), 메뉴 막대, 오버레이 창의 macOS 설정. 앱 번들은 `tools/mac-app.sh`
-- 의존은 화면·운영체제 층(Voxt, Voxt.Ui, Voxt.Mac) → Presentation → Core 한 방향. Core·Presentation·Voxt.Ui는 운영체제 API를 부르지 않는다 (Voxt.Ui에서 운영체제마다 다른 창 일은 포트로: 오버레이의 `IOverlayPlatform`)
+- 의존은 화면·운영체제 층(Voxt, Voxt.Windows, Voxt.Ui, Voxt.Mac) → Presentation → Core 한 방향. Core·Presentation·Voxt.Ui는 운영체제 API를 부르지 않는다 (Voxt.Ui에서 운영체제마다 다른 창 일은 포트로: 오버레이의 `IOverlayPlatform`)
 - 운영체제가 하는 일은 Core의 포트(`Ports/`의 인터페이스)로만 부른다: UI 스레드로 넘기기, 데이터 경로, 오버레이, 트레이 상태, 녹음기와 마이크 목록, 붙여넣기, 키보드 훅, 서버 프로세스 띄우기, mDNS 찾기, 자동 실행, 파일 열기. 설정 창만 쓰는 클립보드 복사와 대화 상자는 Presentation의 포트
 - 오버레이는 무엇을 보일지(그림, 음량 눈금, 저절로 숨기기)를 Core의 `OverlayPresenter`가 정하고, 창은 그리기 포트 `IOverlayView`만 구현한다 (색, 애니메이션, 자리 잡기, 포커스를 뺏지 않는 창)
 - 설정 창 ViewModel은 `SettingsViewModel.Create(VoxtApp, SettingsPlatform)`로 만든다. 앱이 따로 주는 것은 자동 실행·파일 열기·클립보드·녹음기·업데이트 적용뿐이다
@@ -201,7 +202,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 ```
 voxt/
 ├── server/     # 추론 서버: VoxtServer(C#), VoxtServer.Tests, deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
-├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt(WPF 화면·Windows 구현, Velopack 진입점 Program.cs), Voxt.Ui(Avalonia 공용 화면), Voxt.Mac(macOS 구현), 테스트(Voxt.Core.Tests, Voxt.Tests, Voxt.Mac.Tests)
+├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt(WPF 화면·트레이·조립, Velopack 진입점 Program.cs), Voxt.Windows(Windows 구현), Voxt.Ui(Avalonia 공용 화면), Voxt.Mac(macOS 구현), 테스트(Voxt.Core.Tests, Voxt.Tests, Voxt.Mac.Tests)
 ├── tools/      # 화면 미리보기(preview.cs: WPF, preview-ui.cs: Avalonia), 릴리스 파일 만들기(release.ps1)
 ├── docs/
 ├── dotnet-tools.json        # vpk (Velopack 설치 파일 만들기)
