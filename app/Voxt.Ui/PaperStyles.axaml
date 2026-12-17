@@ -1,0 +1,485 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:Voxt.Ui.Controls">
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Voxt.Ui/Icons.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <ui:RowOpacityConverter x:Key="RowOpacity"/>
+            <ControlTheme x:Key="PaperCombo" TargetType="ComboBox" x:DataType="ComboBox">
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter Property="Background" Value="{DynamicResource KeyFace}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource InkFaint}"/>
+                <Setter Property="Padding" Value="12,6,8,6"/>
+                <Setter Property="MinHeight" Value="34"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid>
+                            <Grid>
+                                <Border Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="1" CornerRadius="4"/>
+                                <Grid ColumnDefinitions="*,Auto" Margin="{TemplateBinding Padding}" IsHitTestVisible="False">
+                                    <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding SelectionBoxItem}"
+                                                      ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center"
+                                                      TextTrimming="CharacterEllipsis"/>
+                                    <PathIcon Name="Chevron" Grid.Column="1" Data="{DynamicResource IconChevronDown}" Width="10" Height="10"
+                                              Margin="12,1,4,0" VerticalAlignment="Center" Foreground="{DynamicResource InkSoft}"/>
+                                </Grid>
+                                <Popup Name="PART_Popup" Placement="Bottom" VerticalOffset="-6" HorizontalOffset="-10"
+                                       IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}" IsLightDismissEnabled="True">
+                                    <Border Margin="10,4,10,12" MinWidth="{Binding $parent[ComboBox].Bounds.Width}"
+                                            Background="{DynamicResource PaperSheet}" BorderBrush="{DynamicResource PaperEdge}"
+                                            BorderThickness="1" CornerRadius="4" BoxShadow="0 2 10 #2E000000">
+                                        <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" Margin="0,4" HorizontalScrollBarVisibility="Disabled">
+                                            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                            <Border Classes="InkFocus"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+            <ControlTheme x:Key="PaperComboItem" TargetType="ComboBoxItem" x:DataType="ComboBoxItem">
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter Property="Padding" Value="12,7,14,7"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FocusAdorner" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid Margin="4,1">
+                            <Border Name="Back" Background="Transparent" CornerRadius="3"/>
+                            <Rectangle Name="Mark" Width="3" Margin="0,7" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5"
+                                       Fill="{DynamicResource Ribbon}"/>
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </ControlTheme>
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <Style Selector=":is(Window)">
+        <Setter Property="Background" Value="{DynamicResource PaperDesk}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="FontFamily" Value="{DynamicResource Body}"/>
+    </Style>
+
+    <Style Selector=":is(Button).InkButton, ToggleButton.RecordButton, RadioButton.Segment, ComboBox, ui|Stepper, CheckBox.Switch, ui|ExpandButton">
+        <Setter Property="ClipToBounds" Value="False"/>
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+    </Style>
+
+    <Style Selector="Border.InkFocus, Border.InkFocusInset">
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="BorderThickness" Value="2"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Margin" Value="-3"/>
+    </Style>
+
+    <Style Selector="Border.InkFocusInset">
+        <Setter Property="Margin" Value="4"/>
+        <Setter Property="CornerRadius" Value="4"/>
+    </Style>
+
+    <Style Selector=":is(Control):focus-visible /template/ Border.InkFocus, :is(Control):focus-visible /template/ Border.InkFocusInset">
+        <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
+    </Style>
+
+    <Style Selector="TextBlock.Caption" x:DataType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="IsVisible" Value="{Binding $self.Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    </Style>
+
+    <Style Selector="TextBlock.Label">
+        <Setter Property="FontFamily" Value="{DynamicResource Typewriter}"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkFaint}"/>
+    </Style>
+
+    <Style Selector="PathIcon.Glyph">
+        <Setter Property="Width" Value="17"/>
+        <Setter Property="Height" Value="17"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+
+    <Style Selector="ContentControl.Chapter">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Margin" Value="0,28,0,10"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,*">
+                    <ContentPresenter Content="{TemplateBinding Content}" FontFamily="{DynamicResource Serif}"
+                                      FontSize="18" Foreground="{DynamicResource Ink}"/>
+                    <Rectangle Grid.Column="1" Height="1" Margin="14,3,0,0" VerticalAlignment="Center" Fill="{DynamicResource PaperEdge}"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="ContentControl.Sheet">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Background" Value="{DynamicResource PaperSheet}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PaperEdge}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="3" BoxShadow="0 1 6 #14000000"/>
+                    <ContentPresenter Content="{TemplateBinding Content}" Margin="1" ClipToBounds="True"/>
+                    <Border BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="3" IsHitTestVisible="False"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="Border.Keycap">
+        <Setter Property="BoxShadow" Value="0 2 5 #40000000"/>
+        <Setter Property="MinWidth" Value="56"/>
+        <Setter Property="Height" Value="56"/>
+        <Setter Property="CornerRadius" Value="28"/>
+        <Setter Property="BorderThickness" Value="2.5"/>
+        <Setter Property="Padding" Value="3"/>
+        <Setter Property="Background" Value="{DynamicResource KeyFace}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource KeyRing}"/>
+    </Style>
+
+    <Style Selector="TextBlock.KeycapText">
+        <Setter Property="FontFamily" Value="{DynamicResource Typewriter}"/>
+        <Setter Property="FontSize" Value="19"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="Margin" Value="14,0"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="TextBlock.KeyPlus">
+        <Setter Property="FontFamily" Value="{DynamicResource Typewriter}"/>
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="Margin" Value="10,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkFaint}"/>
+    </Style>
+
+    <Style Selector="TextBlock.KeyPrompt">
+        <Setter Property="FontFamily" Value="{DynamicResource Serif}"/>
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="Height" Value="56"/>
+        <Setter Property="Padding" Value="0,16,0,0"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ribbon}"/>
+    </Style>
+
+    <Style Selector="Border.SegmentGroup">
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+
+    <Style Selector=":is(Button).InkButton, ToggleButton.RecordButton">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="Background" Value="{DynamicResource KeyFace}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
+        <Setter Property="Padding" Value="14,6"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <Border Name="Face" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1.2" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <Border Classes="InkFocus"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector=":is(Button).InkButton:pointerover /template/ Border#Face, ToggleButton.RecordButton:pointerover /template/ Border#Face">
+        <Setter Property="Background" Value="{DynamicResource PaperSheetHover}"/>
+    </Style>
+
+    <Style Selector=":is(Button).InkButton:pressed /template/ Border#Face, ToggleButton.RecordButton:pressed /template/ Border#Face">
+        <Setter Property="Background" Value="{DynamicResource PaperSheetPressed}"/>
+        <Setter Property="RenderTransform" Value="translateY(1px)"/>
+    </Style>
+
+    <Style Selector=":is(Button).InkButton:checked /template/ Border#Face, ToggleButton.RecordButton:checked /template/ Border#Face">
+        <Setter Property="Background" Value="{DynamicResource PaperSheetPressed}"/>
+    </Style>
+
+    <Style Selector="ToggleButton.RecordButton:checked">
+        <Setter Property="Foreground" Value="{DynamicResource Ribbon}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ribbon}"/>
+    </Style>
+
+    <Style Selector="RadioButton.Segment">
+        <Setter Property="Foreground" Value="{DynamicResource InkFaint}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <Grid Background="Transparent" Margin="2,0">
+                        <ContentPresenter Name="Label" Content="{TemplateBinding Content}" Margin="9,4,9,7" FontSize="14"
+                                          HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}"/>
+                        <Rectangle Name="Underline" Height="2.5" VerticalAlignment="Bottom" Margin="6,0,6,1" RadiusX="1" RadiusY="1"
+                                   Fill="{DynamicResource Ribbon}"/>
+                    </Grid>
+                    <Border Classes="InkFocus"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+
+    <Style Selector="RadioButton.Segment:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+    </Style>
+
+    <Style Selector="RadioButton.Segment:checked">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style Selector="RadioButton.Segment:not(:checked) /template/ Rectangle#Underline">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+
+    <Style Selector=":is(Button).InkButton:disabled, ToggleButton.RecordButton:disabled, RadioButton.Segment:disabled, ComboBox:disabled, ComboBoxItem:disabled, ui|Stepper:disabled">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+
+    <!-- PaperCombo · PaperComboItem: 모든 ComboBox에 적용. 면 클릭은 ComboBox가 직접 처리한다. -->
+
+    <Style Selector="ComboBox">
+        <Setter Property="Theme" Value="{StaticResource PaperCombo}"/>
+    </Style>
+
+    <Style Selector="ComboBox:pointerover /template/ Border#Face">
+        <Setter Property="Background" Value="{DynamicResource PaperSheetHover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
+    </Style>
+
+    <Style Selector="ComboBox:dropdownopen /template/ Border#Face">
+        <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
+    </Style>
+
+    <Style Selector="ComboBox:dropdownopen /template/ PathIcon#Chevron">
+        <Setter Property="Data" Value="{DynamicResource IconChevronUp}"/>
+    </Style>
+
+    <Style Selector="ComboBoxItem">
+        <Setter Property="Theme" Value="{StaticResource PaperComboItem}"/>
+    </Style>
+
+    <Style Selector="ComboBoxItem:pointerover /template/ Border#Back, ComboBoxItem:focus /template/ Border#Back">
+        <Setter Property="Background" Value="{DynamicResource PaperSheetHover}"/>
+    </Style>
+
+    <Style Selector="ComboBoxItem:selected">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style Selector="ComboBoxItem:not(:selected) /template/ Rectangle#Mark">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+
+    <Style Selector=":is(ui|SettingCard)">
+        <Setter Property="Padding" Value="18,12"/>
+        <Setter Property="MinHeight" Value="62"/>
+        <Setter Property="Focusable" Value="False"/>
+    </Style>
+    <Style Selector="ui|SettingCard.InnerRow">
+        <Setter Property="Padding" Value="18,9"/>
+        <Setter Property="MinHeight" Value="56"/>
+    </Style>
+    <Style Selector="ui|SettingCard">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1"
+                        Padding="{TemplateBinding Padding}" Background="Transparent">
+                    <Grid ColumnDefinitions="34,*,Auto">
+                        <PathIcon Classes="Glyph" Data="{TemplateBinding Icon}"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" FontSize="14"/>
+                            <TextBlock Classes="Caption" Text="{TemplateBinding Description}" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Content="{TemplateBinding Content}"/>
+                    </Grid>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ui|SettingExpander">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1">
+                    <StackPanel>
+                        <Border Name="PART_Header" Padding="{TemplateBinding Padding}" MinHeight="{TemplateBinding MinHeight}"
+                                Background="Transparent">
+                            <Grid ColumnDefinitions="34,*,Auto,Auto">
+                                <PathIcon Classes="Glyph" Data="{TemplateBinding Icon}"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" FontSize="14"/>
+                                    <TextBlock Classes="Caption" Text="{TemplateBinding Description}" Margin="0,3,0,0"/>
+                                </StackPanel>
+                                <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Content="{TemplateBinding Content}"/>
+                                <ui:ExpandButton Name="PART_Toggle" Grid.Column="3" Width="32" Height="32" Margin="8,0,-6,0"
+                                                 VerticalAlignment="Center" Cursor="Hand" IsVisible="{TemplateBinding IsExpandable}"
+                                                 IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
+                        <Border IsVisible="{TemplateBinding IsExpanded}" Background="{DynamicResource PaperSheetHover}"
+                                BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,1,0,0">
+                            <ContentPresenter Content="{TemplateBinding Rows}" Margin="0,0,0,-1"/>
+                        </Border>
+                    </StackPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ui|SettingExpander[IsExpandable=True] /template/ Border#PART_Header:pointerover">
+        <Setter Property="Background" Value="{DynamicResource PaperSheetHover}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="ui|ExpandButton">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <Border Name="Hit" Background="Transparent" CornerRadius="4">
+                        <PathIcon Width="12" Height="12" Foreground="{DynamicResource InkSoft}" Data="{DynamicResource IconChevronDown}"/>
+                    </Border>
+                    <Border Classes="InkFocus"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ui|ExpandButton:pointerover /template/ Border#Hit">
+        <Setter Property="Background" Value="{DynamicResource PaperSheetPressed}"/>
+    </Style>
+    <Style Selector="ui|ExpandButton:checked /template/ PathIcon">
+        <Setter Property="Data" Value="{DynamicResource IconChevronUp}"/>
+    </Style>
+
+    <Style Selector="CheckBox.Switch">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <TextBlock Name="StateText" Text="끔" VerticalAlignment="Center" Margin="0,0,10,0"
+                                   FontFamily="{DynamicResource Typewriter}" FontSize="13" Foreground="{DynamicResource InkFaint}"/>
+                        <Grid Width="22" Height="22" VerticalAlignment="Center">
+                            <Border Name="Box" RenderTransform="scale(1)" CornerRadius="2" BorderThickness="1.5" Margin="2"
+                                    Background="{DynamicResource KeyFace}" BorderBrush="{DynamicResource InkSoft}"/>
+                            <Path Name="Check" Data="M 4,11 L 9,16.5 L 21,2.5" Stroke="{DynamicResource Ribbon}" StrokeThickness="2.6"
+                                  StrokeLineCap="Round" StrokeJoin="Round" StrokeDashArray="11,11" StrokeDashOffset="11" Opacity="0"/>
+                        </Grid>
+                    </StackPanel>
+                    <Border Classes="InkFocus"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="CheckBox.Switch:pointerover /template/ Border#Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style Selector="CheckBox.Switch:checked /template/ TextBlock#StateText">
+        <Setter Property="Text" Value="켬"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style Selector="CheckBox.Switch:checked /template/ Path#Check">
+        <Setter Property="StrokeDashOffset" Value="0"/>
+        <Setter Property="Opacity" Value="1"/>
+    </Style>
+    <Style Selector="CheckBox.Switch:disabled /template/ TextBlock#StateText">
+        <Setter Property="Text" Value="—"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkFaint}"/>
+    </Style>
+    <Style Selector="CheckBox.Switch:disabled /template/ Path#Check">
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <Style Selector="CheckBox.Switch:disabled /template/ Border#Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource InkFaint}"/>
+    </Style>
+
+    <Style Selector="RepeatButton.StepButton">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Delay" Value="400"/>
+        <Setter Property="Interval" Value="90"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Key" Width="26" Height="26" CornerRadius="13" BorderThickness="1.5"
+                        Background="{DynamicResource KeyFace}" BorderBrush="{DynamicResource InkSoft}">
+                    <ContentPresenter Content="{TemplateBinding Content}" FontFamily="{DynamicResource Typewriter}" FontSize="15"
+                                      FontWeight="Bold" Margin="0,0,0,1" Foreground="{DynamicResource Ink}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="RepeatButton.StepButton:pointerover /template/ Border#Key">
+        <Setter Property="BorderBrush" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style Selector="RepeatButton.StepButton:pressed /template/ Border#Key">
+        <Setter Property="Background" Value="{DynamicResource PaperSheetPressed}"/>
+    </Style>
+    <Style Selector="RepeatButton.StepButton:disabled">
+        <Setter Property="Opacity" Value="0.3"/>
+    </Style>
+    <Style Selector="ui|Stepper">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <RepeatButton Name="PART_Decrease" Classes="StepButton" Content="−" AutomationProperties.Name="줄이기"/>
+                        <TextBlock Text="{TemplateBinding Text}" MinWidth="76" TextAlignment="Center" VerticalAlignment="Center"
+                                   FontFamily="{DynamicResource Typewriter}" FontSize="14" FontWeight="Bold"/>
+                        <RepeatButton Name="PART_Increase" Classes="StepButton" Content="+" AutomationProperties.Name="늘리기"/>
+                    </StackPanel>
+                    <Border Classes="InkFocus"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ui|HintLine" x:DataType="ui:HintLine">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,*">
+                    <PathIcon Width="12" Height="12" Margin="0,0,6,0" IsVisible="False"/>
+                    <TextBlock Grid.Column="1" TextWrapping="Wrap"
+                               Text="{Binding Hint.Text, RelativeSource={RelativeSource TemplatedParent}}"/>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ui|HintLine.Warning">
+        <Setter Property="Foreground" Value="{DynamicResource InkAmber}"/>
+    </Style>
+    <Style Selector="ui|HintLine.Error">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+    <Style Selector="ui|HintLine.Warning /template/ PathIcon">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Data" Value="{DynamicResource IconWarning}"/>
+    </Style>
+    <Style Selector="ui|HintLine.Error /template/ PathIcon">
+        <Setter Property="IsVisible" Value="True"/>
+        <Setter Property="Data" Value="{DynamicResource IconError}"/>
+    </Style>
+</Styles>
