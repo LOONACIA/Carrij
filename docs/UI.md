@@ -50,8 +50,15 @@
 - 안내 줄은 `HintLine`(아이콘·색·스크린리더 알림). 줄을 접어도 보여야 하는 경고는 `SettingCard`·`SettingExpander`의 `Notice`(설명 바로 아래). 스크린리더가 글자 대신 정해 준 이름을 읽어야 하는 글은 `NamedText` (Avalonia `TextBlock`은 이름을 무시하고 글자를 읽는다)
 - 운영체제마다 다른 창 일(제목 표시줄, 오버레이의 활성화하지 않는 창·놓을 화면)은 한 곳(`UiPlatform`, `IOverlayPlatform`)에서. 문구는 ViewModel이 `PlatformConventions`로 낸다
 
+## 문구
+
+- 화면에 나오는 글은 모두 `UiText`(`app/Voxt.Core/Text/`)에 두고 `KoreanText`·`EnglishText`를 함께 채운다. axaml에서는 `{Binding X, Source={x:Static t:UiText.Current}}`. 코드나 axaml에 문구를 바로 쓰지 않는다 (로그는 예외, 한국어)
+- 문장을 조각으로 이어 붙이지 않는다. 값이 들어가는 문장은 매개변수가 있는 멤버 하나로
+- 영어: 짧고 평이한 미국 영어, 제목·단추는 sentence case("Restart now"), 앱 이름은 소문자 `voxt`. 언어 이름은 늘 자기 언어로("한국어", "English")
+- 영어 문구가 길다. 고정 너비로 잘리지 않게 하되 한국어 화면이 바뀌지 않는 방법으로
+
 ## 확인
 
-- `tools/preview-ui.cs`로 밝은·어두운 테마를 캡처해 보고 나서 끝났다고 한다 (사용자 화면에 창을 띄우지 않는다, `AGENTS.md` "검증"). Mac에서도 돌고, `--os mac|windows`로 제목 표시줄과 문구를 고른다
+- `tools/preview-ui.cs`로 밝은·어두운 테마를 캡처해 보고 나서 끝났다고 한다. 문구를 바꿨으면 `--lang en`도 (사용자 화면에 창을 띄우지 않는다, `AGENTS.md` "검증"). Mac에서도 돌고, `--os mac|windows`로 제목 표시줄과 문구를 고른다
 - 새 화면이나 상태는 `tools/preview-ui.cs`에 장면을 더해 캡처한다
 - 트레이 메뉴와 오버레이 창의 운영체제 설정(포커스를 뺏지 않음, 클릭 통과)은 미리보기로 볼 수 없어 실제 앱에서 확인한다

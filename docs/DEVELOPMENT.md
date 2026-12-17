@@ -69,7 +69,7 @@ dotnet test tests/Voxt.Mac.Tests    # macOS 구현: 서버 프로세스 트리 �
 화면 미리보기 (사용자 화면에 창을 띄우지 않는다):
 
 ```sh
-dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]  # macOS·Windows 어디서나
+dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [--lang ko|en] [장면...]  # macOS·Windows 어디서나
 ```
 
 ## 릴리스 파일
