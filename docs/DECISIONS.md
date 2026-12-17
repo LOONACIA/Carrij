@@ -357,3 +357,9 @@ Codex·Antigravity에 사용자 흐름을, 별도 리뷰어에 C# 서버 코드�
 - 지금: 테스트 네 개를 `tests/`에 모으고(`Voxt.Tests`는 무엇을 시험하는지 드러나게 `Voxt.Windows.Tests`로), `voxt.slnx`를 루트로 옮겼다. 저장소 루트에서 `dotnet test` 하나로 모두 돈다. `app/`과 `server/`에는 배포하는 코드만 남는다.
 - `src/` 폴더는 만들지 않았다: `app/`과 `server/`가 이미 배포 단위를 나눈다.
 
+### 운영체제 전용 프로젝트는 그 운영체제에서만 빌드 (2026-12-17)
+
+- 이전: 솔루션을 빌드하면 운영체제와 관계없이 모든 프로젝트를 빌드했다. Windows 프로젝트는 WPF·WinForms를 쓰지 않아 macOS에서도 컴파일됐고, 한쪽에서 고친 코드가 다른 쪽을 깨는지 바로 보였다. 대신 macOS에서 Windows 앱 바이너리(서버 묶음까지)가 생기고, 그 반대도 그랬다.
+- 지금: `Directory.Build.props`가 프로젝트 이름으로 운영체제를 정하고, 다른 운영체제면 `build/SkipOtherPlatform.targets`가 Build·VSTest를 비운다(서버 묶기도 건너뜀). 복원의 `obj/`만 남는다.
+- 다른 운영체제 쪽 컴파일 확인은 `-p:VoxtAllPlatforms=true`로 고른다. 코드를 두 컴퓨터를 오가며 고치므로 옮기기 전에 이것으로 한 번 빌드한다.
+

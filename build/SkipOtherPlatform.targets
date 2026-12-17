@@ -1,0 +1,10 @@
+<Project>
+  <!-- SDK의 Build·VSTest를 비워 덮어쓴다 (Directory.Build.targets는 SDK 대상 뒤에 읽힌다) -->
+  <PropertyGroup>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+  <Target Name="Build">
+    <Message Importance="high" Text="$(MSBuildProjectName): $(VoxtPlatform) 전용이라 건너뜀 (함께 빌드하려면 -p:VoxtAllPlatforms=true)" />
+  </Target>
+  <Target Name="VSTest" />
+</Project>

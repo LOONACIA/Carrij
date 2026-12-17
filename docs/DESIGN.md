@@ -217,6 +217,7 @@ voxt/
 ├── tools/      # 화면 미리보기(preview-ui.cs), 릴리스 파일 만들기(release.ps1), Mac 앱 번들(mac-app.sh)
 ├── docs/
 ├── voxt.slnx               # 앱·서버·테스트를 묶는 솔루션
+├── Directory.Build.props, build/   # 운영체제 전용 프로젝트는 그 운영체제에서만 빌드
 ├── dotnet-tools.json        # vpk (Velopack 설치 파일 만들기)
 ├── LICENSE, THIRD-PARTY-NOTICES.md
 └── README.md

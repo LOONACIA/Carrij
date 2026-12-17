@@ -1,0 +1,4 @@
+<Project>
+  <!-- Directory.Build.props의 VoxtOtherPlatform: 다른 운영체제 전용 프로젝트는 빌드·테스트를 건너뛴다 -->
+  <Import Project="build/SkipOtherPlatform.targets" Condition="'$(VoxtOtherPlatform)' == 'true'" />
+</Project>

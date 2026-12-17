@@ -5,7 +5,7 @@
 ## 준비
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download). Windows 앱(`app/Voxt.WinApp`)은 Windows에서 실행된다. 로직(`app/Voxt.Core`)과 설정 창 ViewModel(`app/Voxt.Presentation`), 그 테스트(`tests/Voxt.Core.Tests`)는 macOS에서도 빌드·실행된다. 서버(`server/Voxt.Server`)는 Windows·macOS에서 빌드된다
-- macOS에서 Windows 프로젝트는 `-p:EnableWindowsTargeting=true`로 컴파일만 된다 (예: `dotnet build tests/Voxt.Windows.Tests -p:EnableWindowsTargeting=true`). Windows 앱의 실행과 확인은 Windows에서
+- 운영체제 전용 프로젝트(`Voxt.Windows`·`Voxt.WinApp`·`Voxt.Windows.Tests`, `Voxt.Mac`·`Voxt.MacApp`·`Voxt.Mac.Tests`)는 그 운영체제에서만 빌드·테스트한다. 다른 쪽은 "전용이라 건너뜀"으로 넘어가 바이너리가 생기지 않는다 (`Directory.Build.props`). 한쪽에서 고친 코드가 다른 운영체제 쪽을 깨지 않았는지 볼 때(다른 컴퓨터로 옮기기 전)는 `dotnet build -p:VoxtAllPlatforms=true`로 모두 컴파일한다. 실행과 확인은 그 운영체제에서
 - macOS 앱(`app/Voxt.Ui` Avalonia 화면, `app/Voxt.Mac` macOS 구현)은 macOS에서 빌드·실행한다. 서버 감시 프로그램(`voxt-watch`)을 clang으로 빌드하므로 Xcode 명령줄 도구(`xcode-select --install`)가 필요하다
 
 ## 빌드와 실행
@@ -41,7 +41,7 @@ open out/mac/voxt.app          # 메뉴 막대에 아이콘이 생긴다
 ## 테스트
 
 ```powershell
-dotnet test                         # 저장소 루트에서: 앱과 서버 테스트 모두 (voxt.slnx. macOS에서는 Voxt.Windows.Tests를 빼고 돈다)
+dotnet test                         # 저장소 루트에서: 앱과 서버 테스트 모두 (voxt.slnx. 다른 운영체제 전용 테스트는 건너뛴다)
 dotnet test tests/Voxt.Core.Tests   # 로직·ViewModel 테스트만 (macOS에서도)
 dotnet test tests/Voxt.Server.Tests # 서버
 dotnet test tests/Voxt.Mac.Tests    # macOS 구현: 서버 프로세스 트리 정리, 보조키 판정 (macOS에서)

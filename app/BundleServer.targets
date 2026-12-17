@@ -8,7 +8,7 @@
     <VoxtServerProject>$(MSBuildThisFileDirectory)..\server\Voxt.Server\Voxt.Server.csproj</VoxtServerProject>
   </PropertyGroup>
 
-  <Target Name="BuildVoxtServer" AfterTargets="Build" Condition="'$(VoxtSkipServer)' != 'true'">
+  <Target Name="BuildVoxtServer" AfterTargets="Build" Condition="'$(VoxtSkipServer)' != 'true' and '$(VoxtOtherPlatform)' != 'true'">
     <PropertyGroup>
       <_VoxtServerOut>$([System.IO.Path]::GetFullPath('$(OutDir)'))server\</_VoxtServerOut>
     </PropertyGroup>

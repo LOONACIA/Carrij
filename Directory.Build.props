@@ -1,0 +1,11 @@
+<Project>
+  <!--
+    운영체제 전용 프로젝트는 그 운영체제에서만 빌드한다 (macOS에서 Windows 앱 바이너리가 생기지 않게, 그 반대도).
+    다른 운영체제 쪽 코드가 깨지지 않았는지 볼 때는 -p:VoxtAllPlatforms=true (예: dotnet build -p:VoxtAllPlatforms=true).
+  -->
+  <PropertyGroup>
+    <VoxtPlatform Condition="'$(MSBuildProjectName)' == 'Voxt.Windows' or '$(MSBuildProjectName)' == 'Voxt.WinApp' or '$(MSBuildProjectName)' == 'Voxt.Windows.Tests'">Windows</VoxtPlatform>
+    <VoxtPlatform Condition="'$(MSBuildProjectName)' == 'Voxt.Mac' or '$(MSBuildProjectName)' == 'Voxt.MacApp' or '$(MSBuildProjectName)' == 'Voxt.Mac.Tests'">OSX</VoxtPlatform>
+    <VoxtOtherPlatform Condition="'$(VoxtPlatform)' != '' and '$(VoxtAllPlatforms)' != 'true' and !$([MSBuild]::IsOSPlatform('$(VoxtPlatform)'))">true</VoxtOtherPlatform>
+  </PropertyGroup>
+</Project>
