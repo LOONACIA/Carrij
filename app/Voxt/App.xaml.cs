@@ -68,8 +68,6 @@ public partial class App : Application
             new AudioRecorder(), _microphones, _paster, new JobObjectLauncher(), new DnsSdBrowser(),
             (m, a) => new KeyboardHook(m, a), KeyboardHook.IsPhysicallyDown, typeof(App).Assembly.GetName().Version);
         _vox = new VoxtApp(platform);
-        _vox.ServerStatusChanged += () => _settingsWindow?.RefreshModelLock();
-        _vox.Updater.Changed += () => _settingsWindow?.RefreshUpdate();
         _tray.ExitRequested += () => Shutdown();
         _tray.SettingsRequested += ShowSettings;
         _autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt.exe"));

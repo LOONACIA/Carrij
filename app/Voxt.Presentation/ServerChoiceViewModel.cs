@@ -1,8 +1,11 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Voxt.Presentation;
 
 public enum ServerChoice { None, Local, Remote }
+
+public enum ServerChoiceFocus { Local, Model20, ModelNano }
 
 public interface IDialogs
 {
@@ -11,11 +14,63 @@ public interface IDialogs
 
 public sealed partial class ServerChoiceViewModel(string recommended) : ObservableObject
 {
-    public string Recommended { get; } = recommended;
-    [ObservableProperty] private string _model20Text = "";
-    [ObservableProperty] private string _modelNanoText = "";
-    public ServerChoice Choice { get; set; }
-    public string? Model { get; set; }
+    public event Action? CloseRequested;
+    public event Action<ServerChoiceFocus>? FocusRequested;
+
+    public ServerChoice Choice { get; private set; }
+    public string? Model { get; private set; }
+    public bool Recommend20 { get; } = recommended == "2.0";
+    public bool RecommendNano { get; } = recommended == "nano";
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PlaceStepVisible))]
+    private bool _modelStepVisible;
+    public bool PlaceStepVisible => !ModelStepVisible;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Model20Name))]
+    private string _model20Text = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ModelNanoName))]
+    private string _modelNanoText = "";
+    public string Model20Name => $"2.0. {Model20Text}";
+    public string ModelNanoName => $"nano. {ModelNanoText}";
+
+    [RelayCommand]
+    private void ChooseLocal()
+    {
+        ModelStepVisible = true;
+        FocusRequested?.Invoke(Recommend20 ? ServerChoiceFocus.Model20 : ServerChoiceFocus.ModelNano);
+    }
+
+    [RelayCommand]
+    private void ChooseRemote()
+    {
+        Choice = ServerChoice.Remote;
+        Model = null;
+        CloseRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void Later() => CloseRequested?.Invoke();
+
+    [RelayCommand]
+    private void PickModel(string model)
+    {
+        Choice = ServerChoice.Local;
+        Model = model;
+        CloseRequested?.Invoke();
+    }
+
+    [RelayCommand]
+    private void Back()
+    {
+        ModelStepVisible = false;
+        FocusRequested?.Invoke(ServerChoiceFocus.Local);
+    }
+
+    public void HandleEscape()
+    {
+        if (ModelStepVisible) Back();
+        else Later();
+    }
 
     internal void SetModelText(string model, string text)
     {

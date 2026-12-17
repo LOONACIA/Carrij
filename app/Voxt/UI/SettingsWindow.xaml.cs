@@ -52,7 +52,7 @@ internal partial class SettingsWindow : Window, IDialogs
         Server.PropertyChanged += OnServerPropertyChanged;
         DrawServerStatus();
         viewModel.Transcription.PropertyChanged += OnTranscriptionPropertyChanged;
-        ModelSegments.MouseEnter += (_, _) => viewModel.RefreshModelLock();
+        ModelSegments.MouseEnter += (_, _) => _viewModel.RefreshModelLock();
 
         // 마이크
         MicCombo.DropDownOpened += (_, _) => viewModel.Microphone.RefreshMicrophones();
@@ -63,13 +63,8 @@ internal partial class SettingsWindow : Window, IDialogs
             if (expanded) viewModel.InstalledModels.RefreshCommand.Execute(null);
         };
 
-        Activated += (_, _) =>
-        {
-            viewModel.Hotkey.OnWindowActivated();
-            RefreshModelLock();
-            viewModel.Behavior.RefreshAutostart();
-        };
-        Deactivated += (_, _) => viewModel.Hotkey.OnWindowDeactivated();
+        Activated += (_, _) => viewModel.OnWindowActivated();
+        Deactivated += (_, _) => viewModel.OnWindowDeactivated();
         viewModel.Microphone.PropertyChanged += OnMicrophonePropertyChanged;
 
         viewModel.Microphone.RefreshMicrophones();
@@ -102,11 +97,6 @@ internal partial class SettingsWindow : Window, IDialogs
         if (e.PropertyName == nameof(MicrophoneViewModel.Hint)) DrawHint(MicHint, _viewModel.Microphone.Hint);
     }
 
-    private void DrawHint(TextBlock target, Hint hint) => SetHint(target, hint.Text, hint.Tone, hint.Announce);
-
-    /// <summary>서버 상태가 바뀔 때 모델 카드와 서버 표시를 함께 갱신한다.</summary>
-    public void RefreshModelLock() => _viewModel.RefreshModelLock();
-
     private void OnServerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(Server.ErrorHint)) DrawHint(ServerErrorHint, Server.ErrorHint);
@@ -126,22 +116,20 @@ internal partial class SettingsWindow : Window, IDialogs
         else ServerStatus.ClearValue(ForegroundProperty);
     }
 
-    /// <summary>새 버전 상태를 보인다 (App이 <see cref="Updater.Changed"/> 때 부른다).</summary>
-    public void RefreshUpdate() => _viewModel.Update.Refresh();
-
     /// <summary>
     /// 안내 줄에 글을 쓴다. 경고·오류는 색만이 아니라 앞에 아이콘을 붙여 구분한다
     /// (빨강은 고른 것·녹음에도 쓰이므로 색만으로는 오류인지 알기 어렵다).
     /// </summary>
-    /// <param name="announce">false면 스크린리더에 알리지 않는다 (몇 초마다 바뀌는 검색 상태처럼 시끄러운 것).</param>
-    private void SetHint(TextBlock hint, string text, HintTone tone, bool announce = true)
+    private void DrawHint(TextBlock hint, Hint value)
     {
+        var text = value.Text;
+        var tone = value.Tone;
         if (tone == HintTone.Normal || text.Length == 0)
         {
             hint.Text = text;
             hint.ClearValue(ForegroundProperty); // 스타일의 테마 색으로
             hint.ClearValue(VisibilityProperty); // 비면 숨기는 Caption 스타일에 맡긴다
-            AnnounceHint(hint, text, tone, announce);
+            AnnounceHint(hint, value);
             return;
         }
         hint.SetResourceReference(ForegroundProperty, tone == HintTone.Error ? "Danger" : "InkAmber");
@@ -154,19 +142,14 @@ internal partial class SettingsWindow : Window, IDialogs
         hint.Inlines.Add(new System.Windows.Documents.Run("  " + text));
         // Inlines로 채우면 Text 속성은 비어 있는 채라 Caption 스타일이 숨겨 버리므로 직접 보이게 한다
         hint.Visibility = Visibility.Visible;
-        AnnounceHint(hint, text, tone, announce);
+        AnnounceHint(hint, value);
     }
 
     /// <summary>안내가 바뀌면 스크린리더가 읽게 한다 (안내 줄은 XAML에서 LiveSetting=Polite). 오류·경고는 그렇다고 앞에 붙인다.</summary>
-    private static void AnnounceHint(TextBlock hint, string text, HintTone tone, bool raise)
+    private static void AnnounceHint(TextBlock hint, Hint value)
     {
-        AutomationProperties.SetName(hint, tone switch
-        {
-            HintTone.Error => $"오류: {text}",
-            HintTone.Warning => $"주의: {text}",
-            _ => text,
-        });
-        if (raise && text.Length > 0)
+        AutomationProperties.SetName(hint, value.AccessibleName);
+        if (value.Announce && value.Text.Length > 0)
             UIElementAutomationPeer.CreatePeerForElement(hint)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
@@ -217,11 +200,11 @@ internal partial class SettingsWindow : Window, IDialogs
     {
         base.OnKeyDown(e);
         // 저장 버튼 없이 바로 적용되므로 Esc로 닫는다 (단축키 입력 중의 Esc는 키보드 훅이 가로챈다)
-        if (!e.Handled && e.Key == Key.Escape && !_viewModel.Hotkey.IsCapturing)
-        {
-            e.Handled = true;
-            if (!_viewModel.Server.HandleEscape()) Close();
-        }
+        if (e.Handled || e.Key != Key.Escape) return;
+        var action = _viewModel.HandleEscape();
+        if (action == EscapeAction.Ignore) return;
+        e.Handled = true;
+        if (action == EscapeAction.Close) Close();
     }
 
     protected override void OnClosed(EventArgs e)

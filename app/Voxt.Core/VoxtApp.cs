@@ -27,7 +27,6 @@ public sealed class VoxtApp : IDisposable
     public Updater Updater { get; }
     public IHotkeySource? Hook { get; private set; }
     public bool IsFirstRun { get; }
-    public event Action? ServerStatusChanged;
 
     public VoxtApp(VoxtPlatform platform)
     {
@@ -69,11 +68,7 @@ public sealed class VoxtApp : IDisposable
         var settings = Settings.Current;
         _platform.Tray.SetStatus("서버 시작 중");
 
-        _server.StatusChanged += status => _platform.Dispatcher.Post(() =>
-        {
-            Dictation.OnServerStatus(status);
-            ServerStatusChanged?.Invoke();
-        });
+        _server.StatusChanged += status => _platform.Dispatcher.Post(() => Dictation.OnServerStatus(status));
         _server.ExternalAddressChanged += url => _platform.Dispatcher.Post(() => Dictation.OnExternalAddressChanged(url));
         // 처음 실행에 이 PC에 모델이 없으면 받기 전에 묻는다: 원격 서버를 쓸 사람이 모르는 사이 수 GB를 받지 않게 (설계 §7.2).
         // 서버를 띄우지 않고 설정 창에서 "이 PC에 받기 / 다른 컴퓨터의 서버"를 고르게 한다

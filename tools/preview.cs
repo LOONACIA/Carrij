@@ -221,7 +221,7 @@ public static class Program
                             Model20Text = "정확합니다. CPU가 넉넉한 데스크톱에 · 2.3GB 받기",
                             ModelNanoText = "가볍고 빠릅니다. 노트북에 · 이미 받아 둠, 바로 시작",
                         };
-                        var dialog = SettingsWindow.CreateServerChoiceDialog(choice, theme == "Dark");
+                        var dialog = new ServerChoiceDialog(choice, theme == "Dark");
                         dialog.ShowActivated = false;
                         dialog.ShowInTaskbar = false;
                         dialog.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -230,7 +230,7 @@ public static class Program
                         dialog.Show();
                         await Settle();
                         Snap((FrameworkElement)dialog.FindName("Root"), File("dialog"), w.Background);
-                        dialog.ShowModelStep(); // "이 PC에서"를 누른 뒤: 받을 모델 고르기
+                        choice.ChooseLocalCommand.Execute(null); // "이 PC에서"를 누른 뒤: 받을 모델 고르기
                         await Settle();
                         Snap((FrameworkElement)dialog.FindName("Root"), File("dialog-model"), w.Background);
                         dialog.Close();
@@ -260,10 +260,10 @@ public static class Program
                         break;
                     }
                     case "update":
-                        SetUpdate(w, updater, UpdatePhase.Available, "0.2.0", 0);
+                        SetUpdate(vm, updater, UpdatePhase.Available, "0.2.0", 0);
                         await Settle();
                         Snap(page, File("available"));
-                        SetUpdate(w, updater, UpdatePhase.Downloading, "0.2.0", 42);
+                        SetUpdate(vm, updater, UpdatePhase.Downloading, "0.2.0", 42);
                         ((SettingExpander)w.FindName("Maintenance")).IsExpanded = true;
                         await Settle();
                         page.ScrollToEnd();
@@ -385,12 +385,12 @@ public static class Program
     }
 
     /// <summary>업데이트 상태를 흉내 낸다 (개발 빌드라 실제로는 Unavailable).</summary>
-    private static void SetUpdate(SettingsWindow w, Updater u, UpdatePhase phase, string version, int percent)
+    private static void SetUpdate(SettingsViewModel vm, Updater u, UpdatePhase phase, string version, int percent)
     {
         typeof(Updater).GetProperty(nameof(Updater.Phase))!.SetValue(u, phase);
         typeof(Updater).GetProperty(nameof(Updater.NewVersion))!.SetValue(u, version);
         typeof(Updater).GetProperty(nameof(Updater.Percent))!.SetValue(u, percent);
-        w.RefreshUpdate();
+        vm.Update.Refresh();
     }
 
     /// <summary>트레이 아이콘을 알림 영역에 띄우지 않는다 (메뉴 창만 필요).</summary>

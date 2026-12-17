@@ -1,7 +1,11 @@
 namespace Voxt.Presentation;
 
+public enum EscapeAction { Ignore, Handled, Close }
+
 public sealed class SettingsViewModel : IDisposable
 {
+    private readonly DictationService _dictation;
+    private readonly Updater? _updater;
     private readonly SettingsService _settings;
     private readonly IUiDispatcher _dispatcher;
 
@@ -21,6 +25,8 @@ public sealed class SettingsViewModel : IDisposable
         Action applyUpdate, Action checkUpdate, string fallbackVersion, IClipboard clipboard,
         Func<ServerSettings, string?, Task<Server.LocalModelStatus?>>? query = null, TimeProvider? time = null)
     {
+        _dictation = dictation;
+        _updater = updater;
         _settings = settings;
         _dispatcher = dispatcher;
         Hotkey = new(dictation, hook, retryHook, dispatcher);
@@ -34,6 +40,23 @@ public sealed class SettingsViewModel : IDisposable
         Advanced = new(dictation, shell, paths);
         Update.Refresh();
         settings.Changed += OnSettingsChanged;
+        dictation.ServerStatusChanged += RefreshModelLock;
+        if (updater is not null) updater.Changed += Update.Refresh;
+    }
+
+    public void OnWindowActivated()
+    {
+        Hotkey.OnWindowActivated();
+        RefreshModelLock();
+        Behavior.RefreshAutostart();
+    }
+
+    public void OnWindowDeactivated() => Hotkey.OnWindowDeactivated();
+
+    public EscapeAction HandleEscape()
+    {
+        if (Hotkey.IsCapturing) return EscapeAction.Ignore;
+        return Server.HandleEscape() ? EscapeAction.Handled : EscapeAction.Close;
     }
 
     private void OnSettingsChanged() => _dispatcher.Post(() =>
@@ -61,6 +84,8 @@ public sealed class SettingsViewModel : IDisposable
 
     public void Dispose()
     {
+        if (_updater is not null) _updater.Changed -= Update.Refresh;
+        _dictation.ServerStatusChanged -= RefreshModelLock;
         _settings.Changed -= OnSettingsChanged;
         InstalledModels.Deleted -= OnModelDeleted;
         Server.Dispose();

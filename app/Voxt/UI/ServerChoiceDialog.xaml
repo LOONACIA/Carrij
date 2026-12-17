@@ -24,6 +24,8 @@
                 <ResourceDictionary Source="PaperStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
+            <BooleanToVisibilityConverter x:Key="BoolVisibility" />
+
             <!-- 고르는 줄: 괘선 테두리의 종이, 올리면 살짝 진하게 -->
             <Style x:Key="Choice" TargetType="Button">
                 <Setter Property="Foreground" Value="{DynamicResource Ink}" />
@@ -60,12 +62,12 @@
     <ContentControl x:Name="Card" Style="{StaticResource Sheet}" Margin="12" Width="480">
         <Grid Margin="30,26,30,22">
         <!-- 1단계: 어디서 -->
-        <StackPanel x:Name="PlaceStep">
+        <StackPanel x:Name="PlaceStep" Visibility="{Binding PlaceStepVisible, Converter={StaticResource BoolVisibility}}">
             <TextBlock Text="어디서 받아쓸까요?" FontFamily="{StaticResource Serif}" FontSize="22" Foreground="{DynamicResource Ink}" />
             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
                        Text="음성 인식 모델을 돌릴 곳을 고르세요. 나중에 설정 창에서 바꿀 수 있습니다." />
 
-            <Button x:Name="LocalButton" Style="{StaticResource Choice}" Margin="0,20,0,0">
+            <Button x:Name="LocalButton" Command="{Binding ChooseLocalCommand}" Style="{StaticResource Choice}" Margin="0,20,0,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Left" Text="&#xE7F4;" Style="{StaticResource Glyph}" FontSize="20" Margin="0,2,16,0"
                                VerticalAlignment="Top" Foreground="{DynamicResource InkSoft}" />
@@ -78,7 +80,7 @@
                     </StackPanel>
                 </DockPanel>
             </Button>
-            <Button x:Name="RemoteButton" Style="{StaticResource Choice}" Margin="0,10,0,0">
+            <Button x:Name="RemoteButton" Command="{Binding ChooseRemoteCommand}" Style="{StaticResource Choice}" Margin="0,10,0,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Left" Text="&#xE968;" Style="{StaticResource Glyph}" FontSize="20" Margin="0,2,16,0"
                                VerticalAlignment="Top" Foreground="{DynamicResource InkSoft}" />
@@ -92,18 +94,19 @@
                 </DockPanel>
             </Button>
 
-            <Button x:Name="LaterButton" Style="{StaticResource InkButton}" Content="나중에" MinWidth="80"
+            <Button x:Name="LaterButton" Command="{Binding LaterCommand}" Style="{StaticResource InkButton}" Content="나중에" MinWidth="80"
                     HorizontalAlignment="Right" Margin="0,18,0,0"
                     AutomationProperties.HelpText="고르지 않고 닫습니다. 그동안은 받아쓸 수 없습니다" />
         </StackPanel>
 
         <!-- 2단계: 이 PC에서 돌릴 모델 (받기 전에 고른다) -->
-        <StackPanel x:Name="ModelStep" Visibility="Collapsed">
+        <StackPanel x:Name="ModelStep" Visibility="{Binding ModelStepVisible, Converter={StaticResource BoolVisibility}}">
             <TextBlock Text="어느 모델을 받을까요?" FontFamily="{StaticResource Serif}" FontSize="22" Foreground="{DynamicResource Ink}" />
             <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
                        Text="처음 한 번 받습니다. 받는 동안은 받아쓸 수 없고, 나중에 설정 창의 모델 칸에서 바꾸거나 지울 수 있습니다." />
 
-            <Button x:Name="Model20Button" Style="{StaticResource Choice}" Margin="0,20,0,0">
+            <Button x:Name="Model20Button" Command="{Binding PickModelCommand}" CommandParameter="2.0"
+                    AutomationProperties.Name="{Binding Model20Name}" Style="{StaticResource Choice}" Margin="0,20,0,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource Glyph}" FontSize="12" Margin="12,0,0,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" />
@@ -111,13 +114,14 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="2.0" FontSize="14.5" FontWeight="SemiBold" />
                             <TextBlock x:Name="Model20Pick" Text="이 PC에 추천" Style="{StaticResource Caption}" Margin="10,0,0,0"
-                                       VerticalAlignment="Center" FontStyle="Italic" Visibility="Collapsed" />
+                                       VerticalAlignment="Center" FontStyle="Italic" Visibility="{Binding Recommend20, Converter={StaticResource BoolVisibility}}" />
                         </StackPanel>
-                        <TextBlock x:Name="Model20Text" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        <TextBlock x:Name="Model20Text" Text="{Binding Model20Text}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0" />
                     </StackPanel>
                 </DockPanel>
             </Button>
-            <Button x:Name="ModelNanoButton" Style="{StaticResource Choice}" Margin="0,10,0,0">
+            <Button x:Name="ModelNanoButton" Command="{Binding PickModelCommand}" CommandParameter="nano"
+                    AutomationProperties.Name="{Binding ModelNanoName}" Style="{StaticResource Choice}" Margin="0,10,0,0">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource Glyph}" FontSize="12" Margin="12,0,0,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" />
@@ -125,14 +129,14 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="nano" FontSize="14.5" FontWeight="SemiBold" />
                             <TextBlock x:Name="ModelNanoPick" Text="이 PC에 추천" Style="{StaticResource Caption}" Margin="10,0,0,0"
-                                       VerticalAlignment="Center" FontStyle="Italic" Visibility="Collapsed" />
+                                       VerticalAlignment="Center" FontStyle="Italic" Visibility="{Binding RecommendNano, Converter={StaticResource BoolVisibility}}" />
                         </StackPanel>
-                        <TextBlock x:Name="ModelNanoText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                        <TextBlock x:Name="ModelNanoText" Text="{Binding ModelNanoText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0" />
                     </StackPanel>
                 </DockPanel>
             </Button>
 
-            <Button x:Name="BackButton" Style="{StaticResource InkButton}" Content="뒤로" MinWidth="80"
+            <Button x:Name="BackButton" Command="{Binding BackCommand}" Style="{StaticResource InkButton}" Content="뒤로" MinWidth="80"
                     HorizontalAlignment="Right" Margin="0,18,0,0" />
         </StackPanel>
         </Grid>

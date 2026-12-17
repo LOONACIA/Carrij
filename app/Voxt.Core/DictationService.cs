@@ -546,7 +546,15 @@ public sealed class DictationService : IDisposable
 
     // ---------------- 서버와 시스템 이벤트 ----------------
 
+    public event Action? ServerStatusChanged;
+
     public void OnServerStatus(ServerStatus status)
+    {
+        UpdateServerIndicators(status);
+        ServerStatusChanged?.Invoke();
+    }
+
+    private void UpdateServerIndicators(ServerStatus status)
     {
         // 녹음·받아쓰는 중에는 트레이와 오버레이가 그 작업을 보이고 있다. 끝나면 ShowIdleTray()가 서버 상태로 되돌린다.
         // 오버레이를 서버 알림으로 덮으면 녹음이 계속되는데 끝난 것처럼 보인다 (받아쓰기가 실패하면 그때 알린다)

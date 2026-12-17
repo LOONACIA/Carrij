@@ -72,35 +72,15 @@ internal partial class SettingsWindow
 
     void IDialogs.ShowServerChoice(ServerChoiceViewModel choice)
     {
-        var dialog = CreateServerChoiceDialog(choice, Paper.SystemIsDark());
-        dialog.Owner = this;
-
-        void UpdateText(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-        {
-            if (e.PropertyName == nameof(choice.Model20Text)) dialog.SetModelText("2.0", choice.Model20Text);
-            if (e.PropertyName == nameof(choice.ModelNanoText)) dialog.SetModelText("nano", choice.ModelNanoText);
-        }
-
-        choice.PropertyChanged += UpdateText;
+        var dialog = new ServerChoiceDialog(choice, Paper.SystemIsDark()) { Owner = this };
         Dim.Visibility = Visibility.Visible;
         try
         {
             dialog.ShowDialog();
-            choice.Choice = dialog.Choice;
-            choice.Model = dialog.Model;
         }
         finally
         {
             Dim.Visibility = Visibility.Collapsed;
-            choice.PropertyChanged -= UpdateText;
         }
-    }
-
-    internal static ServerChoiceDialog CreateServerChoiceDialog(ServerChoiceViewModel choice, bool dark)
-    {
-        var dialog = new ServerChoiceDialog(dark, choice.Recommended);
-        dialog.SetModelText("2.0", choice.Model20Text);
-        dialog.SetModelText("nano", choice.ModelNanoText);
-        return dialog;
     }
 }
