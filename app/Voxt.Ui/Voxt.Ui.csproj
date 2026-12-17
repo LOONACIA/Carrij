@@ -10,7 +10,7 @@
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <ProjectReference Include="../Voxt.Presentation/Voxt.Presentation.csproj" />
-    <InternalsVisibleTo Include="voxt-preview-ui" />
+    <InternalsVisibleTo Include="voxt-preview" />
     <AvaloniaResource Include="../Voxt/Fonts/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

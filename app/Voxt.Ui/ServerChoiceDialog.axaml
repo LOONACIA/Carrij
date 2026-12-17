@@ -1,0 +1,130 @@
+<Window x:Class="Voxt.Ui.ServerChoiceDialog"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Voxt.Presentation"
+        x:DataType="vm:ServerChoiceViewModel"
+        Title="어디서 받아쓸까요?"
+        WindowDecorations="None" TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        CanResize="False"
+        SizeToContent="WidthAndHeight"
+        WindowStartupLocation="CenterOwner"
+        Foreground="{DynamicResource Ink}"
+        FontFamily="{StaticResource Body}"
+        UseLayoutRounding="True">
+    <Window.Styles>
+        <Style Selector="Button.Choice">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="16,14,14,14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid>
+                        <Border Name="Face" Background="Transparent" Padding="{TemplateBinding Padding}"
+                                BorderBrush="{DynamicResource PaperRule}" BorderThickness="1" CornerRadius="6">
+                            <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
+                        </Border>
+                        <Border Classes="InkFocus"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.Choice:pointerover /template/ Border#Face">
+            <Setter Property="Background" Value="{DynamicResource PaperSheetHover}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource InkFaint}"/>
+        </Style>
+        <Style Selector="Button.Choice:pressed /template/ Border#Face">
+            <Setter Property="Background" Value="{DynamicResource PaperSheetPressed}"/>
+        </Style>
+    </Window.Styles>
+
+
+    <!-- 둘레 12px은 그림자 자리 (창 나머지는 투명) -->
+    <Grid x:Name="Root">
+    <ContentControl x:Name="Card" Classes="Sheet" Margin="12" Width="480">
+        <Grid Margin="30,26,30,22">
+        <!-- 1단계: 어디서 -->
+        <StackPanel x:Name="PlaceStep" IsVisible="{Binding PlaceStepVisible}">
+            <TextBlock Text="어디서 받아쓸까요?" FontFamily="{StaticResource Serif}" FontSize="22" Foreground="{DynamicResource Ink}" />
+            <TextBlock Classes="Caption" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="음성 인식 모델을 돌릴 곳을 고르세요. 나중에 설정 창에서 바꿀 수 있습니다." />
+
+            <Button x:Name="LocalButton" AutomationProperties.Name="이 PC에서" Command="{Binding ChooseLocalCommand}" Classes="Choice" Margin="0,20,0,0">
+                <DockPanel>
+                    <PathIcon DockPanel.Dock="Left" Data="{StaticResource IconDesktop}" Classes="Glyph" Width="20" Height="20" Margin="0,2,16,0"
+                               VerticalAlignment="Top" Foreground="{DynamicResource InkSoft}" />
+                    <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph" Width="12" Height="12" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" />
+                    <StackPanel>
+                        <TextBlock Text="이 PC에서" FontSize="14.5" FontWeight="SemiBold" />
+                        <TextBlock Classes="Caption" TextWrapping="Wrap" Margin="0,3,0,0"
+                                   Text="모델을 이 PC로 받아 돌립니다. 다음에서 모델을 고릅니다." />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <Button x:Name="RemoteButton" AutomationProperties.Name="다른 컴퓨터의 서버" Command="{Binding ChooseRemoteCommand}" Classes="Choice" Margin="0,10,0,0">
+                <DockPanel>
+                    <PathIcon DockPanel.Dock="Left" Data="{StaticResource IconServer}" Classes="Glyph" Width="20" Height="20" Margin="0,2,16,0"
+                               VerticalAlignment="Top" Foreground="{DynamicResource InkSoft}" />
+                    <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph" Width="12" Height="12" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" />
+                    <StackPanel>
+                        <TextBlock Text="다른 컴퓨터의 서버" FontSize="14.5" FontWeight="SemiBold" />
+                        <TextBlock Classes="Caption" TextWrapping="Wrap" Margin="0,3,0,0"
+                                   Text="같은 네트워크의 voxt 서버(예: Mac)에 연결하거나 새로 설치합니다. 이 PC에는 받지 않습니다." />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+
+            <Button x:Name="LaterButton" Command="{Binding LaterCommand}" Classes="InkButton" Content="나중에" MinWidth="80"
+                    HorizontalAlignment="Right" Margin="0,18,0,0"
+                    AutomationProperties.HelpText="고르지 않고 닫습니다. 그동안은 받아쓸 수 없습니다" />
+        </StackPanel>
+
+        <!-- 2단계: 이 PC에서 돌릴 모델 (받기 전에 고른다) -->
+        <StackPanel x:Name="ModelStep" IsVisible="{Binding ModelStepVisible}">
+            <TextBlock Text="어느 모델을 받을까요?" FontFamily="{StaticResource Serif}" FontSize="22" Foreground="{DynamicResource Ink}" />
+            <TextBlock Classes="Caption" TextWrapping="Wrap" Margin="0,6,0,0"
+                       Text="처음 한 번 받습니다. 받는 동안은 받아쓸 수 없고, 나중에 설정 창의 모델 칸에서 바꾸거나 지울 수 있습니다." />
+
+            <Button x:Name="Model20Button" Command="{Binding PickModelCommand}" CommandParameter="2.0"
+                    AutomationProperties.Name="{Binding Model20Name}" Classes="Choice" Margin="0,20,0,0">
+                <DockPanel>
+                    <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph" Width="12" Height="12" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" />
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="2.0" FontSize="14.5" FontWeight="SemiBold" />
+                            <TextBlock x:Name="Model20Pick" Text="이 PC에 추천" Classes="Caption" Margin="10,0,0,0"
+                                       VerticalAlignment="Center" FontStyle="Italic" IsVisible="{Binding Recommend20}" />
+                        </StackPanel>
+                        <TextBlock x:Name="Model20Text" Text="{Binding Model20Text}" Classes="Caption" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+            <Button x:Name="ModelNanoButton" Command="{Binding PickModelCommand}" CommandParameter="nano"
+                    AutomationProperties.Name="{Binding ModelNanoName}" Classes="Choice" Margin="0,10,0,0">
+                <DockPanel>
+                    <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph" Width="12" Height="12" Margin="12,0,0,0"
+                               VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" />
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="nano" FontSize="14.5" FontWeight="SemiBold" />
+                            <TextBlock x:Name="ModelNanoPick" Text="이 PC에 추천" Classes="Caption" Margin="10,0,0,0"
+                                       VerticalAlignment="Center" FontStyle="Italic" IsVisible="{Binding RecommendNano}" />
+                        </StackPanel>
+                        <TextBlock x:Name="ModelNanoText" Text="{Binding ModelNanoText}" Classes="Caption" TextWrapping="Wrap" Margin="0,3,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+
+            <Button x:Name="BackButton" Command="{Binding BackCommand}" Classes="InkButton" Content="뒤로" MinWidth="80"
+                    HorizontalAlignment="Right" Margin="0,18,0,0" />
+        </StackPanel>
+        </Grid>
+    </ContentControl>
+    </Grid>
+</Window>

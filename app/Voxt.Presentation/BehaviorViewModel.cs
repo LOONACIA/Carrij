@@ -6,6 +6,8 @@ public sealed partial class BehaviorViewModel(SettingsService settings, Dictatio
     IAutostart autostart, IOverlay overlay, IUiDispatcher dispatcher,
     PlatformConventions? conventions = null) : ObservableObject
 {
+    public string AutostartHeader => (conventions ?? PlatformConventions.Windows).AutostartHeader;
+
     private AppSettings Settings => settings.Current;
 
     [ObservableProperty] private bool _autoPaste;
@@ -58,7 +60,7 @@ public sealed partial class BehaviorViewModel(SettingsService settings, Dictatio
         {
             AutostartState.OtherPath => "다른 위치의 voxt가 등록돼 있습니다. 켜면 지금 실행 중인 voxt로 바꿉니다",
             AutostartState.DisabledInTaskManager => "작업 관리자의 시작 앱에서 꺼져 있습니다. 켜면 다시 켭니다",
-            _ => "로그인하면 트레이에서 바로 대기합니다",
+            _ => (conventions ?? PlatformConventions.Windows).AutostartDescription,
         };
     }
 

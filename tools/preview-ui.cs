@@ -1,13 +1,14 @@
 #!/usr/bin/env dotnet
 // Avalonia 공용 화면 미리보기. Headless + Skia로 그려 사용자 화면과 포커스를 건드리지 않는다.
-//   dotnet run tools/preview-ui.cs -- <출력 폴더> [장면...]
-// 장면 (생략하면 전부)
-//   controls  설정 줄·키캡·안내와 아이콘 모음. InkButton에 키보드 포커스를 둔다.
-// 장면마다 <장면>-Light.png, <장면>-Dark.png, a11y-<장면>.txt를 남긴다.
+//   dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]
+// --os 생략 시 현재 운영체제. 장면을 생략하면 전부 그린다.
+// controls 공용 컨트롤, local 이 PC, remote 원격, pending 연결 전, status 서버 상태,
+// choose 첫 실행, update 업데이트, combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리.
+// <장면>[-<단계>]-<Light|Dark>.png 및 a11y[-controls|-models|-servers|-pair].txt
 #:project ../app/Voxt.Ui/Voxt.Ui.csproj
 #:package Avalonia.Headless@12.2.2
 #:package Avalonia.Skia@12.2.2
-#:property AssemblyName=voxt-preview-ui
+#:property AssemblyName=voxt-preview
 #:property PublishAot=false
 #:property NuGetAudit=false
 
@@ -28,9 +29,29 @@ using Voxt.Presentation;
 using Voxt.Ui;
 using Voxt.Ui.Controls;
 
-if (args.Length == 0 || args.Skip(1).Any(name => name != "controls"))
-    throw new ArgumentException("dotnet run tools/preview-ui.cs -- <출력 폴더> [controls]");
-var output = Directory.CreateDirectory(args[0]).FullName;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
+using Voxt;
+using Voxt.Audio;
+using Voxt.Input;
+using Voxt.Output;
+using Voxt.Server;
+
+string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "combo", "caption", "a11y"];
+var options = args.ToList();
+int index = options.IndexOf("--os");
+if (index >= 0)
+{
+    UiPlatform.IsMac = options.ElementAtOrDefault(index + 1) switch
+    {
+        "mac" => true, "windows" => false, _ => throw new ArgumentException("--os mac|windows")
+    };
+    options.RemoveRange(index, 2);
+}
+if (options.Count == 0 || options.Skip(1).Except(all).Any())
+    throw new ArgumentException("dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]");
+var output = Directory.CreateDirectory(options[0]).FullName;
+var conventions = UiPlatform.IsMac ? PlatformConventions.MacOS : PlatformConventions.Windows;
 AppBuilder.Configure<Application>().UseSkia()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
@@ -41,7 +62,14 @@ var uri = new Uri("avares://Voxt.Ui/PaperStyles.axaml");
 app.Styles.Add(new StyleInclude(uri) { Source = uri });
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
+foreach (var name in options.Count == 1 ? all : options.Skip(1))
 {
+    if (name == "caption" && UiPlatform.IsMac || name == "a11y" && theme == ThemeVariant.Dark) continue;
+    if (name != "controls")
+    {
+        RunScene(name, theme);
+        continue;
+    }
     var scene = new ControlsScene();
     var window = new Window
     {
@@ -60,6 +88,241 @@ foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
         Dump(ControlAutomationPeer.CreatePeerForElement(window)!, writer, 0);
     }
     window.Close();
+}
+
+void RunScene(string scene, ThemeVariant theme)
+{
+    var dir = Directory.CreateTempSubdirectory("voxt-preview-");
+    try
+    {
+        OpenSettings(scene, theme, dir.FullName);
+    }
+    finally
+    {
+        dir.Delete(recursive: true);
+    }
+}
+
+void OpenSettings(string scene, ThemeVariant theme, string directory)
+{
+    var ports = new PreviewPorts(directory);
+    var settings = SettingsStore.Load(ports.SettingsFile, out _);
+    if (scene == "choose") settings.Server.RunLocal = false;
+    if (scene == "remote")
+    {
+        settings.Server.Url = "http://192.168.0.10:8765";
+        settings.Server.Name = "Mac";
+    }
+    // model-status는 실행기를 거치지 않는다. 번들 서버가 있는 경로에서는 실행하지 않는다.
+    if (ServerHost.FindServerExecutable(settings.Server.Directory) != null)
+        throw new InvalidOperationException("서버 실행 파일이 없는 폴더에서 미리보기를 실행하세요.");
+    using var service = new SettingsService(settings, ports.SettingsFile, TimeSpan.Zero);
+    var client = new TranscriptionClient();
+    client.Dispose(); // 실수로 HTTP 메서드를 불러도 소켓을 열 수 없게 한다.
+    var discovery = new ServerDiscovery(ports);
+    using var server = new ServerHost(settings.Server, client, ports, discovery, conventions);
+    var hotkey = Hotkey.Parse(settings.Hotkey, conventions);
+    var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs);
+    var version = typeof(SettingsWindow).Assembly.GetName().Version;
+    var updater = new Updater(ports, version);
+    using var controller = new DictationService(service, machine, hotkey, server, discovery, client,
+        ports.Create(true), ports, ports, ports, ports, ports, conventions: conventions);
+    var vm = new SettingsViewModel(service, controller, updater, ports, ports, ports, ports, ports,
+        () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
+        ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions);
+    var w = new SettingsWindow(service, vm)
+    {
+        PromptOnOpen = false, Height = 2400, RequestedThemeVariant = theme
+    };
+    void SetServerStatus(ServerStatus status)
+    {
+        server.SetStatus(default, status);
+        vm.RefreshModelLock();
+    }
+    void Snap(string step = "", Window? window = null, Control? part = null)
+    {
+        Settle();
+        string file = Path.Combine(output, $"{scene}{(step == "" ? "" : "-" + step)}-{theme.Key}.png");
+        if (part != null)
+        {
+            using var image = new Avalonia.Media.Imaging.RenderTargetBitmap(PixelSize.FromSize(part.Bounds.Size, 1));
+            image.Render(part);
+            image.Save(file, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            return;
+        }
+        using var frame = (window ?? w).CaptureRenderedFrame() ?? throw new InvalidOperationException(scene);
+        frame.Save(file, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+    }
+    void Write(string name)
+    {
+        Settle();
+        using var writer = File.CreateText(Path.Combine(output, name));
+        Dump(ControlAutomationPeer.CreatePeerForElement(w)!, writer, 0);
+    }
+    w.Show();
+    try
+    {
+        Settle();
+        switch (scene)
+        {
+            case "local":
+            {
+                Snap();
+                w.Advanced.IsExpanded = true;
+                w.Maintenance.IsExpanded = true;
+                var installed = vm.InstalledModels;
+                var models = new InstalledModels("2.0", [new("2.0", 2_290_000_000), new("nano", 610_000_000)]);
+                installed.Show(models, null);
+                Snap("advanced");
+                // "지우기"를 한 번 누른 뒤: 한 번 더 눌러 확인
+                installed.Items.Single(item => item.Name == "nano").DeleteCommand.Execute(null);
+                Snap("delete");
+                break;
+            }
+            case "remote":
+                // 원격 서버가 준비됨: 모델 칸에서 서버의 모델을 고른다
+                SetServerStatus(new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "webgpu"));
+                Snap();
+                vm.Server.IsExpanded = true;
+                Snap("expanded");
+                // 유형 칸에서 "이 PC"를 고름 → 받기 확인 (서버 목록 대신). Esc로 원격 그대로
+                vm.Server.ServerKindIndex = 0;
+                Snap("local");
+                vm.Server.HandleEscape();
+                Settle();
+                // "연결 끊기"를 한 번 누른 뒤: 한 번 더 눌러 확인
+                vm.Server.Search.Items.Single().ConnectCommand.Execute(null);
+                Snap("disconnect");
+                break;
+            case "pending":
+            {
+                vm.Server.ServerKindIndex = 1; // 원격 서버
+                Snap();
+                // "명령 복사"를 누른 뒤: 기다리기는 돌리지 않고(실제 서버에 보내지 않게) 명령과 남은 시간만 보인다
+                var invite = new ServerInvite((_, _, _) => throw new InvalidOperationException(),
+                    _ => Task.FromResult<IReadOnlyList<DiscoveredServer>>([]));
+                vm.Server.Invite.Show(invite, open: true);
+                Snap("invite");
+                // 찾은 서버에서 "연결"을 누른 뒤: 짧은 명령과 코드 칸 (위의 비밀값을 쓰므로 실제 서버에 보내지 않는다)
+                vm.Server.Invite.Show(invite, open: false);
+                vm.Server.Pairing.BeginPairing(new Uri("http://192.168.0.10:8765/"), "Mac", invite);
+                Snap("pair");
+                break;
+            }
+            case "status":
+                // 서버를 띄우지 않고 ServerHost가 알리는 상태를 그대로 흉내 낸다 (앱의 StatusChanged 처리와 같은 순서)
+                (string Step, ServerStatus Status)[] steps =
+                [
+                    ("download", new(ServerState.Loading, "모델 받는 중 (1.2/2.3GB, 52%)")),
+                    ("ready", new(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "cpu")),
+                    ("error", new(ServerState.Error, "서버가 종료됐습니다 (코드 1). 모델 파일을 받지 못했습니다: 네트워크에 연결할 수 없음")),
+                ];
+                foreach (var (step, status) in steps)
+                {
+                    SetServerStatus(status);
+                    Snap(step);
+                }
+                break;
+            case "choose":
+            {
+                // 미리보기 폴더에는 서버 실행 파일이 없어 model-status 대신 답을 넣는다 (받다 만 1.2GB가 남은 2.0)
+                vm.Server.LocalModel = new LocalModelStatus("2.0", false, 1_200_000_000, []);
+                vm.Server.LocalModelKey = "2.0|auto";
+                SetServerStatus(new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
+                Snap("first");
+
+                var choice = new ServerChoiceViewModel("2.0")
+                {
+                    Model20Text = "정확합니다. CPU가 넉넉한 데스크톱에 · 2.3GB 받기",
+                    ModelNanoText = "가볍고 빠릅니다. 노트북에 · 이미 받아 둠, 바로 시작",
+                };
+                var dialog = new ServerChoiceDialog(choice) { RequestedThemeVariant = theme, Background = w.Background };
+                dialog.Show();
+                Snap("dialog", dialog);
+                choice.ChooseLocalCommand.Execute(null);
+                Snap("dialog-model", dialog);
+                dialog.Close();
+                w.Dim.IsVisible = true;
+                Snap("dim");
+                w.Dim.IsVisible = false;
+                // 유형 칸에서 "이 PC"를 고름 → 받기 확인
+                vm.Server.ServerKindIndex = 0;
+                Snap("confirm");
+                vm.Server.WantLocal = false;
+                // 받기 → 받는 중
+                settings.Server.RunLocal = true;
+                SetServerStatus(new ServerStatus(ServerState.Loading, "모델 받는 중 (1.4/2.3GB, 61%)", Downloading: true));
+                Snap("downloading");
+                SetServerStatus(new ServerStatus(ServerState.Error, "모델 로딩 실패: 디스크 공간이 부족합니다"));
+                Snap("error");
+                break;
+            }
+            case "update":
+                SetUpdate(vm, updater, UpdatePhase.Available, "0.2.0", 0);
+                Snap("available");
+                SetUpdate(vm, updater, UpdatePhase.Downloading, "0.2.0", 42);
+                w.Maintenance.IsExpanded = true;
+                Snap("downloading");
+                break;
+            case "caption":
+            {
+                // 두 단추를 동시에 가리킨 모습. 닫기는 실제 포인터 입력으로 누른다.
+                w.TitleBar.Background = w.Background;
+                var min = w.MinimizeButton;
+                min.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "Wash").Opacity = 0.09;
+                min.Foreground = w.Foreground;
+                var point = w.CloseButton.TranslatePoint(new Point(20, 16), w)!.Value;
+                w.MouseMove(point);
+                Snap("hover", part: w.TitleBar);
+                w.MouseDown(point, MouseButton.Left);
+                Snap("pressed", part: w.TitleBar);
+                break;
+            }
+            case "combo":
+            {
+                w.ServerKindCombo.IsDropDownOpen = true;
+                Settle();
+                var item = (ComboBoxItem)w.ServerKindCombo.Items[1]!;
+                item.Focus();
+                Snap("open", part: w.ServerKindCombo.GetVisualDescendants().OfType<Popup>().Single().Child!);
+                w.ServerKindCombo.IsDropDownOpen = false;
+                break;
+            }
+            case "a11y":
+            {
+                Write("a11y.txt"); // 접힌 설정 창 (키캡, 음량 눈금)
+                // 받은 모델 목록 (local 장면과 같은 값)
+                w.Advanced.IsExpanded = true;
+                w.Maintenance.IsExpanded = true;
+                vm.InstalledModels.Show(new InstalledModels("2.0", [new("2.0", 2_290_000_000), new("nano", 610_000_000)]), null);
+                Write("a11y-models.txt");
+                // 원격 서버를 골라 펼친 카드: 같은 네트워크의 서버 목록, 그리고 "연결"을 누른 뒤의 코드 칸
+                vm.Server.ServerKindIndex = 1;
+                vm.Server.IsExpanded = true;
+                Write("a11y-servers.txt");
+                var invite = new ServerInvite((_, _, _) => throw new InvalidOperationException(),
+                    _ => Task.FromResult<IReadOnlyList<DiscoveredServer>>([]));
+                vm.Server.Pairing.BeginPairing(new Uri("http://192.168.0.10:8765/"), "Mac", invite);
+                Write("a11y-pair.txt");
+                break;
+            }
+        }
+    }
+    finally
+    {
+        w.Close();
+        Settle();
+    }
+}
+
+static void Settle() => Dispatcher.UIThread.RunJobs();
+
+static void SetUpdate(SettingsViewModel vm, Updater u, UpdatePhase phase, string version, int percent)
+{
+    typeof(Updater).GetProperty(nameof(Updater.Phase))!.SetValue(u, phase);
+    typeof(Updater).GetProperty(nameof(Updater.NewVersion))!.SetValue(u, version);
+    typeof(Updater).GetProperty(nameof(Updater.Percent))!.SetValue(u, percent);
+    vm.Update.Refresh();
 }
 
 static void Dump(AutomationPeer peer, TextWriter writer, int level)
@@ -156,4 +419,62 @@ sealed class ControlsScene
             icons.Children.Add(new PathIcon { Classes = { "Glyph" }, Data = Icon(name) });
         return icons;
     }
+}
+
+sealed class PreviewPorts(string directory) : IAppPaths, IUiDispatcher, IAutostart, IShell, IClipboard,
+    ITrayStatus, IOverlay, IMicrophones, IAudioRecorderFactory, ITextOutput, IServerBrowser, IServerProcessLauncher
+{
+    public string DataDirectory => directory;
+    public string LogDirectory => directory;
+    public string SettingsFile => Path.Combine(directory, "settings.json");
+    public bool CheckAccess() => Dispatcher.UIThread.CheckAccess();
+    public void Post(Action action) => Dispatcher.UIThread.Post(action);
+    private AutostartState _state;
+    public AutostartState GetState() => _state;
+    public void Enable() => _state = AutostartState.On;
+    public void Disable() => _state = AutostartState.Off;
+    public string Command => "voxt";
+    public string? Opened { get; private set; }
+    public void Open(string path) => Opened = path;
+    public string? Clipboard { get; private set; }
+    public bool TrySetText(string text) { Clipboard = text; return true; }
+    public Task<PasteResult> PasteAsync(string text, PasteSettings settings)
+    {
+        TrySetText(text);
+        return Task.FromResult(new PasteResult(PasteOutcome.CopiedOnly, ""));
+    }
+    public void SetStatus(string status) { }
+    public void ShowNotice(string title, string text) { }
+    public void ShowStatus(OverlayKind kind, string message, string? detail = null, TimeSpan? autoHide = null) { }
+    public void SetDetail(string detail) { }
+    public void SetLevel(float level) { }
+    public void HideNow() { }
+    public IReadOnlyList<AudioDevice> ListCapture() => [new("internal", "내장 마이크"), new("usb", "USB 마이크")];
+    public AudioDevice GetDefaultCapture() => ListCapture()[0];
+    public IAudioRecorder Create(bool keepSamples) => new Recorder();
+    private sealed class Recorder : IAudioRecorder
+    {
+        public event Action<float>? Level { add { } remove { } }
+        public event Action<string>? Failed { add { } remove { } }
+        public bool IsRecording => false;
+        public string? DeviceName => null;
+        public bool FellBackToDefault => false;
+        public void Start(MicrophoneSettings? microphone = null) { }
+        public Task<RecordedAudio> StopAsync() => throw new NotSupportedException();
+        public void Cancel() { }
+        public void Dispose() { }
+    }
+
+    private static readonly ServiceInstance Mac = new("mac.local", [System.Net.IPAddress.Parse("192.168.0.10")],
+        8765, new() { ["model"] = "2.0", ["id"] = "preview" });
+    public IDisposable Browse(string serviceType, Action<string, ServiceInstance?> onInstance)
+    {
+        onInstance("Mac." + serviceType, Mac);
+        return new CancellationTokenSource();
+    }
+    public Task<ServiceInstance?> ResolveAsync(string instance, TimeSpan timeout, CancellationToken ct) =>
+        Task.FromResult<ServiceInstance?>(Mac);
+    public IServerProcess Start(string exe, IReadOnlyList<string> args, string workingDirectory,
+        IReadOnlyDictionary<string, string> extraEnvironment, Action<string> onStdout, Action<string> onStderr) =>
+        throw new NotSupportedException();
 }
