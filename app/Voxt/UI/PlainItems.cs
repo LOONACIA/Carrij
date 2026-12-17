@@ -11,5 +11,13 @@ internal sealed class PlainItems : ItemsControl
 {
     public PlainItems() => Focusable = false;
 
-    protected override AutomationPeer? OnCreateAutomationPeer() => null;
+    // null을 돌려주면 WPF가 ItemsControl 기본 peer(목록과, 항목 ToString을 이름으로 단 DataItem)를 대신 만든다.
+    // 그래서 자기는 컨트롤로 드러나지 않고 화면 속 자식(글자·단추)만 내보이는 peer를 준다.
+    protected override AutomationPeer OnCreateAutomationPeer() => new TransparentPeer(this);
+
+    private sealed class TransparentPeer(PlainItems owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override bool IsControlElementCore() => false;
+        protected override bool IsContentElementCore() => false;
+    }
 }
