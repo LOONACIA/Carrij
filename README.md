@@ -2,108 +2,111 @@
 
 # voxt
 
-단축키를 누른 채 말하면 받아써서 지금 쓰던 창에 붙여 넣는 Windows 받아쓰기 앱입니다.
-AI 에이전트(Claude Code 등)에 프롬프트를 말로 입력하려고 만들었지만, 메신저·메일·문서·검색창처럼 글을 쓰는 곳이면 어디서나 쓸 수 있습니다.
+**English** · [한국어](README.ko.md)
 
-- 받아쓰기는 [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0)로 합니다. "이 함수 refactor해줘"처럼 한국어와 영어를 섞어 말해도 됩니다
-- 음성 인식은 이 PC나 집 안의 다른 컴퓨터에서 합니다. 녹음을 인터넷 서비스로 보내지 않습니다
+voxt is a dictation app for Windows: hold a shortcut, speak, and it pastes the transcript into the window you were typing in.
+It was built for speaking prompts to AI agents (Claude Code and the like), but it works anywhere you type: chat, email, documents, search boxes.
 
-## 지원 운영체제
+- Transcription uses [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0). You can mix Korean and English in one sentence
+- Speech recognition runs on this PC or another computer on your home network. Recordings are never sent to an internet service
 
-| 역할 | Windows | macOS |
+## Supported systems
+
+| Role | Windows | macOS |
 |---|---|---|
-| **voxt 앱** (단축키를 누르고 말하는 PC) | Windows 10/11 64비트 | 아직 배포하지 않습니다 (서명 문제가 풀릴 때까지) |
-| **원격 서버** (다른 PC의 받아쓰기를 맡는 컴퓨터) | Windows 10/11 64비트. voxt 앱의 "같은 네트워크에 공유" | macOS 14 이상, Apple Silicon. 터미널 한 줄 설치 |
+| **voxt app** (the PC where you press the shortcut and speak) | Windows 10/11, 64-bit | Not released yet (waiting on code signing) |
+| **Remote server** (a computer that transcribes for other PCs) | Windows 10/11, 64-bit, using "Share on this network" in the voxt app | macOS 14 or later on Apple Silicon, installed with one Terminal command |
 
-- 받아쓰기는 voxt 앱이 깔린 Windows PC 자신(이 PC)이나 같은 네트워크의 원격 서버에서 합니다
-- Windows는 CPU로, Mac은 GPU(Metal)로 받아씁니다. 큰 모델(2.0)을 빠르게 쓰려면 Mac 서버가 좋습니다
-- Intel Mac과 Linux는 지원하지 않습니다
+- Transcription runs either on the Windows PC with the voxt app (This PC) or on a remote server on the same network
+- Windows transcribes on the CPU, a Mac on the GPU (Metal). For the large model (2.0) at full speed, a Mac server is the better choice
+- Intel Macs and Linux are not supported
 
-## 설치
+## Install
 
-[GitHub Release](https://github.com/LOONACIA/voxt/releases/latest)에서 `voxt-app-win-Setup.exe`를 받아 실행합니다.
+Download `voxt-app-win-Setup.exe` from [GitHub Releases](https://github.com/LOONACIA/voxt/releases/latest) and run it.
 
-- 관리자 권한이나 .NET 설치는 필요 없습니다
-- 설치 파일에 서명이 없어 처음에 "Windows의 PC 보호" 창이 뜹니다. **추가 정보 → 실행**을 누르세요
-- 새 버전이 나오면 알림이 뜨고, 설정 창의 **업데이트**를 눌러야 바뀝니다
-- 지우기: Windows 설정 → 앱 → 설치된 앱 → voxt. 설정과 모델(`%LOCALAPPDATA%\voxt`)은 남으니 필요 없으면 직접 지우세요
-- 설치 없이 쓰려면 `voxt-app-win-Portable.zip`을 풀어 `voxt.exe`를 실행합니다
+- No administrator rights or .NET install needed
+- The installer isn't signed, so Windows shows a "Windows protected your PC" screen the first time. Select **More info → Run anyway**
+- When a new version is out, voxt lets you know. It only updates when you select **Update** in Settings
+- To uninstall: Windows Settings → Apps → Installed apps → voxt. Your settings and models (`%LOCALAPPDATA%\voxt`) stay behind; delete them yourself if you don't need them
+- To run without installing, unzip `voxt-app-win-Portable.zip` and run `voxt.exe`
 
-처음 실행하면 설정 창이 "어디서 받아쓸까요?"를 묻습니다. 고르기 전에는 아무것도 받지 않습니다.
-- **이 PC에서**: CPU로 받아씁니다. 모델 `2.0`(2B, 약 2.3GB, 정확)과 `nano`(450M, 가볍고 빠름) 중 하나를 골라 받습니다. 진행은 트레이 아이콘에 마우스를 올리면 보이고, "준비됨"이 되면 쓸 수 있습니다
-- **voxt 서버에 연결**: 같은 네트워크의 voxt 서버에 연결하거나 서버를 새로 설치합니다(아래 "원격 모드"). 이 PC에는 모델을 받지 않습니다
+On first launch, Settings asks **Where should voxt transcribe?** Nothing is downloaded until you choose.
+- **On this PC**: transcribes on the CPU. Pick a model to download: `2.0` (2B, about 2.3 GB, most accurate) or `nano` (450M, light and fast). Hover over the tray icon to see progress; once it says "Ready", you're set
+- **Connect to a voxt server**: connect to a voxt server on your network, or install a new one (see "Remote mode" below). No model is downloaded to this PC
 
-## 원격 모드
+## Remote mode
 
-다른 컴퓨터에 음성 인식 서버를 켜 두고 여러 PC의 voxt가 함께 씁니다. GPU가 없는 노트북에서도 큰 모델(2.0)을 쓸 수 있습니다. 서버는 Mac과 Windows PC 중에서 고릅니다.
+Keep a speech recognition server running on another computer and share it between the voxt apps on several PCs. Even a laptop without a GPU can use the large model (2.0). The server can be a Mac or a Windows PC.
 
-|  | Mac 서버 | Windows 서버 |
+|  | Mac server | Windows server |
 |---|---|---|
-| 설치 | 터미널 한 줄 (서비스로 등록) | 그 PC에 voxt 앱을 설치하고 "같은 네트워크에 공유" |
-| 받아쓰기 | GPU (Metal) | CPU |
-| 언제 켜져 있나 | 설치한 사용자가 Mac에 로그인해 있는 동안 (화면을 잠가도 됨, 비정상 종료되면 다시 띄움) | 그 PC에서 voxt 앱이 실행 중일 때만 |
-| PC 연결 | 설치 명령에 연결 값이 들어 있어 저절로, 또는 서버 터미널의 명령 | 서버 PC 설정 창의 숫자 6자리 |
-| 서버 업데이트 | PC의 설정 창에서 **서버 업데이트** | 서버 PC에서 voxt 앱을 업데이트 |
+| Install | One Terminal command (registers a service) | Install the voxt app on that PC and turn on "Share on this network" |
+| Transcribes on | GPU (Metal) | CPU |
+| Available | While the user who installed it is logged in to the Mac (a locked screen is fine; restarted if it crashes) | Only while the voxt app is running on that PC |
+| Pairing a PC | Automatic (the install command carries a one-time pairing value), or a command in the server's Terminal | Six-digit code shown in the server PC's Settings |
+| Server updates | **Update server** in the PC's Settings | Update the voxt app on the server PC |
 
-어느 쪽이든 연결한 PC의 트레이에 "준비됨 (<모델>, <장치>, <서버 이름>)"이 나오면 연결된 것입니다. 연결은 기억해 두므로 "이 PC"로 바꿨다가 돌아와도 다시 연결할 필요가 없습니다.
+Either way, once the tray on your PC shows "Ready (<model>, <device>, <server name>)", you're connected. voxt remembers the connection, so switching to "This PC" and back doesn't require pairing again.
 
-### Mac을 서버로
+### A Mac as the server
 
-1. PC의 voxt 설정 창 **음성 인식 서버**에서 "원격 서버"를 고르고, "Mac에 새로 설치"의 **명령 복사**를 누릅니다.
-2. Mac의 터미널(또는 SSH)에 붙여 넣습니다. 서버를 설치하고 서비스로 등록하며, 끝나면 PC가 서버를 찾아 저절로 연결합니다. 명령은 30분 동안 한 번만 쓸 수 있습니다
-   - 이미 설치한 서버는 "찾기"로 찾아 "연결"을 누르고, 그 화면의 짧은 명령을 Mac 터미널에 붙여 넣습니다
-   - 자세한 것은 [`server/deploy/macos/README.md`](server/deploy/macos/README.md), 서버를 명령줄로 직접 띄우려면 [`server/README.md`](server/README.md)
-3. 업데이트: 서버가 PC의 voxt보다 예전 버전이면 설정 창 맨 위에 알림이 뜹니다. **서버 업데이트**를 누르면 서버가 새 버전을 받아 다시 시작합니다. 설정과 연결한 PC, 모델은 그대로 남습니다. 이 기능이 없는 예전 서버라면 단추가 **명령 복사**로 바뀝니다. 복사한 명령을 Mac 터미널에 붙여 넣으세요
+1. In voxt Settings on your PC, set **Speech recognition server** to "Remote server", then select **Copy command** under "Install on a Mac".
+2. Paste it into Terminal on the Mac (or over SSH). It installs the server and registers it as a service; when it finishes, your PC finds the server and connects on its own. The command works once, within 30 minutes
+   - For a server that's already installed, select **Find**, then **Connect**, and paste the short command shown into the Mac's Terminal
+   - Details: [`server/deploy/macos/README.md`](server/deploy/macos/README.md). To run the server from the command line yourself: [`server/README.md`](server/README.md)
+3. Updates: when the server is older than voxt on your PC, a notice appears at the top of Settings. Select **Update server** and the server downloads the new version and restarts. Settings, paired PCs, and models are kept. Older servers without this feature show **Copy command** instead; paste the copied command into the Mac's Terminal
 
-### Windows PC를 서버로
+### A Windows PC as the server
 
-1. 서버로 쓸 PC에 voxt를 설치하고, 설정 창에서 **같은 네트워크에 공유**를 켭니다. 방화벽 규칙을 더하느라 관리자 확인을 한 번 묻습니다
-2. 다른 PC의 설정 창에서 "원격 서버" → "찾기"로 그 PC를 고르고, 서버 PC의 **PC 연결**이 보여 주는 숫자 6자리를 입력합니다
-3. 서버는 그 PC의 voxt 앱 안에서 돌므로, 앱을 끄면 서버도 꺼집니다. 서버만 켜 두는 Windows 컴퓨터도 voxt를 설치해 같은 방법으로 씁니다 (그 PC에서도 단축키·트레이가 함께 돕니다)
-4. Windows가 지금 네트워크를 "공용"으로 보고 있으면 다른 PC가 닿지 못합니다(설정 창에 경고가 뜹니다). Windows 설정 → 네트워크 및 인터넷에서 "개인 네트워크"로 바꾸세요
-5. 업데이트: 다른 PC에서 업데이트를 부탁하면 서버 PC에 알림이 갑니다. 서버 PC에서 voxt를 업데이트하면 서버도 함께 바뀝니다
+1. Install voxt on the PC you want to use as the server and turn on **Share on this network** in Settings. Windows asks for administrator approval once to add a firewall rule
+2. On another PC, go to "Remote server" → **Find**, choose that PC, and enter the six-digit code shown under **Pair PC** on the server PC
+3. The server runs inside the voxt app on that PC, so closing the app stops the server. A Windows computer that only serves other PCs works the same way: install voxt and share (the shortcut and tray icon run there too)
+4. If Windows treats the current network as "Public", other PCs can't reach it (Settings shows a warning). Change it to "Private network" in Windows Settings → Network & internet
+5. Updates: when another PC asks for an update, the server PC gets a notification. Updating voxt on the server PC updates the server too
 
-### 주의
+### Notes
 
-- 서버는 평문 HTTP로 통신하니 개인 네트워크 안에서만 쓰세요
-- 원격 모드에서 모델을 바꾸면 그 서버를 쓰는 모든 PC에 적용됩니다
+- The server talks plain HTTP. Use it only on a private network
+- In remote mode, changing the model applies to every PC that uses that server
 
-## 사용법
+## Usage
 
-| 동작 | 결과 |
+| Action | Result |
 |---|---|
-| 단축키를 누른 채 말하고 뗀다 | 받아써서 붙여넣기 |
-| 단축키를 짧게 탭 → 말하기 → 다시 탭 | 손을 떼고 받아쓰기 (최대 5분) |
-| 녹음 중 Esc | 취소 (Esc는 대상 앱에 전달되지 않음) |
-| 단축키를 누른 채 다른 키 | 녹음 취소, 그 키 조합(Windows 단축키 등)은 그대로 동작 |
+| Hold the shortcut, speak, release | Transcribes and pastes |
+| Tap the shortcut → speak → tap again | Hands-free dictation (up to 5 minutes) |
+| Esc while recording | Cancels (Esc isn't passed to the app you're typing in) |
+| Press another key while holding the shortcut | Cancels the recording; that key combination (a Windows shortcut, say) works as usual |
 
-단축키는 처음에 Ctrl+Win이고, 설정 창에서 원하는 조합을 직접 눌러 바꿉니다 (예: Alt+Caps Lock, F13~F24).
+The default shortcut is Ctrl+Win. Change it in Settings by pressing the combination you want (for example Alt+Caps Lock, or F13–F24).
 
-- Enter는 누르지 않습니다. 붙여 넣은 내용을 확인한 뒤 직접 보내세요
-- 관리자 권한 창에는 붙여 넣을 수 없어 클립보드에만 넣습니다. Ctrl+V로 붙여 넣으세요
-- 원래 클립보드 내용은 붙여 넣은 뒤 되돌리고, 받아쓴 글은 Win+V 기록에 남지 않습니다
+- voxt never presses Enter. Check the pasted text and send it yourself
+- voxt can't paste into windows running as administrator, so it puts the text on the clipboard instead. Press Ctrl+V to paste
+- Your clipboard is restored after pasting, and transcripts don't show up in the Win+V history
 
-### 트레이와 설정 창
+### Tray and Settings
 
-- 녹음 중·받아쓰는 중·오류는 화면 아래의 작은 창(오버레이)으로 보입니다. 이 창은 포커스를 가져가지 않습니다
-- 트레이 아이콘에 마우스를 올리면 지금 상태가 보이고, 누르면 설정·종료 메뉴가, 두 번 누르면 설정 창이 열립니다
-- 설정 창에서는 단축키, 마이크, 모델, 언어, 받아쓰기 방식, 자동 실행 등을 바꿉니다. 바꾸면 바로 적용됩니다
-- 설정은 `%LOCALAPPDATA%\voxt\settings.json`에 저장됩니다. 설정 창에 없는 값(서버 장치, 시간 제한 등)은 "고급"에서 이 파일을 열어 고친 뒤 voxt를 다시 시작하세요
-- 로그는 `%LOCALAPPDATA%\voxt\logs\`에 남고, 받아쓴 내용은 기록하지 않습니다
+- Recording, transcribing, and errors appear in a small window at the bottom of the screen (the overlay). It never takes focus
+- Hover over the tray icon to see the current status. Click it for the Settings and Quit menu; double-click to open Settings
+- In Settings you can change the shortcut, microphone, model, language, dictation mode, start with Windows, and more. Changes apply right away
+- voxt shows its screens in Korean if your Windows display language is Korean, and in English otherwise. Change it under Advanced → Display language (applies after voxt restarts)
+- Settings are saved to `%LOCALAPPDATA%\voxt\settings.json`. For values not in Settings (server device, timeouts, and so on), open this file from Advanced, edit it, and restart voxt
+- Logs are written to `%LOCALAPPDATA%\voxt\logs\`. Transcripts are never logged. Log messages are in Korean
 
-## 개발
+## Development
 
-빌드, 테스트, 릴리스 파일 만들기, 폴더 구조는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)를 보세요.
+For building, testing, making release files, and the folder layout, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (in Korean).
 
-## 라이선스
+## License
 
-voxt는 MIT 라이선스입니다 ([LICENSE](LICENSE)). 함께 배포하는 구성 요소와 글꼴의 라이선스는 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)에 있습니다. 음성 인식 모델(Cohere Transcribe 2.0)은 배포 파일에 들어 있지 않고 처음 실행할 때 Hugging Face에서 받으며, Apache License 2.0을 따릅니다.
+voxt is licensed under the MIT License ([LICENSE](LICENSE)). Licenses for the bundled components and fonts are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The speech recognition model (Cohere Transcribe 2.0) isn't included in the release files; it is downloaded from Hugging Face on first run and is licensed under the Apache License 2.0.
 
-## 글꼴
+## Fonts
 
-앱에 원본 그대로 넣어 함께 배포하는 글꼴입니다. 라이선스 전문은 `app/Voxt.Ui/Fonts/`의 `OFL-*.txt`에 있습니다.
+These fonts ship with the app unmodified. Full license texts are in `app/Voxt.Ui/Fonts/OFL-*.txt`.
 
-| 글꼴 | 저작권 | 라이선스 |
+| Font | Copyright | License |
 |---|---|---|
-| 마루 부리(MaruBuri) Regular | © NAVER Corp., NAVER Cultural Foundation ([hangeul.naver.com/font](https://hangeul.naver.com/font)) | SIL Open Font License 1.1 |
+| MaruBuri Regular | © NAVER Corp., NAVER Cultural Foundation ([hangeul.naver.com/font](https://hangeul.naver.com/font)) | SIL Open Font License 1.1 |
 | Courier Prime Regular, Bold | © 2015 The Courier Prime Project Authors ([github.com/quoteunquoteapps/CourierPrime](https://github.com/quoteunquoteapps/CourierPrime)) | SIL Open Font License 1.1 |
