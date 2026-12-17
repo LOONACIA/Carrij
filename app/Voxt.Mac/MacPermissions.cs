@@ -62,7 +62,7 @@ public static partial class MacPermissions
 
     private static IReadOnlyList<HotkeyPermission> All() => [Accessibility, InputMonitoring, Override];
     private static readonly HotkeyPermission Accessibility = new("손쉬운 사용", "단축키를 알아채고 받아쓴 글을 붙여 넣습니다", Privacy + "Privacy_Accessibility");
-    private static readonly HotkeyPermission InputMonitoring = new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 끕니다", Privacy + "Privacy_ListenEvent", QuitsApp: true);
+    private static readonly HotkeyPermission InputMonitoring = new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 다시 엽니다", Privacy + "Privacy_ListenEvent", QuitsApp: true);
     // 손쉬운 사용 주소는 27.3에서 오버라이드 화면으로 넘어간다
     private static readonly HotkeyPermission Override = new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", Privacy + "Privacy_Accessibility");
 

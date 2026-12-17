@@ -48,8 +48,8 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
     /// <summary>아직 허용되지 않은 권한. 창으로 돌아올 때마다 다시 묻는다.</summary>
     public ObservableCollection<PermissionRow> Permissions { get; } = [];
 
-    /// <summary>허용하면 운영체제가 앱을 끄는 권한이 있을 때 다시 여는 곳.</summary>
-    public string PermissionFooter => $"macOS가 voxt를 끄면 {_conventions.ReopenApp}.";
+    /// <summary>허용하면 운영체제가 앱을 끄고 다시 여는 권한이 있을 때, 다시 열리지 않으면 여는 곳.</summary>
+    public string PermissionFooter => $"voxt가 다시 열리지 않으면 {_conventions.ReopenApp}.";
 
     [ObservableProperty]
     public partial bool ShowsPermissionFooter { get; private set; }

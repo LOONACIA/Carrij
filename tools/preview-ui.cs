@@ -168,7 +168,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
         ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions,
         missingPermissions: scene switch
         {
-            "permission" => () => [new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 끕니다", "x-apple.systempreferences:", QuitsApp: true),
+            "permission" => () => [new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 다시 엽니다", "x-apple.systempreferences:", QuitsApp: true),
                                    new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", "x-apple.systempreferences:")],
             "permission-override" => () => [new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", "x-apple.systempreferences:")],
             _ => null,

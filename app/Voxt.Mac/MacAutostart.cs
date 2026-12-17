@@ -1,3 +1,5 @@
+using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace Voxt.Mac;
@@ -30,7 +32,9 @@ public sealed class MacAutostart(string exePath, string? folder = null, string l
         string temp = FilePath + "." + Guid.NewGuid().ToString("N");
         try
         {
-            plist.Save(temp);
+            // BOM 없이 (launchd·plutil은 BOM이 없는 XML plist를 기대한다)
+            using (var writer = XmlWriter.Create(temp, new XmlWriterSettings { Encoding = new UTF8Encoding(false), Indent = true }))
+                new XDocument(plist).Save(writer);
             File.Move(temp, FilePath, overwrite: true);
         }
         finally { File.Delete(temp); }
