@@ -20,7 +20,8 @@
 //   combo    고르기 목록(ComboBox)을 펼친 모습 (팝업을 열지 않고 화면 밖 창에 옮겨 그림. 닫힌 모습은 local)
 //   tray     트레이 메뉴
 //   overlay  오버레이의 상태들 (녹음·받아쓰는 중·붙여넣음·안내·주의·오류). 테마와 관계없이 한 색이라 테마 이름이 붙지 않는다
-//   a11y     설정 창의 UI 자동화 트리(스크린리더가 읽는 이름·도움말)를 a11y.txt로
+//   a11y     설정 창의 UI 자동화 트리(스크린리더가 읽는 이름·도움말)를 a11y.txt로. 펼친 상태도 따로:
+//            받은 모델(a11y-models.txt), 원격 서버 카드와 찾은 서버(a11y-servers.txt, 실제 LAN에서 찾음), 코드 칸(a11y-pair.txt)
 //
 // 파일 이름: <장면>[-<단계>]-<Light|Dark>.png (오버레이는 overlay-<상태>.png)
 
@@ -270,8 +271,29 @@ public static class Program
                         await Combo(w, outDir, theme);
                         break;
                     case "a11y":
-                        System.IO.File.WriteAllText(Path.Combine(outDir, "a11y.txt"), DumpAutomation(w), Encoding.UTF8);
+                    {
+                        void Write(string name) => System.IO.File.WriteAllText(Path.Combine(outDir, name), DumpAutomation(w), Encoding.UTF8);
+                        Write("a11y.txt"); // 접힌 설정 창 (키캡, 음량 눈금)
+                        // 받은 모델 목록 (local 장면과 같은 값)
+                        ((SettingExpander)w.FindName("Advanced")).IsExpanded = true;
+                        ((SettingExpander)w.FindName("Maintenance")).IsExpanded = true;
+                        await Settle(1500);
+                        vm.InstalledModels.Show(new InstalledModels("2.0", [new("2.0", 2_290_000_000), new("nano", 610_000_000)]), null);
+                        await Settle();
+                        Write("a11y-models.txt");
+                        // 원격 서버를 골라 펼친 카드: 같은 네트워크의 서버 목록, 그리고 "연결"을 누른 뒤의 코드 칸
+                        // (서버 목록은 실제 LAN에서 찾으므로 찾은 서버가 없으면 목록 항목은 덤프에 없다)
+                        vm.Server.ServerKindIndex = 1;
+                        vm.Server.IsExpanded = true;
+                        await Settle(3000);
+                        Write("a11y-servers.txt");
+                        var invite = new ServerInvite((_, _, _) => throw new InvalidOperationException(),
+                            _ => Task.FromResult<IReadOnlyList<DiscoveredServer>>([]));
+                        vm.Server.Pairing.BeginPairing(new Uri("http://192.168.0.10:8765/"), "Mac", invite);
+                        await Settle();
+                        Write("a11y-pair.txt");
                         break;
+                    }
                 }
             }
             finally
@@ -496,6 +518,7 @@ public static class Program
                 sb.AppendLine($"{new string(' ', depth * 2)}[{peer.GetAutomationControlType()}] \"{peer.GetName()}\" help=\"{peer.GetHelpText()}\" " +
                               $"focusable={peer.IsKeyboardFocusable()} enabled={peer.IsEnabled()}{extra}");
             }
+            peer.ResetChildrenCache(); // 같은 창을 상태를 바꿔 여러 번 덤프할 때 앞의 자식 목록이 남지 않게
             foreach (var child in peer.GetChildren() ?? []) Dump(child, depth + (peer.IsControlElement() ? 1 : 0));
         }
         Dump(UIElementAutomationPeer.CreatePeerForElement(w), 0);
