@@ -2,6 +2,9 @@ namespace Voxt.Presentation;
 
 public enum EscapeAction { Ignore, Handled, Close }
 
+public sealed record SettingsPlatform(
+    IAutostart Autostart, IShell Shell, IClipboard Clipboard, IAudioRecorderFactory RecorderFactory, Action ApplyUpdate);
+
 public sealed class SettingsViewModel : IDisposable
 {
     private readonly DictationService _dictation;
@@ -17,6 +20,12 @@ public sealed class SettingsViewModel : IDisposable
     public UpdateViewModel Update { get; }
     public BehaviorViewModel Behavior { get; }
     public AdvancedViewModel Advanced { get; }
+
+    public static SettingsViewModel Create(VoxtApp app, SettingsPlatform platform) =>
+        new(app.Settings, app.Dictation, app.Updater, platform.Autostart,
+            platform.Shell, app.Platform.Paths, app.Platform.Overlay, app.Platform.Dispatcher,
+            () => app.Hook, app.RetryHook, app.Platform.Microphones, platform.RecorderFactory, platform.ApplyUpdate,
+            () => _ = app.Updater.CheckAsync(), app.Platform.AppVersion?.ToString(3) ?? "?", platform.Clipboard);
 
     public SettingsViewModel(SettingsService settings, DictationService dictation, Updater? updater,
         IAutostart autostart, IShell shell, IAppPaths paths, IOverlay overlay, IUiDispatcher dispatcher,

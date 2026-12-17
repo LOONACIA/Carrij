@@ -14,7 +14,6 @@ public sealed record VoxtPlatform(
 /// <summary>설정을 읽고 받아쓰기 서비스를 구성해 서버와 단축키, 업데이트 확인을 관리한다.</summary>
 public sealed class VoxtApp : IDisposable
 {
-    private readonly VoxtPlatform _platform;
     private readonly TranscriptionClient _client;
     private readonly ServerHost _server;
     private readonly HotkeyStateMachine _machine;
@@ -22,6 +21,7 @@ public sealed class VoxtApp : IDisposable
     private ITimer? _updateTimer;
     private string? _notifiedVersion;
 
+    public VoxtPlatform Platform { get; }
     public SettingsService Settings { get; }
     public DictationService Dictation { get; }
     public Updater Updater { get; }
@@ -30,7 +30,7 @@ public sealed class VoxtApp : IDisposable
 
     public VoxtApp(VoxtPlatform platform)
     {
-        _platform = platform;
+        Platform = platform;
         var paths = platform.Paths;
         // 처음 실행(설정 파일 없음): 트레이 아이콘은 숨겨진 칸에 들어가기 쉬워 실행된 줄 모르므로 설정 창을 연다 (설계 §7.2)
         IsFirstRun = !File.Exists(paths.SettingsFile);
@@ -50,26 +50,26 @@ public sealed class VoxtApp : IDisposable
 
         _settingsError = settingsError;
         _client = new TranscriptionClient();
-        var discovery = new ServerDiscovery(_platform.ServerBrowser);
-        _server = new ServerHost(settings.Server, _client, _platform.ServerLauncher, discovery);
-        Settings = new SettingsService(settings, paths.SettingsFile, TimeSpan.FromMilliseconds(400), _platform.Dispatcher, _platform.Time);
+        var discovery = new ServerDiscovery(Platform.ServerBrowser);
+        _server = new ServerHost(settings.Server, _client, Platform.ServerLauncher, discovery);
+        Settings = new SettingsService(settings, paths.SettingsFile, TimeSpan.FromMilliseconds(400), Platform.Dispatcher, Platform.Time);
         Settings.SaveFailed += error =>
-            _platform.Overlay.ShowStatus(OverlayKind.Warning, "설정을 저장하지 못함 (이번 실행에만 적용)", error, TimeSpan.FromSeconds(6));
-        _machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs, _platform.IsKeyPhysicallyDown);
+            Platform.Overlay.ShowStatus(OverlayKind.Warning, "설정을 저장하지 못함 (이번 실행에만 적용)", error, TimeSpan.FromSeconds(6));
+        _machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs, Platform.IsKeyPhysicallyDown);
         Dictation = new DictationService(Settings, _machine, hotkey, _server, discovery, _client,
-            _platform.Recorder, _platform.Microphones, _platform.Output, _platform.Overlay, _platform.Tray,
-            _platform.Dispatcher, _platform.Time);
-        Updater = new Updater(_platform.Dispatcher, _platform.AppVersion);
+            Platform.Recorder, Platform.Microphones, Platform.Output, Platform.Overlay, Platform.Tray,
+            Platform.Dispatcher, Platform.Time);
+        Updater = new Updater(Platform.Dispatcher, Platform.AppVersion);
         Updater.Changed += OnUpdateChanged;
     }
 
     public void Start()
     {
         var settings = Settings.Current;
-        _platform.Tray.SetStatus("서버 시작 중");
+        Platform.Tray.SetStatus("서버 시작 중");
 
-        _server.StatusChanged += status => _platform.Dispatcher.Post(() => Dictation.OnServerStatus(status));
-        _server.ExternalAddressChanged += url => _platform.Dispatcher.Post(() => Dictation.OnExternalAddressChanged(url));
+        _server.StatusChanged += status => Platform.Dispatcher.Post(() => Dictation.OnServerStatus(status));
+        _server.ExternalAddressChanged += url => Platform.Dispatcher.Post(() => Dictation.OnExternalAddressChanged(url));
         // 처음 실행에 이 PC에 모델이 없으면 받기 전에 묻는다: 원격 서버를 쓸 사람이 모르는 사이 수 GB를 받지 않게 (설계 §7.2).
         // 서버를 띄우지 않고 설정 창에서 "이 PC에 받기 / 다른 컴퓨터의 서버"를 고르게 한다
         if (IsFirstRun && string.IsNullOrWhiteSpace(settings.Server.Url))
@@ -85,16 +85,16 @@ public sealed class VoxtApp : IDisposable
 
         Hook = StartHook(_machine, out var hookError);
         // 실패하면 Hook이 null로 남고, 설정 창이 그 상태를 계속 보여 주며 다시 등록할 수 있게 한다
-        if (hookError is not null) _platform.Overlay.ShowStatus(OverlayKind.Error, "단축키를 등록하지 못함", hookError, TimeSpan.FromSeconds(8));
+        if (hookError is not null) Platform.Overlay.ShowStatus(OverlayKind.Error, "단축키를 등록하지 못함", hookError, TimeSpan.FromSeconds(8));
 
         if (_settingsError is not null)
-            _platform.Overlay.ShowStatus(OverlayKind.Warning, "설정 파일 확인 필요", _settingsError, TimeSpan.FromSeconds(8));
+            Platform.Overlay.ShowStatus(OverlayKind.Warning, "설정 파일 확인 필요", _settingsError, TimeSpan.FromSeconds(8));
 
         // 새 버전 확인: 시작하고 조금 뒤, 그다음은 6시간마다. 저절로 바꾸지 않고 알리기만 한다
         if (Updater.Phase != UpdatePhase.Unavailable)
         {
-            _updateTimer = (_platform.Time ?? TimeProvider.System).CreateTimer(
-                _ => _platform.Dispatcher.Post(async () => await Updater.CheckAsync()),
+            _updateTimer = (Platform.Time ?? TimeProvider.System).CreateTimer(
+                _ => Platform.Dispatcher.Post(async () => await Updater.CheckAsync()),
                 null, TimeSpan.FromSeconds(30), TimeSpan.FromHours(6));
         }
     }
@@ -104,7 +104,7 @@ public sealed class VoxtApp : IDisposable
     /// <summary>키보드 훅을 건다. 실패하면 null을 돌려주고 <paramref name="error"/>에 이유를 담는다.</summary>
     private IHotkeySource? StartHook(HotkeyStateMachine machine, out string? error)
     {
-        var hook = _platform.CreateHotkeySource(machine, (action, reason) => _platform.Dispatcher.Post(() => Dictation.OnHotkey(action, reason)));
+        var hook = Platform.CreateHotkeySource(machine, (action, reason) => Platform.Dispatcher.Post(() => Dictation.OnHotkey(action, reason)));
         try
         {
             hook.Start();
@@ -133,7 +133,7 @@ public sealed class VoxtApp : IDisposable
     public void OnResumeOrUnlock()
     {
         Hook?.Reinstall();
-        _platform.Dispatcher.Post(() => Dictation.OnResumeOrUnlock());
+        Platform.Dispatcher.Post(() => Dictation.OnResumeOrUnlock());
     }
 
     private void OnUpdateChanged()
@@ -142,7 +142,7 @@ public sealed class VoxtApp : IDisposable
         if (Updater is { Phase: UpdatePhase.Available, NewVersion: { } version } && version != _notifiedVersion)
         {
             _notifiedVersion = version;
-            _platform.Tray.ShowNotice($"voxt {version}이 나왔습니다", "눌러서 설정 창을 열고 '업데이트'를 누르면 받아서 다시 시작합니다.");
+            Platform.Tray.ShowNotice($"voxt {version}이 나왔습니다", "눌러서 설정 창을 열고 '업데이트'를 누르면 받아서 다시 시작합니다.");
         }
     }
 

@@ -126,10 +126,8 @@ public partial class App : Application
             return;
         }
         if (_vox is null || _autostart is null || _tray is null || _overlay is null) return;
-        var viewModel = new SettingsViewModel(_vox.Settings, _vox.Dictation, _vox.Updater, _autostart,
-            new WindowsShell(), _paths, _overlay, new WpfDispatcher(Dispatcher),
-            () => _vox.Hook, _vox.RetryHook, _microphones, new WasapiRecorderFactory(), ApplyUpdate,
-            () => _ = _vox.Updater.CheckAsync(), typeof(App).Assembly.GetName().Version?.ToString(3) ?? "?", new WindowsClipboard());
+        var viewModel = SettingsViewModel.Create(_vox, new SettingsPlatform(
+            _autostart, new WindowsShell(), new WindowsClipboard(), new WasapiRecorderFactory(), ApplyUpdate));
         _settingsWindow = new SettingsWindow(_vox.Settings, viewModel, _tray.CreateWindowIcon());
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.Show();
