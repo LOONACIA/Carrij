@@ -12,9 +12,7 @@
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="voxt" /> <!-- WPF 앱 -->
-    <InternalsVisibleTo Include="voxt-next" /> <!-- Avalonia Windows 앱 (교체 전 이름) -->
+    <InternalsVisibleTo Include="voxt" /> <!-- Windows 앱 (Voxt.WinApp) -->
     <InternalsVisibleTo Include="Voxt.Tests" />
-    <InternalsVisibleTo Include="voxt-preview" /> <!-- tools/preview.cs -->
   </ItemGroup>
 </Project>

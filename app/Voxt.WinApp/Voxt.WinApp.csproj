@@ -1,17 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Avalonia Windows 앱: Avalonia 공용 화면(Voxt.Ui)과 Windows 구현(Voxt.Windows)을 조립한다.
-       WPF 앱(app/Voxt)을 바꾸기 전까지 실행 파일 이름은 voxt-next (DECISIONS "Windows도 Avalonia 화면으로") -->
+  <!-- Windows 앱: Avalonia 공용 화면(Voxt.Ui)과 Windows 구현(Voxt.Windows)을 조립한다 -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Voxt.WinApp</RootNamespace>
-    <AssemblyName>voxt-next</AssemblyName>
+    <AssemblyName>voxt</AssemblyName>
     <Version>0.1.0</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <ApplicationManifest>..\Voxt\app.manifest</ApplicationManifest>
-    <ApplicationIcon>..\Voxt\voxt.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>voxt.ico</ApplicationIcon>
     <StartupObject>Voxt.WinApp.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
@@ -20,9 +19,8 @@
     <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.0" />
     <ProjectReference Include="..\Voxt.Ui\Voxt.Ui.csproj" />
     <ProjectReference Include="..\Voxt.Windows\Voxt.Windows.csproj" />
-    <!-- 트레이·창 아이콘 (WPF 앱과 같은 그림) -->
-    <None Include="..\Voxt\voxt.ico" Link="voxt.ico" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\Voxt\Fonts\OFL-CourierPrime.txt" Link="Fonts\OFL-CourierPrime.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 트레이·창 아이콘 -->
+    <None Include="voxt.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Import Project="..\BundleServer.targets" />
 </Project>

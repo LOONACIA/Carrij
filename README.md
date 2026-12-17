@@ -67,9 +67,8 @@ voxt는 MIT 라이선스입니다 ([LICENSE](LICENSE)). 함께 배포하는 구�
 
 ## 글꼴
 
-앱에 넣어 함께 배포하는 글꼴입니다. 원본 그대로 넣었으며, 라이선스 전문은 `app/Voxt/Fonts/OFL-*.txt`에 있습니다.
+앱에 넣어 함께 배포하는 글꼴입니다. 원본 그대로 넣었으며, 라이선스 전문은 `app/Voxt.Ui/Fonts/OFL-CourierPrime.txt`에 있습니다.
 
 | 글꼴 | 저작권 | 라이선스 |
 |---|---|---|
-| 마루 부리 (MaruBuri) Regular | © NAVER Corp., NAVER Cultural Foundation ([hangeul.naver.com/font](https://hangeul.naver.com/font)) | SIL Open Font License 1.1 |
 | Courier Prime Regular, Bold | © 2015 The Courier Prime Project Authors ([github.com/quoteunquoteapps/CourierPrime](https://github.com/quoteunquoteapps/CourierPrime)) | SIL Open Font License 1.1 |

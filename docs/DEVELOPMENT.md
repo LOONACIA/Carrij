@@ -4,8 +4,8 @@
 
 ## 준비
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download). 앱 화면(`app/Voxt`)은 WPF라 Windows에서 실행된다. 로직(`app/Voxt.Core`)과 설정 창 ViewModel(`app/Voxt.Presentation`), 그 테스트(`app/Voxt.Core.Tests`)는 macOS에서도 빌드·실행된다. 서버(`server/VoxtServer`)는 Windows·macOS에서 빌드된다
-- macOS에서 Windows 프로젝트는 `-p:EnableWindowsTargeting=true`로 컴파일만 된다 (예: `dotnet build app/Voxt.Tests -p:EnableWindowsTargeting=true`). WPF 화면의 실행과 확인은 Windows에서
+- [.NET 10 SDK](https://dotnet.microsoft.com/download). Windows 앱(`app/Voxt.WinApp`)은 Windows에서 실행된다. 로직(`app/Voxt.Core`)과 설정 창 ViewModel(`app/Voxt.Presentation`), 그 테스트(`app/Voxt.Core.Tests`)는 macOS에서도 빌드·실행된다. 서버(`server/VoxtServer`)는 Windows·macOS에서 빌드된다
+- macOS에서 Windows 프로젝트는 `-p:EnableWindowsTargeting=true`로 컴파일만 된다 (예: `dotnet build app/Voxt.Tests -p:EnableWindowsTargeting=true`). Windows 앱의 실행과 확인은 Windows에서
 - macOS 앱(`app/Voxt.Ui` Avalonia 화면, `app/Voxt.Mac` macOS 구현)은 macOS에서 빌드·실행한다. 서버 감시 프로그램(`voxt-watch`)을 clang으로 빌드하므로 Xcode 명령줄 도구(`xcode-select --install`)가 필요하다
 
 ## 빌드와 실행
@@ -15,12 +15,12 @@
 ```powershell
 cd app
 dotnet build -c Release
-.\Voxt\bin\Release\net10.0-windows\voxt.exe
+.\Voxt.WinApp\bin\Release\net10.0-windows\voxt.exe
 ```
 
 앱을 빌드하면 추론 서버도 함께 빌드돼 출력 폴더의 `server\voxt-server.exe`에 놓이고, 앱이 그것을 띄운다. 처음 실행할 때는 모델(약 2.3GB)을 `%LOCALAPPDATA%\voxt\models`로 내려받느라 몇 분 걸릴 수 있다.
 
-voxt가 실행 중이면 `bin/`의 exe가 잠겨 빌드가 실패한다. 이때는 프로젝트를 지정해 다른 폴더로 빌드한다: `dotnet build Voxt -c Release -o <다른 폴더>` (솔루션 전체에 `-o`를 주면 프로젝트끼리 출력이 겹친다)
+voxt가 실행 중이면 `bin/`의 exe가 잠겨 빌드가 실패한다. 이때는 프로젝트를 지정해 다른 폴더로 빌드한다: `dotnet build Voxt.WinApp -c Release -o <다른 폴더>` (솔루션 전체에 `-o`를 주면 프로젝트끼리 출력이 겹친다)
 
 서버만 따로 띄우는 방법과 옵션은 [server/README.md](../server/README.md), Mac 상시 서버 설치는 [server/deploy/macos/README.md](../server/deploy/macos/README.md).
 
@@ -34,15 +34,6 @@ open out/mac/voxt.app          # 메뉴 막대에 아이콘이 생긴다
 - .NET 10 런타임이 있어야 실행된다 (런타임을 넣은 배포 묶음은 아직 없음)
 - 데이터는 `~/Library/Application Support/voxt`, 로그는 `~/Library/Logs/voxt`
 - 단축키와 붙여넣기에는 손쉬운 사용 권한, 녹음에는 마이크 권한이 필요하다. 번들을 다시 만들면 서명이 바뀌어 macOS가 권한을 다시 물을 수 있다 (시스템 설정에서 voxt를 지우고 다시 허용)
-
-Avalonia Windows 앱 (WPF 앱을 대신할 것, Windows에서):
-
-```powershell
-dotnet build app/Voxt.WinApp -c Release
-.\app\Voxt.WinApp\bin\Release\net10.0-windows\voxt-next.exe
-```
-
-WPF 앱과 데이터 폴더·단일 실행 이름을 같이 쓰므로 하나만 뜬다 (WPF 앱을 끄고 실행).
 
 ## 테스트
 
@@ -72,8 +63,7 @@ dotnet test app/Voxt.Mac.Tests    # macOS 구현: 서버 프로세스 트리 정
 화면 미리보기 (사용자 화면에 창을 띄우지 않는다):
 
 ```sh
-dotnet run tools/preview.cs -- <출력 폴더> [장면...]                    # WPF (Windows)
-dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]  # Avalonia (macOS·Windows)
+dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]  # macOS·Windows 어디서나
 ```
 
 ## 릴리스 파일
@@ -93,6 +83,6 @@ pwsh tools/release.ps1
 | 폴더 | |
 |---|---|
 | `server/` | 추론 서버 (`VoxtServer/`: C#, ONNX Runtime, OpenAI 호환 `/v1/audio/transcriptions`, `VoxtServer.Tests/`). `deploy/macos/`: Mac 상시 서버 설치 (`setup.sh`는 릴리스의 한 줄 설치) |
-| `app/` | 트레이(메뉴 막대) 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt`: WPF 화면·트레이·조립. `Voxt.Windows`: Windows 구현(키보드 훅, 녹음, 붙여넣기, 서버 프로세스). `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Mac`: macOS 구현. `Voxt.MacApp`: macOS 앱 조립·메뉴 막대. `Voxt.Core.Tests`·`Voxt.Tests`·`Voxt.Mac.Tests`: 테스트 |
-| `tools/` | 화면 미리보기 (`preview.cs`: WPF, `preview-ui.cs`: Avalonia), 릴리스 파일 만들기 (`release.ps1`), Mac 앱 번들 (`mac-app.sh`) |
+| `app/` | 트레이(메뉴 막대) 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Windows`: Windows 구현(키보드 훅, 녹음, 붙여넣기, 서버 프로세스). `Voxt.WinApp`: Windows 앱 조립·트레이. `Voxt.Mac`: macOS 구현. `Voxt.MacApp`: macOS 앱 조립·메뉴 막대. `Voxt.Core.Tests`·`Voxt.Tests`·`Voxt.Mac.Tests`: 테스트 |
+| `tools/` | 화면 미리보기 (`preview-ui.cs`), 릴리스 파일 만들기 (`release.ps1`), Mac 앱 번들 (`mac-app.sh`) |
 | `docs/` | 설계와 결정 기록, 개발 문서 |

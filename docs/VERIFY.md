@@ -356,3 +356,8 @@ Avalonia Windows 앱 `voxt-next` (2026-12-17, 설계 §4.2 "Avalonia Windows 앱
 - [x] Windows: 설정 창 머리줄 끌기·두 번 눌러 최대화·Alt+Space, 최대화했을 때 가장자리가 화면 밖으로 잘리지 않음, 최소화·닫기 단추, 창 아이콘
 - [x] Windows: 내레이터로 설정 창·첫 실행 창을 Tab으로 돌며 이름·도움말·안내 줄 알림 (WPF 앱과 비교), 키보드만으로 모든 칸
 - [x] Windows: 받아쓰기 전체(단축키·녹음·붙여넣기·클립보드 되돌리기), 잠금·절전 뒤 단축키, 다시 실행하면 설정 창, 자동 실행 켜고 끄기(등록되는 경로가 voxt-next.exe)
+
+WPF 앱을 지우고 Avalonia Windows 앱을 `voxt`로 (2026-12-17, 설계 §4.2 "Windows 앱"):
+- [x] macOS: 솔루션의 Windows 프로젝트(`Voxt.WinApp`·`Voxt.Windows`·`Voxt.Tests`) 컴파일 경고 0, `Voxt.Core.Tests`, Mac 앱 빌드, `preview-ui.cs`
+- [ ] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Icons/LICENSE-FluentSystemIcons.txt`)
+- [ ] Windows: WPF 버전(이전 릴리스)을 설치해 둔 PC에서 새 설치 파일로 업데이트 → 설정·페어링·자동 실행이 그대로, 트레이 아이콘·설정 창이 새 화면

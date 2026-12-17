@@ -9,8 +9,8 @@ namespace Voxt.WinApp;
 /// <summary>오버레이 창의 Windows 부분: 활성화하지 않고 클릭을 통과시키는 창, 포커스된 창의 모니터 고르기.</summary>
 internal sealed class WinOverlayPlatform : IOverlayPlatform
 {
-    // 활성화하지 않음, 작업 전환·작업 표시줄에서 빠짐, 클릭 통과. WPF 투명 창은 원래 layered라 WS_EX_TRANSPARENT만으로
-    // 클릭이 통과했다. Avalonia 창(DirectComposition, WS_EX_NOREDIRECTIONBITMAP)은 아니라서 WS_EX_LAYERED를 함께 켠다
+    // 활성화하지 않음, 작업 전환·작업 표시줄에서 빠짐, 클릭 통과. 클릭이 다른 프로세스의 창으로 통과하려면 layered여야 하는데
+    // Avalonia 창(DirectComposition, WS_EX_NOREDIRECTIONBITMAP)은 아니라서 WS_EX_LAYERED를 함께 켠다
     private const long Extra = Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_TRANSPARENT | NativeMethods.WS_EX_LAYERED;
     private bool _registered;
     private bool _logged;
@@ -41,7 +41,7 @@ internal sealed class WinOverlayPlatform : IOverlayPlatform
         }
     }
 
-    /// <summary>포커스된 창이 있는 모니터 (없으면 마우스가 있는 모니터). WPF 오버레이와 같은 규칙.</summary>
+    /// <summary>포커스된 창이 있는 모니터 (없으면 마우스가 있는 모니터).</summary>
     public Screen? PickScreen(Screens screens)
     {
         IntPtr foreground = Win32.GetForegroundWindow();

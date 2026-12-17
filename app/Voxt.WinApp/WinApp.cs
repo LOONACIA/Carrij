@@ -12,7 +12,7 @@ using Voxt.Ui;
 
 namespace Voxt.WinApp;
 
-/// <summary>Avalonia Windows 앱의 조립 (WPF 앱의 App.xaml.cs, Mac 앱의 MacApp에 해당).</summary>
+/// <summary>Windows 앱의 조립 (Mac 앱의 MacApp에 해당).</summary>
 public sealed class WinApp : Application
 {
     private readonly WindowsAppPaths _paths = new();
@@ -39,7 +39,7 @@ public sealed class WinApp : Application
         _desktop = desktop;
         desktop.Exit += (_, _) => OnExit();
 
-        Log.Info($"voxt 시작 (Avalonia, v{typeof(WinApp).Assembly.GetName().Version})");
+        Log.Info($"voxt 시작 (Windows, v{typeof(WinApp).Assembly.GetName().Version})");
         Dispatcher.UIThread.UnhandledException += (_, args) =>
         {
             Log.Error("처리되지 않은 UI 오류", args.Exception);
@@ -61,7 +61,7 @@ public sealed class WinApp : Application
             new AudioRecorder(), _microphones, _paster, new JobObjectLauncher(), new DnsSdBrowser(),
             (m, a) => new KeyboardHook(m, a), KeyboardHook.IsPhysicallyDown, typeof(WinApp).Assembly.GetName().Version);
         _vox = new VoxtApp(platform);
-        _autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt-next.exe"));
+        _autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt.exe"));
 
         _vox.Start();
         RegisterSystemEvents();

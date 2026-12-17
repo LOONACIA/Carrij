@@ -1,7 +1,7 @@
 <#
 voxt 릴리스 파일을 만든다 (설계 §7.2). 올리지는 않는다.
 
-  pwsh tools/release.ps1                 # 버전은 app/Voxt/Voxt.csproj의 <Version>
+  pwsh tools/release.ps1                 # 버전은 app/Voxt.WinApp/Voxt.WinApp.csproj의 <Version>
   pwsh tools/release.ps1 -Version 0.2.0  # 앱·서버 csproj의 <Version>도 이 값으로 맞춰 두고 부른다
 
 out/release/dist에 만든다:
@@ -21,7 +21,7 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 function Get-CsprojVersion([string]$path) { ([xml](Get-Content $path -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
-$appVersion = Get-CsprojVersion 'app/Voxt/Voxt.csproj'
+$appVersion = Get-CsprojVersion 'app/Voxt.WinApp/Voxt.WinApp.csproj'
 $serverVersion = Get-CsprojVersion 'server/VoxtServer/VoxtServer.csproj'
 if (-not $Version) { $Version = $appVersion }
 if ($appVersion -ne $Version -or $serverVersion -ne $Version) {
@@ -42,7 +42,7 @@ function Invoke-Checked([string]$what, [scriptblock]$block) {
 }
 
 # 1. Windows: 앱과 서버를 따로 publish해서 앱 옆 server\에 둔다 (빌드와 같은 배치, app/BundleServer.targets)
-Invoke-Checked '앱 publish (win-x64)' { dotnet publish app/Voxt -c Release -r win-x64 --self-contained -p:VoxtSkipServer=true -o $win -nologo -v quiet }
+Invoke-Checked '앱 publish (win-x64)' { dotnet publish app/Voxt.WinApp -c Release -r win-x64 --self-contained -p:VoxtSkipServer=true -o $win -nologo -v quiet }
 Invoke-Checked '서버 publish (win-x64)' { dotnet publish server/VoxtServer -c Release -r win-x64 --self-contained -o (Join-Path $win 'server') -nologo -v quiet }
 
 # 2. Mac 서버 (launchd 스크립트 포함, VoxtServer.csproj)
@@ -65,7 +65,7 @@ Copy-Item $ortNotices (Join-Path $mac 'ThirdPartyNotices-onnxruntime.txt')
 
 # 4. 들어 있어야 할 파일
 $required = @{
-    $win = 'voxt.exe', 'Velopack.dll', 'Fonts/OFL-MaruBuri.txt', 'Fonts/OFL-CourierPrime.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
+    $win = 'voxt.exe', 'Velopack.dll', 'Fonts/OFL-CourierPrime.txt', 'Icons/LICENSE-FluentSystemIcons.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
         'server/voxt-server.exe', 'server/onnxruntime.dll', 'server/ThirdPartyNotices-onnxruntime.txt'
     $mac = 'voxt-server', 'libonnxruntime.dylib', 'install.sh', 'pair.sh', 'run-server.sh', 'uninstall.sh', 'LICENSE',
         'THIRD-PARTY-NOTICES.md', 'ThirdPartyNotices-onnxruntime.txt'
@@ -86,7 +86,7 @@ if ($serverReported -notmatch [regex]::Escape($Version)) { throw "서버 --versi
 Invoke-Checked 'Windows 설치 파일 (vpk pack)' {
     dotnet tool restore | Out-Null
     dotnet vpk pack --packId voxt-app --packVersion $Version --packDir $win --mainExe voxt.exe --packTitle voxt --packAuthors LOONACIA `
-        --icon app/Voxt/voxt.ico --shortcuts StartMenuRoot --outputDir $dist --yes
+        --icon app/Voxt.WinApp/voxt.ico --shortcuts StartMenuRoot --outputDir $dist --yes
 }
 
 # 6. Mac 묶음과 한 줄 설치 스크립트. 실행 파일에 실행 권한(755)을 붙여 묶는다 (Windows의 tar로는 권한을 정할 수 없다)
