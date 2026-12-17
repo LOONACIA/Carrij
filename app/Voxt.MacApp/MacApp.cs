@@ -70,7 +70,8 @@ public sealed class MacApp : Application
             };
 
         // 방금 앱을 연 사람이 보는 창이라 앞으로 가져와도 된다
-        if (_vox.IsFirstRun) ShowSettings();
+        // 단축키 권한이 없으면 설정 창의 단축키 칸이 무엇을 허용할지 안내한다 (macOS 27.3은 허용 창을 띄우지 않고 목록에만 올린다)
+        if (_vox.IsFirstRun || _vox.HookPermission is not null) ShowSettings();
     }
 
     /// <summary>설정 창은 하나만 연다. 이미 열려 있으면 앞으로 가져온다.</summary>

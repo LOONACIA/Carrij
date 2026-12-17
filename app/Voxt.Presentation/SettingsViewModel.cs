@@ -1,3 +1,4 @@
+using Voxt.Input;
 namespace Voxt.Presentation;
 
 public enum EscapeAction { Ignore, Handled, Close }
@@ -26,7 +27,7 @@ public sealed class SettingsViewModel : IDisposable
             platform.Shell, app.Platform.Paths, app.Platform.Overlay, app.Platform.Dispatcher,
             () => app.Hook, app.RetryHook, app.Platform.Microphones, platform.RecorderFactory, platform.ApplyUpdate,
             () => _ = app.Updater.CheckAsync(), app.Platform.AppVersion?.ToString(3) ?? "?", platform.Clipboard,
-            conventions: app.Platform.Conventions);
+            conventions: app.Platform.Conventions, hookPermission: () => app.HookPermission);
 
     public SettingsViewModel(SettingsService settings, DictationService dictation, Updater? updater,
         IAutostart autostart, IShell shell, IAppPaths paths, IOverlay overlay, IUiDispatcher dispatcher,
@@ -34,13 +35,13 @@ public sealed class SettingsViewModel : IDisposable
         IMicrophones microphones, IAudioRecorderFactory recorderFactory,
         Action applyUpdate, Action checkUpdate, string fallbackVersion, IClipboard clipboard,
         Func<ServerSettings, string?, Task<Server.LocalModelStatus?>>? query = null, TimeProvider? time = null,
-        PlatformConventions? conventions = null)
+        PlatformConventions? conventions = null, Func<HotkeyPermissionException?>? hookPermission = null)
     {
         _dictation = dictation;
         _updater = updater;
         _settings = settings;
         _dispatcher = dispatcher;
-        Hotkey = new(dictation, hook, retryHook, dispatcher, conventions: conventions);
+        Hotkey = new(dictation, hook, retryHook, dispatcher, conventions: conventions, permission: hookPermission, shell: shell);
         Microphone = new(settings, dictation, microphones, recorderFactory, dispatcher, TimeProvider.System, conventions);
         Server = new(settings, dictation, RefreshModelLock, dispatcher, clipboard, time ?? TimeProvider.System, query);
         Transcription = new(settings, dictation, dispatcher, Server, RefreshModelLock);

@@ -19,6 +19,8 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
     private readonly DictationService _controller;
     private readonly Func<IHotkeySource?> _hook;
     private readonly Func<string?> _retryHook;
+    private readonly Func<HotkeyPermissionException?> _permission;
+    private readonly IShell? _shell;
     private readonly IUiDispatcher _dispatcher;
     private readonly UiTimeout _captureTimeout;
     private readonly UiTimeout _hintReset;
@@ -32,6 +34,10 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
     public partial bool IsAvailable { get; private set; }
 
     public string ButtonText => IsCapturing ? "취소" : IsAvailable ? "바꾸기" : "다시 등록";
+
+    /// <summary>운영체제 권한이 없어 단축키를 켜지 못함: "시스템 설정 열기"를 보인다.</summary>
+    [ObservableProperty]
+    public partial bool NeedsPermission { get; private set; }
     public double KeysOpacity => IsAvailable ? 1 : 0.4;
     public ObservableCollection<KeyItem> Keys { get; } = [];
     /// <summary>단축키 안내 줄. 보일 때마다 바뀐다고 알린다 (같은 글이어도).</summary>
@@ -41,8 +47,10 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
     /// <param name="retryHook">훅을 다시 건다. 성공하면 null, 실패하면 이유.</param>
     public HotkeyViewModel(DictationService controller, Func<IHotkeySource?> hook, Func<string?> retryHook,
         IUiDispatcher dispatcher, TimeProvider? time = null,
-        PlatformConventions? conventions = null)
+        PlatformConventions? conventions = null, Func<HotkeyPermissionException?>? permission = null, IShell? shell = null)
     {
+        _permission = permission ?? (() => null);
+        _shell = shell;
         _conventions = conventions ?? PlatformConventions.Windows;
         _controller = controller;
         _hook = hook;
@@ -91,12 +99,13 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
     private void RefreshHotkeyAvailability()
     {
         IsAvailable = _hook() is not null;
+        NeedsPermission = !IsAvailable && _permission() is not null;
         if (!_hintReset.IsEnabled) ShowDefaultHotkeyHint();
     }
 
     private void ShowDefaultHotkeyHint()
     {
-        if (_hook() is null) ShowHotkeyHint(NoHookHint, error: true, transient: false);
+        if (_hook() is null) ShowHotkeyHint(_permission()?.Message ?? NoHookHint, error: true, transient: false);
         else ShowHotkeyHint(HoldTapHint, transient: false);
     }
 
@@ -105,7 +114,14 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
         var error = _retryHook();
         RefreshHotkeyAvailability();
         if (error is null) ShowHotkeyHint("단축키를 다시 등록했습니다. 이제 받아쓰기를 시작할 수 있습니다.");
+        else if (_permission() is { } permission) ShowHotkeyHint(permission.Message, error: true);
         else ShowHotkeyHint($"다시 등록하지 못했습니다 ({error.TrimEnd('.', ' ')}). 계속되면 voxt를 다시 시작해 보세요.", error: true);
+    }
+
+    [RelayCommand]
+    private void OpenPermissionSettings()
+    {
+        if (_permission() is { } permission) _shell?.Open(permission.SettingsUri);
     }
 
     [RelayCommand]

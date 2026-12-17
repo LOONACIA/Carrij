@@ -306,6 +306,9 @@
                                 </ui:PlainItems>
                             </DockPanel>
                             <ui:HintLine x:Name="HotkeyHint" Hint="{Binding Hotkey.Hint}" Margin="0,10,0,0" />
+                            <Button Classes="ActionButton" Content="시스템 설정 열기" Command="{Binding Hotkey.OpenPermissionSettingsCommand}"
+                                    IsVisible="{Binding Hotkey.NeedsPermission}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                    AutomationProperties.HelpText="단축키에 필요한 권한을 허용할 곳을 엽니다" />
                         </StackPanel>
 
                         <Rectangle Height="1" Fill="{DynamicResource BorderDivider}" Margin="18,0" />

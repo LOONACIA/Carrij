@@ -13,8 +13,15 @@ internal static partial class MacPermissions
     private static bool Split => OperatingSystem.IsMacOSVersionAtLeast(27, 3);
 
     internal static string KeyboardGuide => Split
-        ? "시스템 설정 → 개인정보 보호 및 보안에서 voxt를 ‘시스템 및 앱 보호 기능 오버라이드’(모든 앱)와 ‘입력 모니터링’에 허용한 뒤 voxt를 다시 실행하세요."
-        : "시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 voxt를 허용한 뒤 voxt를 다시 실행하세요.";
+        ? "단축키에는 권한이 필요합니다. 시스템 설정 → 개인정보 보호 및 보안에서 voxt를 ‘시스템 및 앱 보호 기능 오버라이드’(모든 앱)와 ‘입력 모니터링’에 허용하세요. 입력 모니터링을 켜면 macOS가 voxt를 끄니, Spotlight(⌘Space)에서 voxt를 다시 여세요."
+        : "단축키에는 권한이 필요합니다. 시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 voxt를 허용한 뒤 Spotlight(⌘Space)에서 voxt를 다시 여세요.";
+
+    /// <summary>허용할 곳: 27.3부터는 voxt가 이미 올라와 있는 입력 모니터링 (오버라이드는 그 옆 목록에서 + 로 더함).</summary>
+    internal static string KeyboardSettingsUri => Split
+        ? "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent"
+        : "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+
+    internal static Voxt.Input.HotkeyPermissionException KeyboardDenied() => new(KeyboardGuide, KeyboardSettingsUri);
 
     /// <summary>키 입력을 받을 수 있는지. 없으면 macOS에 요청한다 (허용 창을 띄우거나 시스템 설정 목록에 voxt를 올림).</summary>
     internal static bool EnsureKeyboard()

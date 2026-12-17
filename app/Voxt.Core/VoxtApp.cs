@@ -28,6 +28,9 @@ public sealed class VoxtApp : IDisposable
     public DictationService Dictation { get; }
     public Updater Updater { get; }
     public IHotkeySource? Hook { get; private set; }
+
+    /// <summary>운영체제 권한이 없어 훅을 켜지 못했으면 그 안내와 허용할 곳 (설정 창이 보여 준다).</summary>
+    public HotkeyPermissionException? HookPermission { get; private set; }
     public bool IsFirstRun { get; }
 
     public VoxtApp(VoxtPlatform platform)
@@ -119,6 +122,7 @@ public sealed class VoxtApp : IDisposable
         {
             hook.Start();
             error = null;
+            HookPermission = null;
             return hook;
         }
         catch (Exception ex)
@@ -126,6 +130,7 @@ public sealed class VoxtApp : IDisposable
             Log.Error("키보드 훅 설치 실패", ex);
             hook.Dispose();
             error = ex.Message;
+            HookPermission = ex as HotkeyPermissionException;
             return null;
         }
     }

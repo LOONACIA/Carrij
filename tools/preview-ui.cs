@@ -3,7 +3,8 @@
 //   dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]
 // --os 생략 시 현재 운영체제. 장면을 생략하면 전부 그린다.
 // controls 공용 컨트롤, local 이 PC, remote 원격, pending 연결 전, status 서버 상태,
-// choose 첫 실행, update 업데이트, combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리.
+// choose 첫 실행, update 업데이트, combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리,
+// permission 단축키 권한 없음(macOS 27.3 안내).
 // overlay 오버레이는 테마 구분 없이 overlay-<상태>.png
 // <장면>[-<단계>]-<Light|Dark>.png 및 a11y[-controls|-models|-servers|-pair].txt
 #:project ../app/Voxt.Ui/Voxt.Ui.csproj
@@ -38,7 +39,7 @@ using Voxt.Input;
 using Voxt.Output;
 using Voxt.Server;
 
-string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "combo", "caption", "a11y", "overlay"];
+string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "combo", "caption", "a11y", "overlay", "permission"];
 var options = args.ToList();
 int index = options.IndexOf("--os");
 if (index >= 0)
@@ -164,7 +165,10 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
         ports.Create(true), ports, ports, ports, ports, ports, conventions: conventions);
     var vm = new SettingsViewModel(service, controller, updater, ports, ports, ports, ports, ports,
         () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
-        ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions);
+        ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions,
+        hookPermission: scene == "permission"
+            ? () => new HotkeyPermissionException("단축키에는 권한이 필요합니다. 시스템 설정 → 개인정보 보호 및 보안에서 voxt를 ‘시스템 및 앱 보호 기능 오버라이드’(모든 앱)와 ‘입력 모니터링’에 허용하세요. 입력 모니터링을 켜면 macOS가 voxt를 끄니, Spotlight(⌘Space)에서 voxt를 다시 여세요.", "x-apple.systempreferences:")
+            : null);
     var w = new SettingsWindow(service, vm)
     {
         PromptOnOpen = false, Height = 2400, RequestedThemeVariant = theme
@@ -200,6 +204,9 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
         Settle();
         switch (scene)
         {
+            case "permission":
+                Snap();
+                break;
             case "local":
             {
                 Snap();
