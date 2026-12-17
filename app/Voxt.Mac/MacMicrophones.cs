@@ -19,7 +19,7 @@ public sealed unsafe partial class MacMicrophones : IMicrophones
         public readonly uint Element = 0;
     }
 
-    public IReadOnlyList<AudioDevice> ListCapture()
+    private static ReadOnlySpan<uint> DeviceIds()
     {
         var devices = new Address("dev#"u8, "glob"u8);
         int status = AudioObjectGetPropertyDataSize(SystemObject, in devices, 0, 0, out uint size);
@@ -37,9 +37,14 @@ public sealed unsafe partial class MacMicrophones : IMicrophones
             return [];
         }
 
+        return ids.AsSpan(0, (int)(size / sizeof(uint)));
+    }
+
+    public IReadOnlyList<AudioDevice> ListCapture()
+    {
         var inputs = new Address("stm#"u8, "inpt"u8);
         var result = new List<AudioDevice>();
-        foreach (uint id in ids.AsSpan(0, (int)(size / sizeof(uint))))
+        foreach (uint id in DeviceIds())
         {
             if (Read<uint>(id, "livn"u8) != 0 &&
                 AudioObjectGetPropertyDataSize(id, in inputs, 0, 0, out uint bytes) == 0 && bytes > 0 &&
@@ -50,6 +55,13 @@ public sealed unsafe partial class MacMicrophones : IMicrophones
     }
 
     public AudioDevice? GetDefaultCapture() => Device(Read<uint>(SystemObject, "dIn "u8));
+
+    internal static int SampleRate(string uid)
+    {
+        foreach (uint id in DeviceIds())
+            if (Text(id, "uid "u8) == uid) return (int)Math.Round(Read<double>(id, "nsrt"u8));
+        return 0;
+    }
 
     private static AudioDevice? Device(uint id) =>
         id != 0 && Text(id, "uid "u8) is { } uid && Text(id, "lnam"u8) is { } name

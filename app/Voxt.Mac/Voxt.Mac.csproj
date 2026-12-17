@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Voxt.Core/Voxt.Core.csproj" />
+    <ProjectReference Include="../Voxt.Presentation/Voxt.Presentation.csproj" />
+    <InternalsVisibleTo Include="Voxt.Mac.Tests" />
     <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
       <_Parameter1>macos</_Parameter1>
     </AssemblyAttribute>
