@@ -6,7 +6,6 @@ namespace Voxt.Mac;
 
 public sealed partial class MacKeyboardHook(HotkeyStateMachine machine, Action<HotkeyAction, string?> onAction) : IHotkeySource
 {
-    private const string Permission = "시스템 설정 → 개인정보 보호 및 보안 → 손쉬운 사용에서 voxt를 허용하세요.";
     private const uint Down = 10, Up = 11, FlagsChanged = 12;
     private static readonly Dictionary<int, ushort> Codes = Enumerable.Range(0, 128)
         .Where(i => MacKeyCodes.ToVoxt(i).HasValue)
@@ -24,15 +23,18 @@ public sealed partial class MacKeyboardHook(HotkeyStateMachine machine, Action<H
     private Task? _drain;
     private Thread? _notifying;
 
+    // CombinedSessionState: 원격 데스크톱·키보드 공유 앱이 넣은 키도 눌린 것으로 본다.
+    // HIDSystemState(1)는 실제 키보드만 보므로 원격으로 누른 보조키를 "놓친 키"로 지워 조합이 만들어지지 않았다
     public static bool IsPhysicallyDown(int vk) =>
-        Codes.TryGetValue(vk, out var code) && CGEventSourceKeyState(1, code) != 0; // HIDSystemState
+        Codes.TryGetValue(vk, out var code) && CGEventSourceKeyState(0, code) != 0;
 
     public void Start()
     {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (AXIsProcessTrusted() == 0) throw new InvalidOperationException(Permission);
+            // 키 입력이 하나도 오지 않는 훅을 조용히 켜 두지 않는다 (권한은 앱을 다시 실행해야 반영된다)
+            if (!MacPermissions.EnsureKeyboard()) throw new InvalidOperationException(MacPermissions.KeyboardGuide);
             if (_thread != null) throw new InvalidOperationException("단축키 훅이 이미 시작됐습니다.");
             _thread = new Thread(Run) { IsBackground = true, Name = "voxt-keyboard-hook" };
             _thread.Start();
@@ -80,7 +82,7 @@ public sealed partial class MacKeyboardHook(HotkeyStateMachine machine, Action<H
         {
             const ulong mask = (1UL << (int)Down) | (1UL << (int)Up) | (1UL << (int)FlagsChanged);
             tap = CGEventTapCreate(1, 0, 0, mask, Marshal.GetFunctionPointerForDelegate(callback), 0);
-            if (tap == 0) throw new InvalidOperationException(Permission);
+            if (tap == 0) throw new InvalidOperationException(MacPermissions.KeyboardGuide);
             source = CFMachPortCreateRunLoopSource(0, tap, 0);
             if (source == 0) throw new InvalidOperationException("단축키 훅을 설치하지 못했습니다.");
             CFRunLoopAddSource(loop, source, DefaultMode);
@@ -90,7 +92,7 @@ public sealed partial class MacKeyboardHook(HotkeyStateMachine machine, Action<H
             {
                 CFRunLoopRunInMode(DefaultMode, _capsHeld ? 0.01 : 0.1, 1);
                 // 일부 환경에서는 Caps Lock을 뗄 때 flagsChanged가 오지 않는다.
-                if (_capsHeld && CGEventSourceKeyState(1, 0x39) == 0)
+                if (_capsHeld && CGEventSourceKeyState(0, 0x39) == 0)
                 {
                     lock (_gate)
                     {
@@ -141,7 +143,7 @@ public sealed partial class MacKeyboardHook(HotkeyStateMachine machine, Action<H
                 var vk = MacKeyCodes.ToVoxt(code);
                 if (_session != null && !vk.HasValue) return key;
                 bool down = type == Down || (type == FlagsChanged && ModifierDown(code,
-                    CGEventGetFlags(key), code == 0x39 && CGEventSourceKeyState(1, 0x39) != 0));
+                    CGEventGetFlags(key), code == 0x39 && CGEventSourceKeyState(0, 0x39) != 0));
                 if (code == 0x39) _capsHeld = down;
                 // 표에 없는 키도 홀드 중 다른 키로 처리하되 설정 가능한 코드와 겹치지 않는다.
                 return Handle(vk ?? (256 + code), down) ? 0 : key;

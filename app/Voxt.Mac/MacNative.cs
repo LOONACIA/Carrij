@@ -21,8 +21,28 @@ internal static partial class MacNative
     [LibraryImport(CF)] internal static partial void CFMachPortInvalidate(nint port);
     [LibraryImport(CF)] internal static partial void CFRunLoopAddSource(nint loop, nint source, nint mode);
     [LibraryImport(CF)] internal static partial void CFRunLoopRemoveSource(nint loop, nint source, nint mode);
-    [LibraryImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")]
+    private const string AppServices = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices";
+
+    [LibraryImport(AppServices)]
     internal static partial byte AXIsProcessTrusted();
+
+    [LibraryImport(AppServices)]
+    private static partial byte AXIsProcessTrustedWithOptions(nint options);
+
+    [LibraryImport(CF)]
+    private static unsafe partial nint CFDictionaryCreate(nint allocator, nint* keys, nint* values, nint count, nint keyCallbacks, nint valueCallbacks);
+
+    /// <summary>권한이 없으면 macOS가 허용을 묻게 한다 (시스템 설정 목록에 voxt가 올라간다). 지금 허용됐는지를 돌려준다.</summary>
+    internal static unsafe bool PromptAccessibility()
+    {
+        var cf = NativeLibrary.Load(CF);
+        nint key = Marshal.ReadIntPtr(NativeLibrary.GetExport(NativeLibrary.Load(AppServices), "kAXTrustedCheckOptionPrompt"));
+        nint yes = Marshal.ReadIntPtr(NativeLibrary.GetExport(cf, "kCFBooleanTrue"));
+        nint options = CFDictionaryCreate(0, &key, &yes, 1,
+            NativeLibrary.GetExport(cf, "kCFTypeDictionaryKeyCallBacks"), NativeLibrary.GetExport(cf, "kCFTypeDictionaryValueCallBacks"));
+        try { return AXIsProcessTrustedWithOptions(options) != 0; }
+        finally { CFRelease(options); }
+    }
 
     internal readonly struct Pool : IDisposable
     {

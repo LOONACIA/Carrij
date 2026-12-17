@@ -54,6 +54,9 @@ public sealed class MacApp : Application
         _autostart = new MacAutostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt"));
 
         _vox.Start();
+        // 마이크 권한은 시작할 때 묻는다 (아직 정하지 않았을 때 한 번만). 첫 단축키에서 묻으면 그 녹음이 권한 묻기로 끝난다.
+        // 키보드 권한(단축키·붙여넣기)은 훅을 켤 때 묻는다 (MacPermissions)
+        _ = MacMicrophonePermission.RequestAsync();
         MacSystemEvents.Start(suspending => Dispatcher.UIThread.Post(() =>
         {
             if (suspending) _vox?.OnSuspendOrLock();

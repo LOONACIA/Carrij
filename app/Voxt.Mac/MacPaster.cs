@@ -39,7 +39,7 @@ public sealed partial class MacPaster(string? pasteboardName = null) : ITextOutp
 
     private static string? Blocked()
     {
-        if (AXIsProcessTrusted() == 0) return "손쉬운 사용 권한이 없어 클립보드에 복사함 (⌘V로 붙여넣기)";
+        if (!MacPermissions.CanPost) return "키 입력 보내기 권한이 없어 클립보드에 복사함 (⌘V로 붙여넣기)";
         if (IsSecureEventInputEnabled() != 0) return "보안 입력 중이라 클립보드에 복사함 (⌘V로 붙여넣기)";
         if (!MacClipboard.HasFrontmostApp()) return "입력할 창이 없어 클립보드에 복사함";
         return null;

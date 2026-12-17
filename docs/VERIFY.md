@@ -361,3 +361,10 @@ WPF 앱을 지우고 Avalonia Windows 앱을 `voxt`로 (2026-12-17, 설계 §4.2
 - [x] macOS: 솔루션의 Windows 프로젝트(`Voxt.WinApp`·`Voxt.Windows`·`Voxt.Tests`) 컴파일 경고 0, `Voxt.Core.Tests`, Mac 앱 빌드, `preview-ui.cs`
 - [ ] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Icons/LICENSE-FluentSystemIcons.txt`)
 - [ ] Windows: WPF 버전(이전 릴리스)을 설치해 둔 PC에서 새 설치 파일로 업데이트 → 설정·페어링·자동 실행이 그대로, 트레이 아이콘·설정 창이 새 화면
+
+Mac 실기 확인 (2026-12-17, 이 Mac, 가짜 모델로 앱이 띄운 서버, macOS 27.3):
+- [x] 직접: 키보드 권한을 "시스템 및 앱 보호 기능 오버라이드"(모든 앱)와 "입력 모니터링"에 허용한 뒤 Mac 키보드로 TextEdit에 받아쓰기 — 오버레이·음량 눈금, 한 번 붙음, 원래 클립보드가 돌아옴, 탭으로 시작·끝, Esc 취소(TextEdit에 Esc가 안 감), 오버레이 클릭 통과, 전체 화면 앱 위에 보임, 메뉴 막대 → 설정
+- [x] 직접: 오버라이드를 TextEdit만으로 좁히면 로그 "키보드 권한: 손쉬운 사용 API=True, 입력 받기=False, 입력 보내기=False", 훅은 켜지지만 키가 오지 않음 (고친 뒤에는 훅을 켜지 않고 안내)
+- [x] 진단: 크롬 원격 데스크톱으로 누른 Option은 세션 키 상태만 눌림, 하드웨어 키 상태는 안 눌림
+- [ ] 직접(새 번들): 권한을 모두 지운 상태에서 시작하면 마이크·입력 모니터링·오버라이드 요청이 뜨고, 설정 창 안내가 27.3 문구. 허용 뒤 다시 실행하면 "키보드 권한" 세 값이 참
+- [ ] 직접(새 번들): 크롬 원격 데스크톱으로 Mac voxt 단축키(PC voxt와 다른 조합)가 동작
