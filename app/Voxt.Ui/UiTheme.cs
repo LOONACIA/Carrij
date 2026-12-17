@@ -10,8 +10,8 @@ public static class UiTheme
     public static void Apply(Application app)
     {
         app.Styles.Add(new FluentTheme());
-        Paper.Apply(app.Resources);
-        var uri = new Uri("avares://Voxt.Ui/PaperStyles.axaml");
+        VoxtTheme.Apply(app.Resources);
+        var uri = new Uri("avares://Voxt.Ui/VoxtStyles.axaml");
         app.Styles.Add(new StyleInclude(uri) { Source = uri });
     }
 }

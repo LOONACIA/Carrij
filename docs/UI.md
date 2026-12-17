@@ -43,7 +43,7 @@
 ## Avalonia 화면 (`app/Voxt.Ui`)
 
 - 바인딩에는 모두 `x:DataType`(컴파일 바인딩). 경로 오타는 빌드가 잡는다
-- 색은 `ThemeDictionaries`(밝은·어두운)에 같은 키로, `DynamicResource`로 가리킨다. 테마는 시스템을 따른다
+- 색·글꼴은 `VoxtTheme.cs`가 `ThemeDictionaries`(밝은·어두운)에 같은 키로 넣고, 공용 스타일은 `VoxtStyles.axaml`. `DynamicResource`로 가리킨다. 테마는 시스템을 따른다. 앱과 미리보기는 `UiTheme.Apply`로만 준비한다
 - 아이콘은 `Icons.axaml`의 경로 키(`IconServer` 등). 글리프 글자를 쓰지 않는다
 - 안내 줄은 `HintLine`(아이콘·색·스크린리더 알림). 스크린리더가 글자 대신 정해 준 이름을 읽어야 하는 글은 `NamedText` (Avalonia `TextBlock`은 이름을 무시하고 글자를 읽는다)
 - 운영체제마다 다른 창 일(제목 표시줄, 오버레이의 활성화하지 않는 창·놓을 화면)은 한 곳(`UiPlatform`, `IOverlayPlatform`)에서. 문구는 ViewModel이 `PlatformConventions`로 낸다

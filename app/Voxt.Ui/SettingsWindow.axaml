@@ -6,68 +6,154 @@
         xmlns:ui="using:Voxt.Ui.Controls"
         x:DataType="vm:SettingsViewModel"
         Title="voxt 설정"
-        Width="600" Height="960" MinWidth="500" MinHeight="460"
-        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="40"
-        Background="{DynamicResource PaperDesk}"
-        Foreground="{DynamicResource Ink}"
-        FontFamily="{StaticResource Body}"
+        Width="640" Height="920" MinWidth="520" MinHeight="480"
+        ExtendClientAreaToDecorationsHint="True" ExtendClientAreaTitleBarHeightHint="48"
+        Background="{DynamicResource CanvasBg}"
+        Foreground="{DynamicResource TextPrimary}"
+        FontFamily="{StaticResource BodyFont}"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True">
     <Window.Styles>
+        <!-- 명령어 박스 (터미널 복사 영역) -->
         <Style Selector="Border.CommandBox">
-            <Setter Property="BorderBrush" Value="{DynamicResource PaperRule}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CodeBorder}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="4"/>
-            <Setter Property="Background" Value="{DynamicResource PaperSheetHover}"/>
-            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="{DynamicResource CodeBg}"/>
+            <Setter Property="Padding" Value="11,8"/>
         </Style>
         <Style Selector="TextBox.CommandText">
             <Setter Property="IsReadOnly" Value="True"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="FontFamily" Value="{StaticResource Typewriter}"/>
+            <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="MinHeight" Value="0"/>
         </Style>
-        <!-- WPF처럼 글자만: Fluent 테마가 올림·포커스 때 칠하는 테두리·배경을 지운다 -->
         <Style Selector="TextBox.CommandText:pointerover /template/ Border#PART_BorderElement, TextBox.CommandText:focus /template/ Border#PART_BorderElement, TextBox.CommandText /template/ Border#PART_BorderElement">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
-        <Style Selector="Ellipse.ServerDot"><Setter Property="Fill" Value="{DynamicResource InkAmber}"/></Style>
-        <Style Selector="Ellipse.Ready"><Setter Property="Fill" Value="{DynamicResource InkGreen}"/></Style>
-        <Style Selector="Ellipse.Failed"><Setter Property="Fill" Value="{DynamicResource Danger}"/></Style>
-        <Style Selector="Rectangle.Tick">
-            <Setter Property="Height" Value="8"/>
-            <Setter Property="Fill" Value="{DynamicResource Tick}"/>
-        </Style>
-        <Style Selector="Rectangle.Long"><Setter Property="Height" Value="14"/></Style>
-        <Style Selector="Rectangle.Lit"><Setter Property="Fill" Value="{DynamicResource Ribbon}"/></Style>
-        <Style Selector="Border.Empty"><Setter Property="BorderBrush" Value="{DynamicResource InkFaint}"/></Style>
-        <Style Selector="Border.Next, Border.Live"><Setter Property="BorderBrush" Value="{DynamicResource Ribbon}"/></Style>
-        <Style Selector="ContentControl.Capturing">
-            <Setter Property="BorderBrush" Value="{DynamicResource Ribbon}"/>
-        </Style>
-        <Style Selector="Button.Confirming"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></Style>
-        <Style Selector="TextBlock.Failed">
-            <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
-        </Style>
-        <Style Selector="TextBlock.Faint"><Setter Property="Foreground" Value="{DynamicResource InkFaint}"/></Style>
 
+        <!-- 상단 서버 상태 필 버튼 -->
+        <Style Selector="Button.StatusPill">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="ClipToBounds" Value="False"/>
+            <Setter Property="Foreground" Value="{DynamicResource StatusWarning}"/>
+            <Setter Property="Background" Value="{DynamicResource StatusWarningBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusWarningBorder}"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid>
+                        <Border Name="PillFace" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="14" Padding="10,5">
+                            <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center"/>
+                        </Border>
+                        <Border Classes="FocusPill"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.StatusPill:pointerover /template/ Border#PillFace">
+            <Setter Property="Opacity" Value="0.86"/>
+        </Style>
+        <Style Selector="Button.StatusPill:pressed /template/ Border#PillFace">
+            <Setter Property="RenderTransform" Value="scale(0.98)"/>
+        </Style>
+        <Style Selector="Button.StatusPill.Ready">
+            <Setter Property="Foreground" Value="{DynamicResource StatusSuccess}"/>
+            <Setter Property="Background" Value="{DynamicResource StatusSuccessBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusSuccessBorder}"/>
+        </Style>
+        <Style Selector="Button.StatusPill.Failed">
+            <Setter Property="Foreground" Value="{DynamicResource StatusDanger}"/>
+            <Setter Property="Background" Value="{DynamicResource StatusDangerBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusDangerBorder}"/>
+        </Style>
+
+        <Style Selector="Ellipse.ServerDot"><Setter Property="Fill" Value="{DynamicResource StatusWarning}"/></Style>
+        <Style Selector="Ellipse.Ready"><Setter Property="Fill" Value="{DynamicResource StatusSuccess}"/></Style>
+        <Style Selector="Ellipse.Failed"><Setter Property="Fill" Value="{DynamicResource StatusDanger}"/></Style>
+
+        <!-- 상단 알림 배너 -->
+        <Style Selector="Border.CalloutInfo">
+            <Setter Property="Background" Value="{DynamicResource StatusInfoBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusInfoBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,10"/>
+        </Style>
+        <Style Selector="Border.CalloutDanger">
+            <Setter Property="Background" Value="{DynamicResource StatusDangerBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusDangerBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="14,10"/>
+        </Style>
+
+        <!-- 음량 미터 눈금 -->
+        <Style Selector="Rectangle.Tick">
+            <Setter Property="Height" Value="7"/>
+            <Setter Property="Fill" Value="{DynamicResource MeterTrack}"/>
+        </Style>
+        <Style Selector="Rectangle.Long"><Setter Property="Height" Value="13"/></Style>
+        <Style Selector="Rectangle.Lit"><Setter Property="Fill" Value="{DynamicResource Accent}"/></Style>
+
+        <!-- 단축키 입력 중 & 라이브 키캡 -->
+        <Style Selector="ContentControl.Capturing">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        </Style>
+        <Style Selector="Border.Keycap.Live">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+        </Style>
+
+        <!-- 페어링 6자리 코드 타일 -->
+        <Style Selector="Border.CodeSlot">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderControl}"/>
+        </Style>
+        <Style Selector="Border.CodeSlot.Empty">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderControl}"/>
+        </Style>
+        <Style Selector="Border.CodeSlot.Next">
+            <Setter Property="BorderBrush" Value="{DynamicResource FocusRing}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BoxShadow" Value="0 0 0 2 #242563EB"/>
+        </Style>
+
+        <!-- 원격 모델 상태 배지 -->
+        <Style Selector="TextBlock.ModelStatus">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.ModelStatus.Faint">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+
+        <!-- Windows 제목 표시줄 단추 -->
         <Style Selector="Button.CaptionButton">
             <Setter Property="Width" Value="46"/>
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="VerticalAlignment" Value="Stretch"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="IsTabStop" Value="False"/>
-            <Setter Property="Foreground" Value="{DynamicResource InkFaint}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
             <Setter Property="Template">
                 <ControlTemplate>
                     <Grid Background="Transparent">
-                        <Border Name="Wash" Background="{DynamicResource Ink}" Opacity="0"/>
+                        <Border Name="Wash" Background="{DynamicResource TextPrimary}" Opacity="0"/>
                         <Border Name="Shade" Background="Black" Opacity="0"/>
                         <PathIcon Name="Glyph" Width="10" Height="10" Data="{TemplateBinding Content}"
                                   Foreground="{TemplateBinding Foreground}"/>
@@ -75,551 +161,620 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <Style Selector="DockPanel.Active TextBlock#TitleText"><Setter Property="Foreground" Value="{DynamicResource InkSoft}"/></Style>
-        <Style Selector="DockPanel.Active Button.CaptionButton">
-            <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+        <Style Selector="Border.Active Button.CaptionButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}"/>
         </Style>
-        <Style Selector="Button.CaptionButton:pointerover /template/ Border#Wash"><Setter Property="Opacity" Value="0.09"/></Style>
+        <Style Selector="Button.CaptionButton:pointerover /template/ Border#Wash"><Setter Property="Opacity" Value="0.08"/></Style>
         <Style Selector="Button.CaptionButton:pointerover /template/ PathIcon#Glyph">
-            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         </Style>
-        <Style Selector="Button.CaptionButton:pressed /template/ Border#Wash"><Setter Property="Opacity" Value="0.18"/></Style>
+        <Style Selector="Button.CaptionButton:pressed /template/ Border#Wash"><Setter Property="Opacity" Value="0.15"/></Style>
         <Style Selector="Button.CaptionButton:pressed /template/ PathIcon#Glyph"><Setter Property="RenderTransform" Value="scale(0.85)"/></Style>
         <Style Selector="Button.CloseCaptionButton:pointerover /template/ Border#Wash">
             <Setter Property="Opacity" Value="1"/>
-            <Setter Property="Background" Value="{DynamicResource Ribbon}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentButton}"/>
         </Style>
-        <Style Selector="Button.CloseCaptionButton:pointerover /template/ PathIcon#Glyph"><Setter Property="Foreground" Value="#FBF8F1"/></Style>
-        <Style Selector="Button.CloseCaptionButton:pressed /template/ Border#Shade"><Setter Property="Opacity" Value="0.2"/></Style>
-        <!-- 닫기는 잉크 물이 아니라 리본 위의 그늘만 (누른 채 밖으로 빼도 잉크 물이 비치지 않게) -->
+        <Style Selector="Button.CloseCaptionButton:pointerover /template/ PathIcon#Glyph"><Setter Property="Foreground" Value="#FFFFFF"/></Style>
+        <Style Selector="Button.CloseCaptionButton:pressed /template/ Border#Shade"><Setter Property="Opacity" Value="0.18"/></Style>
         <Style Selector="Button.CloseCaptionButton:pressed:not(:pointerover) /template/ Border#Wash"><Setter Property="Opacity" Value="0"/></Style>
     </Window.Styles>
 
+    <Grid x:Name="Frame" RowDefinitions="48,*">
+        <!-- ───────── 상단 통합 헤더 바 (macOS 신호등 여백 / Windows 캡션 버튼) ───────── -->
+        <Border x:Name="TitleBar" Classes.Active="{Binding $parent[Window].IsActive}"
+                Background="{DynamicResource SurfaceBg}"
+                BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="0,0,0,1"
+                WindowDecorationProperties.ElementRole="TitleBar">
+            <DockPanel>
+                <!-- Windows 전용 창 단추 -->
+                <Button x:Name="CloseButton" DockPanel.Dock="Right" WindowDecorationProperties.ElementRole="User"
+                        Classes="CaptionButton CloseCaptionButton" Content="{StaticResource IconClose}"
+                        AutomationProperties.Name="닫기" ToolTip.Tip="닫기" />
+                <Button x:Name="MinimizeButton" DockPanel.Dock="Right" WindowDecorationProperties.ElementRole="User"
+                        Classes="CaptionButton" Content="{StaticResource IconMinimize}"
+                        AutomationProperties.Name="최소화" ToolTip.Tip="최소화" />
 
-    <Grid x:Name="Frame">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="40" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+                <!-- 서버 상태 필: 누르면 아래 음성 인식 서버 카드를 열고 포커스 -->
+                <Button x:Name="ServerStatusLine" DockPanel.Dock="Right" Classes="StatusPill"
+                        WindowDecorationProperties.ElementRole="User"
+                        VerticalAlignment="Center" Margin="0,0,14,0"
+                        AutomationProperties.Name="{Binding Server.StatusName}"
+                        AutomationProperties.HelpText="누르면 음성 인식 서버를 바꿉니다"
+                        ToolTip.Tip="음성 인식 서버 바꾸기">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <Ellipse x:Name="ServerDot" Width="7" Height="7" VerticalAlignment="Center" Classes="ServerDot" />
+                        <TextBlock x:Name="ServerStatus" Text="{Binding Server.StatusText}"
+                                   FontSize="12" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextWrapping="NoWrap"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="270" />
+                    </StackPanel>
+                </Button>
 
-        <!-- ───────── 제목 표시줄: 작은 타자기 글씨 "설정"과 —·× ───────── -->
-        <DockPanel x:Name="TitleBar" Classes.Active="{Binding $parent[Window].IsActive}" Background="Transparent" WindowDecorationProperties.ElementRole="TitleBar">
-            <Button x:Name="CloseButton" DockPanel.Dock="Right" WindowDecorationProperties.ElementRole="User" Classes="CaptionButton CloseCaptionButton" Content="{StaticResource IconClose}"
-                    AutomationProperties.Name="닫기" ToolTip.Tip="닫기" />
-            <Button x:Name="MinimizeButton" DockPanel.Dock="Right" WindowDecorationProperties.ElementRole="User" Classes="CaptionButton" Content="{StaticResource IconMinimize}"
-                    AutomationProperties.Name="최소화" ToolTip.Tip="최소화" />
-            <TextBlock x:Name="TitleText" Text="설정" Margin="27,0,0,0" VerticalAlignment="Center" Classes="Label" />
-        </DockPanel>
+                <!-- 브랜드 워드마크 -->
+                <StackPanel x:Name="BrandArea" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+                    <TextBlock Text="voxt" FontSize="18" FontWeight="Bold" LetterSpacing="-0.5"
+                               Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center" />
+                    <Ellipse Width="6.5" Height="6.5" Fill="{DynamicResource Accent}"
+                             VerticalAlignment="Center" Margin="2.5,4,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
-    <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="26,4,26,28">
+        <!-- ───────── 본문 스크롤 ───────── -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="22,18,22,28">
 
-            <!-- ───────── 머리: 줄 친 공책 한 장에 단축키와 마이크 ───────── -->
-            <ContentControl x:Name="Hero" Classes.Capturing="{Binding Hotkey.IsCapturing}" Classes="Sheet" BorderThickness="1">
-                <Grid>
-                    <!-- 공책 괘선 (글자를 가리지 않게 연하게) -->
-                    <Rectangle IsHitTestVisible="False" Opacity="0.55">
-                        <Rectangle.Fill>
-                            <DrawingBrush TileMode="Tile" DestinationRect="0,0,8,28" SourceRect="0,0,8,28">
-                                <DrawingBrush.Drawing>
-                                    <GeometryDrawing Brush="{DynamicResource PaperRule}">
-                                        <GeometryDrawing.Geometry>
-                                            <RectangleGeometry Rect="0,27,8,1" />
-                                        </GeometryDrawing.Geometry>
-                                    </GeometryDrawing>
-                                </DrawingBrush.Drawing>
-                            </DrawingBrush>
-                        </Rectangle.Fill>
-                    </Rectangle>
-                    <!-- 왼쪽 여백의 빨간 세로줄 -->
-                    <Rectangle Width="1.5" HorizontalAlignment="Left" Margin="40,0,0,0" Fill="{DynamicResource PaperMargin}"
-                               IsHitTestVisible="False" />
+                <!-- 동적 알림 배너: 모델 다운로드 / 서버 오류 / 앱 업데이트 -->
+                <Border x:Name="DownloadNotice" Classes="CalloutInfo" IsVisible="{Binding Server.DownloadVisible}" Margin="0,0,0,12">
+                    <DockPanel>
+                        <Button x:Name="StopDownloadButton" Command="{Binding Server.StopDownloadCommand}"
+                                Classes="ActionButton" DockPanel.Dock="Right" Content="그만 받기"
+                                MinWidth="82" VerticalAlignment="Center" Margin="12,0,0,0"
+                                AutomationProperties.HelpText="모델 받기를 멈춥니다. 받은 만큼은 남겨 두고 다음에 이어 받습니다" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource IconDownload}" Width="16" Height="16"
+                                      Foreground="{DynamicResource StatusInfo}" VerticalAlignment="Center" />
+                            <TextBlock FontSize="13" Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" Text="원격 서버를 쓸 거면 받지 않아도 됩니다." />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
 
-                    <StackPanel Margin="58,20,24,22">
-                        <DockPanel>
-                            <!-- 서버 상태: 누르면(Enter·Space도) 아래 서버 고르기를 연다 -->
-                            <Button x:Name="ServerStatusLine" AutomationProperties.Name="{Binding Server.StatusName}" DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,8,0,0"
-                                    Cursor="Hand" ToolTip.Tip="음성 인식 서버 바꾸기" FocusAdorner="{x:Null}"
-                                    AutomationProperties.HelpText="누르면 음성 인식 서버를 바꿉니다">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Grid Background="Transparent"><ContentPresenter Content="{TemplateBinding Content}" /><Border Classes="InkFocus"/></Grid>
-                                    </ControlTemplate>
-                                </Button.Template>
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="ServerDot" Width="7" Height="7" Margin="0,1,7,0" VerticalAlignment="Center"
-                                             Classes="ServerDot" />
-                                    <TextBlock x:Name="ServerStatus" Text="{Binding Server.StatusText}" Classes="Caption"
-                                               VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="260" />
-                                </StackPanel>
-                            </Button>
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="voxt" FontFamily="{StaticResource Serif}" FontSize="30" Foreground="{DynamicResource Ink}" />
-                                    <Ellipse Width="9" Height="9" Fill="{DynamicResource Ribbon}" VerticalAlignment="Bottom" Margin="3,0,0,8" />
-                                </StackPanel>
-                            </StackPanel>
-                        </DockPanel>
-                        <!-- 이 PC로 모델을 받는 중: 원격 서버를 쓸 거면 멈출 수 있다 (받은 만큼은 남겨 다음에 이어 받는다) -->
-                        <DockPanel x:Name="DownloadNotice" IsVisible="{Binding Server.DownloadVisible}" Margin="0,14,0,0">
-                            <Button x:Name="StopDownloadButton" Command="{Binding Server.StopDownloadCommand}" Classes="InkButton" DockPanel.Dock="Right" Content="그만 받기"
-                                    MinWidth="80" VerticalAlignment="Center" AutomationProperties.HelpText="모델 받기를 멈춥니다. 받은 만큼은 남겨 두고 다음에 이어 받습니다" />
-                            <TextBlock Classes="Caption" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"
-                                       Text="원격 서버를 쓸 거면 받지 않아도 됩니다." />
-                        </DockPanel>
-                        <!-- 서버 오류: 오른쪽 위 상태 줄은 짧게 잘리므로 원인을 여기에 줄을 바꿔 다 보인다 -->
-                        <DockPanel x:Name="ServerErrorRow" IsVisible="{Binding Server.ErrorVisible}" Margin="0,14,0,0">
-                            <Button x:Name="RetryServerButton" Command="{Binding Server.RetryServerCommand}" Classes="InkButton" DockPanel.Dock="Right" Content="다시 시도"
-                                    MinWidth="80" VerticalAlignment="Top" Margin="12,0,0,0" AutomationProperties.HelpText="서버를 다시 띄웁니다 (받다 만 모델은 이어 받습니다)" />
-                            <ui:HintLine x:Name="ServerErrorHint" Hint="{Binding Server.ErrorHint}" FontSize="13" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <!-- 새 버전: 있을 때만. 누르면 받아서 다시 시작 (저절로 바꾸지 않는다) -->
-                        <DockPanel x:Name="UpdateNotice" IsVisible="{Binding Update.NoticeVisible}" Margin="0,14,0,0">
-                            <Button x:Name="UpdateButton" Classes="InkButton" DockPanel.Dock="Right" Content="{Binding Update.ButtonText}"
-                                    MinWidth="80" VerticalAlignment="Center" AutomationProperties.HelpText="새 버전을 받아 voxt를 다시 시작합니다"
+                <Border x:Name="ServerErrorRow" Classes="CalloutDanger" IsVisible="{Binding Server.ErrorVisible}" Margin="0,0,0,12">
+                    <DockPanel>
+                        <Button x:Name="RetryServerButton" Command="{Binding Server.RetryServerCommand}"
+                                Classes="ActionButton" DockPanel.Dock="Right" Content="다시 시도"
+                                MinWidth="82" VerticalAlignment="Center" Margin="12,0,0,0"
+                                AutomationProperties.HelpText="서버를 다시 띄웁니다 (받다 만 모델은 이어 받습니다)" />
+                        <ui:HintLine x:Name="ServerErrorHint" Hint="{Binding Server.ErrorHint}" FontSize="13" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+
+                <Border x:Name="UpdateNotice" Classes="CalloutInfo" IsVisible="{Binding Update.NoticeVisible}" Margin="0,0,0,12">
+                    <DockPanel>
+                        <Button x:Name="UpdateButton" Classes="PrimaryButton" DockPanel.Dock="Right"
+                                Content="{Binding Update.ButtonText}" MinWidth="84" VerticalAlignment="Center" Margin="12,0,0,0"
+                                AutomationProperties.HelpText="새 버전을 받아 voxt를 다시 시작합니다"
                                 IsEnabled="{Binding Update.ButtonEnabled}"
                                 Command="{Binding Update.ApplyUpdateCommand}" />
-                            <TextBlock x:Name="UpdateNoticeText" Classes="Caption" FontSize="13" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite"
-                                Text="{Binding Update.NoticeText}" />
-                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <PathIcon Data="{StaticResource IconDownload}" Width="16" Height="16"
+                                      Foreground="{DynamicResource StatusInfo}" VerticalAlignment="Center" />
+                            <TextBlock x:Name="UpdateNoticeText" FontSize="13" FontWeight="Medium"
+                                       Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                       Text="{Binding Update.NoticeText}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
 
-                        <TextBlock Classes="Label" Text="받아쓰기 단축키" Margin="0,26,0,12" />
-                        <DockPanel>
-                            <Button Classes="InkButton" DockPanel.Dock="Right"
-                                    Content="{Binding Hotkey.ButtonText}" Command="{Binding Hotkey.ToggleCaptureCommand}"
-                                    AutomationProperties.HelpText="받아쓰기 단축키"
-                                    MinWidth="80" VerticalAlignment="Center" />
-                            <ui:PlainItems ItemsSource="{Binding Hotkey.Keys}" Opacity="{Binding Hotkey.KeysOpacity}"
-                                           VerticalAlignment="Center">
-                                <ui:PlainItems.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" />
-                                    </ItemsPanelTemplate>
-                                </ui:PlainItems.ItemsPanel>
-                                <ui:PlainItems.DataTemplates>
-                                    <DataTemplate DataType="vm:KeyPrompt" x:DataType="vm:KeyPrompt">
-                                        <TextBlock Text="{Binding Text}" Classes="KeyPrompt" />
-                                    </DataTemplate>
-                                    <DataTemplate DataType="vm:KeyPlus" x:DataType="vm:KeyPlus">
-                                        <TextBlock Text="{Binding Text}" Classes="KeyPlus" />
-                                    </DataTemplate>
-                                    <DataTemplate DataType="vm:Keycap" x:DataType="vm:Keycap">
-                                        <Border x:Name="Cap" Classes.Live="{Binding IsLive}" Classes="Keycap">
-                                            <TextBlock Text="{Binding Text}" Classes="KeycapText" />
-                                        </Border>
-                                    </DataTemplate>
-                                </ui:PlainItems.DataTemplates>
-                            </ui:PlainItems>
-                        </DockPanel>
-                        <ui:HintLine x:Name="HotkeyHint" Hint="{Binding Hotkey.Hint}" FontSize="13" Margin="0,14,0,0" />
-
-                        <TextBlock Classes="Label" Text="마이크" Margin="0,26,0,10" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ComboBox x:Name="MicCombo" AutomationProperties.Name="마이크"
-                                      ItemsSource="{Binding Microphone.Options}" 
-                                      SelectedItem="{Binding Microphone.SelectedOption, Mode=TwoWay}" />
-                            <ToggleButton x:Name="MicTestButton" Classes="RecordButton" Grid.Column="1"
-                                          IsChecked="{Binding Microphone.IsTesting, Mode=TwoWay}"
-                                          Content="{Binding Microphone.TestButtonText}"
-                                          AutomationProperties.HelpText="마이크 음량 보기"
-                                          MinWidth="80" Margin="10,0,0,0" />
-                        </Grid>
-                        <!-- 음량: 자의 눈금처럼, 소리가 큰 만큼 빨간 잉크로 채운다 -->
-                        <ui:PlainItems ItemsSource="{Binding Microphone.Ticks}" Height="14" Margin="0,14,0,0">
-                            <ui:PlainItems.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Rows="1" />
-                                </ItemsPanelTemplate>
-                            </ui:PlainItems.ItemsPanel>
-                            <ui:PlainItems.ItemTemplate>
-                                <DataTemplate x:DataType="vm:MicTick">
-                                    <Rectangle Width="2" VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                                               RadiusX="1" RadiusY="1" Classes="Tick" Classes.Long="{Binding IsLong}" Classes.Lit="{Binding IsLit}" />
-                                </DataTemplate>
-                            </ui:PlainItems.ItemTemplate>
-                        </ui:PlainItems>
-                        <ui:HintLine x:Name="MicHint" Hint="{Binding Microphone.Hint}" Margin="0,8,0,0" />
-                    </StackPanel>
-                </Grid>
-            </ContentControl>
-
-            <!-- ───────── 받아쓰기 ───────── -->
-            <ContentControl Classes="Chapter" Content="받아쓰기" />
-            <ContentControl Classes="Sheet">
-                <StackPanel Margin="0,0,0,-1">
-                    <!-- 서버: 이 PC 또는 같은 네트워크의 원격 서버 (설계 §6.7).
-                         "원격 서버"면 ▾로 서버 찾기를 펼친다 (고를 때는 저절로 펼친다). 펼쳐 둔 동안만 찾는다 -->
-                    <ui:SettingExpander x:Name="ServerCard" Icon="{StaticResource IconServer}" Header="음성 인식 서버"
-                        Description="{Binding Server.Description}" IsExpandable="{Binding Server.CanExpand}"
-                        IsExpanded="{Binding Server.IsExpanded, Mode=TwoWay}">
-                        <ComboBox x:Name="ServerKindCombo" SelectedIndex="{Binding Server.ServerKindIndex, Mode=TwoWay}" MinWidth="140">
-                            <ComboBoxItem Content="{Binding Server.DeviceName}" />
-                            <ComboBoxItem Content="원격 서버" />
-                        </ComboBox>
-                        <ui:SettingExpander.Rows>
+                <!-- ───────── 입력 덱: 단축키와 마이크 ───────── -->
+                <ContentControl x:Name="Hero" Classes="GroupCard" Classes.Capturing="{Binding Hotkey.IsCapturing}">
                     <StackPanel>
-                    <!-- "이 PC"를 골랐는데 모델이 없으면: 크기를 보이고 받을지 묻는다 -->
-                    <Border x:Name="LocalConfirm" IsVisible="{Binding Server.WantLocal}" Padding="52,14,18,16">
-                        <DockPanel>
-                            <ui:HintLine Hint="{Binding Server.LocalServerHint}" DockPanel.Dock="Bottom" Margin="0,10,0,0" />
-                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                                <!-- 받을 모델 (이 PC). 원격을 쓰는 동안 아래 모델 칸은 원격 서버의 모델이라 여기서 고른다 -->
-                                <Border Classes="SegmentGroup" VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <StackPanel x:Name="LocalModelSegments" ui:Segments.Value="{Binding Server.SelectedLocalModel, Mode=TwoWay}" Orientation="Horizontal" AutomationProperties.Name="{Binding Server.LocalModelName}">
+                        <!-- 단축키 영역 -->
+                        <StackPanel Margin="18,16,18,16">
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,11">
+                                <PathIcon Data="{StaticResource IconKeyboard}" Width="14" Height="14"
+                                          Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                <TextBlock Classes="MicroLabel" Text="받아쓰기 단축키" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <DockPanel>
+                                <Button Classes="ActionButton" DockPanel.Dock="Right"
+                                        Content="{Binding Hotkey.ButtonText}" Command="{Binding Hotkey.ToggleCaptureCommand}"
+                                        AutomationProperties.HelpText="받아쓰기 단축키"
+                                        MinWidth="84" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                <ui:PlainItems ItemsSource="{Binding Hotkey.Keys}" Opacity="{Binding Hotkey.KeysOpacity}"
+                                               VerticalAlignment="Center">
+                                    <ui:PlainItems.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" />
+                                        </ItemsPanelTemplate>
+                                    </ui:PlainItems.ItemsPanel>
+                                    <ui:PlainItems.DataTemplates>
+                                        <DataTemplate DataType="vm:KeyPrompt" x:DataType="vm:KeyPrompt">
+                                            <TextBlock Text="{Binding Text}" Classes="KeyPrompt" />
+                                        </DataTemplate>
+                                        <DataTemplate DataType="vm:KeyPlus" x:DataType="vm:KeyPlus">
+                                            <TextBlock Text="{Binding Text}" Classes="KeyPlus" />
+                                        </DataTemplate>
+                                        <DataTemplate DataType="vm:Keycap" x:DataType="vm:Keycap">
+                                            <Border x:Name="Cap" Classes="Keycap" Classes.Live="{Binding IsLive}">
+                                                <TextBlock Text="{Binding Text}" Classes="KeycapText" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ui:PlainItems.DataTemplates>
+                                </ui:PlainItems>
+                            </DockPanel>
+                            <ui:HintLine x:Name="HotkeyHint" Hint="{Binding Hotkey.Hint}" Margin="0,10,0,0" />
+                        </StackPanel>
+
+                        <Rectangle Height="1" Fill="{DynamicResource BorderDivider}" Margin="18,0" />
+
+                        <!-- 마이크 영역 -->
+                        <StackPanel Margin="18,14,18,16">
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,9">
+                                <PathIcon Data="{StaticResource IconMic}" Width="14" Height="14"
+                                          Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
+                                <TextBlock Classes="MicroLabel" Text="마이크" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,Auto">
+                                <ComboBox x:Name="MicCombo" AutomationProperties.Name="마이크"
+                                          ItemsSource="{Binding Microphone.Options}"
+                                          SelectedItem="{Binding Microphone.SelectedOption, Mode=TwoWay}" />
+                                <ToggleButton x:Name="MicTestButton" Classes="RecordButton" Grid.Column="1"
+                                              IsChecked="{Binding Microphone.IsTesting, Mode=TwoWay}"
+                                              Content="{Binding Microphone.TestButtonText}"
+                                              AutomationProperties.HelpText="마이크 음량 보기"
+                                              MinWidth="84" Margin="10,0,0,0" />
+                            </Grid>
+                            <!-- 스튜디오 레벨 미터 -->
+                            <Border Background="{DynamicResource SurfaceSubtle}"
+                                    BorderBrush="{DynamicResource BorderDivider}" BorderThickness="1"
+                                    CornerRadius="7" Padding="8,5" Margin="0,10,0,0">
+                                <ui:PlainItems ItemsSource="{Binding Microphone.Ticks}" Height="13">
+                                    <ui:PlainItems.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Rows="1" />
+                                        </ItemsPanelTemplate>
+                                    </ui:PlainItems.ItemsPanel>
+                                    <ui:PlainItems.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:MicTick">
+                                            <Rectangle Width="2.5" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                                       RadiusX="1.25" RadiusY="1.25"
+                                                       Classes="Tick" Classes.Long="{Binding IsLong}" Classes.Lit="{Binding IsLit}" />
+                                        </DataTemplate>
+                                    </ui:PlainItems.ItemTemplate>
+                                </ui:PlainItems>
+                            </Border>
+                            <ui:HintLine x:Name="MicHint" Hint="{Binding Microphone.Hint}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </ContentControl>
+
+                <!-- ───────── 받아쓰기 ───────── -->
+                <ContentControl Classes="SectionHeader" Content="받아쓰기" />
+                <ContentControl Classes="GroupCard">
+                    <StackPanel Margin="0,0,0,-1">
+                        <ui:SettingExpander x:Name="ServerCard" Icon="{StaticResource IconServer}" Header="음성 인식 서버"
+                                            Description="{Binding Server.Description}"
+                                            IsExpandable="{Binding Server.CanExpand}"
+                                            IsExpanded="{Binding Server.IsExpanded, Mode=TwoWay}">
+                            <ComboBox x:Name="ServerKindCombo" SelectedIndex="{Binding Server.ServerKindIndex, Mode=TwoWay}" MinWidth="136">
+                                <ComboBoxItem Content="{Binding Server.DeviceName}" />
+                                <ComboBoxItem Content="원격 서버" />
+                            </ComboBox>
+                            <ui:SettingExpander.Rows>
+                                <StackPanel>
+                                    <!-- "이 PC/Mac" 선택 후 모델 다운로드 확인 -->
+                                    <Border x:Name="LocalConfirm" IsVisible="{Binding Server.WantLocal}" Padding="18,14,18,16">
+                                        <DockPanel>
+                                            <ui:HintLine Hint="{Binding Server.LocalServerHint}" DockPanel.Dock="Bottom" Margin="0,10,0,0" />
+                                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Spacing="8">
+                                                <Border Classes="SegmentGroup" VerticalAlignment="Center" Margin="0,0,4,0">
+                                                    <StackPanel x:Name="LocalModelSegments"
+                                                                ui:Segments.Value="{Binding Server.SelectedLocalModel, Mode=TwoWay}"
+                                                                Orientation="Horizontal"
+                                                                AutomationProperties.Name="{Binding Server.LocalModelName}">
+                                                        <RadioButton Classes="Segment" Tag="2.0" Content="2.0" />
+                                                        <RadioButton Classes="Segment" Tag="nano" Content="nano" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Button x:Name="LocalConfirmButton" Command="{Binding Server.ConfirmLocalCommand}"
+                                                        Classes="PrimaryButton" Content="{Binding Server.LocalConfirmLabel}" MinWidth="68" />
+                                                <Button x:Name="LocalCancelButton" Command="{Binding Server.CancelLocalCommand}"
+                                                        Classes="ActionButton" Content="취소" MinWidth="64" />
+                                            </StackPanel>
+                                            <TextBlock x:Name="LocalConfirmText" Text="{Binding Server.LocalConfirmText}"
+                                                       Classes="Caption" FontSize="12.5" Foreground="{DynamicResource TextPrimary}"
+                                                       VerticalAlignment="Center" Margin="0,0,14,0"
+                                                       AutomationProperties.LiveSetting="Polite" />
+                                        </DockPanel>
+                                    </Border>
+
+                                    <!-- 원격 서버 선택·초대·페어링 영역 -->
+                                    <StackPanel x:Name="ServerPicker" IsVisible="{Binding Server.PickerVisible}">
+                                        <ui:SettingCard x:Name="InviteRow" IsVisible="{Binding Server.Invite.InviteRowVisible}"
+                                                        Classes="InnerRow" Header="Mac에 새로 설치"
+                                                        Description="{Binding Server.InstallDescription}">
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <Border Classes="SegmentGroup" VerticalAlignment="Center"
+                                                        ToolTip.Tip="서버가 쓸 모델. 연결한 뒤 모델 칸에서도 바꿀 수 있습니다">
+                                                    <StackPanel x:Name="InviteModelSegments"
+                                                                ui:Segments.Value="{Binding Server.Invite.InviteModel, Mode=TwoWay}"
+                                                                Orientation="Horizontal" AutomationProperties.Name="서버가 쓸 모델">
+                                                        <RadioButton Classes="Segment" Tag="2.0" Content="2.0" />
+                                                        <RadioButton Classes="Segment" Tag="nano" Content="nano" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Button x:Name="InviteButton" Command="{Binding Server.Invite.OpenCommand}"
+                                                        Classes="PrimaryButton" Content="명령 복사" MinWidth="84" VerticalAlignment="Center"
+                                                        AutomationProperties.HelpText="Mac에 붙여 넣을 설치 명령을 클립보드에 복사합니다" />
+                                            </StackPanel>
+                                        </ui:SettingCard>
+
+                                        <!-- 초대 명령 패널 -->
+                                        <Border x:Name="InvitePanel" IsVisible="{Binding Server.Invite.InvitePanelVisible}"
+                                                Padding="18,16,18,18" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0,0,0,1">
+                                            <StackPanel>
+                                                <TextBlock FontSize="14.5" FontWeight="SemiBold" Text="Mac 터미널에 붙여 넣으세요" />
+                                                <TextBlock Classes="Caption" Margin="0,4,0,0" Text="{Binding Server.CopiedDescription}" />
+                                                <DockPanel Margin="0,12,0,0">
+                                                    <Button x:Name="CopyInstallButton" Command="{Binding Server.Invite.CopyInstallCommand}"
+                                                            Classes="ActionButton" DockPanel.Dock="Right" Content="복사"
+                                                            MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
+                                                            AutomationProperties.Name="설치·연결 명령 복사" />
+                                                    <Border Classes="CommandBox">
+                                                        <TextBox x:Name="InstallCommandText"
+                                                                 Text="{Binding Server.Invite.InstallCommandText, Mode=OneWay}"
+                                                                 Classes="CommandText" AutomationProperties.Name="설치·연결 명령" />
+                                                    </Border>
+                                                </DockPanel>
+                                                <TextBlock Classes="Caption" Margin="0,12,0,0" Text="{Binding Server.PairDescription}" />
+                                                <DockPanel Margin="0,6,0,0">
+                                                    <Button x:Name="CopyPairButton" Command="{Binding Server.Invite.CopyPairCommand}"
+                                                            Classes="ActionButton" DockPanel.Dock="Right" Content="복사"
+                                                            MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
+                                                            AutomationProperties.Name="연결 명령 복사" />
+                                                    <Border Classes="CommandBox">
+                                                        <TextBox x:Name="PairCommandText"
+                                                                 Text="{Binding Server.Invite.PairCommandText, Mode=OneWay}"
+                                                                 Classes="CommandText" AutomationProperties.Name="연결 명령" />
+                                                    </Border>
+                                                </DockPanel>
+                                                <DockPanel Margin="0,14,0,0">
+                                                    <Button x:Name="InviteCancelButton" Command="{Binding Server.Invite.CancelCommand}"
+                                                            Classes="ActionButton" DockPanel.Dock="Right"
+                                                            Content="취소" MinWidth="68" VerticalAlignment="Center" />
+                                                    <ui:HintLine x:Name="InviteHint" Hint="{Binding Server.Invite.InviteHint}" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- 같은 네트워크의 서버 헤더 -->
+                                        <DockPanel Margin="18,12,18,6">
+                                            <Button x:Name="SearchButton" Command="{Binding Server.Search.SearchServersCommand}"
+                                                    Classes="ActionButton" DockPanel.Dock="Right"
+                                                    Content="{Binding Server.Search.SearchButtonText}"
+                                                    IsEnabled="{Binding Server.Search.CanSearch}"
+                                                    MinWidth="68" VerticalAlignment="Center"
+                                                    AutomationProperties.HelpText="같은 네트워크의 voxt 서버 찾기" />
+                                            <ui:HintLine x:Name="ServerSearchHint" Hint="{Binding Server.Search.SearchHint}"
+                                                         DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                            <TextBlock Classes="MicroLabel" Text="같은 네트워크의 서버" VerticalAlignment="Center" />
+                                        </DockPanel>
+
+                                        <ui:PlainItems x:Name="ServerList" ItemsSource="{Binding Server.Search.Items}">
+                                            <ui:PlainItems.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ServerItem">
+                                                    <ui:SettingCard Classes="InnerRow" Header="{Binding Name}" Description="{Binding Description}">
+                                                        <Button MinWidth="74" Content="{Binding ButtonText}" Command="{Binding ConnectCommand}"
+                                                                Classes="ActionButton" Classes.Confirming="{Binding Confirming}" />
+                                                    </ui:SettingCard>
+                                                </DataTemplate>
+                                            </ui:PlainItems.ItemTemplate>
+                                        </ui:PlainItems>
+                                        <TextBlock Classes="Caption" Margin="18,4,18,12" Text="{Binding Server.Search.EmptyText}" />
+
+                                        <!-- 페어링 코드 입력 패널 -->
+                                        <Border x:Name="PairPanel" IsVisible="{Binding Server.Pairing.PairPanelVisible}"
+                                                Padding="18,16,18,18" BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0,1,0,1"
+                                                Background="{DynamicResource SurfaceBg}">
+                                            <StackPanel>
+                                                <TextBlock x:Name="PairTitle" Text="{Binding Server.Pairing.PairTitle}"
+                                                           FontSize="14.5" FontWeight="SemiBold" />
+                                                <TextBlock Classes="Caption" Margin="0,4,0,0"
+                                                           Text="Mac 터미널에 이 명령을 붙여 넣으면 저절로 연결됩니다." />
+                                                <DockPanel Margin="0,10,0,0">
+                                                    <Button x:Name="CopyPairPanelButton" Command="{Binding Server.Invite.CopyPairPanelCommand}"
+                                                            Classes="ActionButton" DockPanel.Dock="Right" Content="복사"
+                                                            MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
+                                                            AutomationProperties.Name="연결 명령 복사" />
+                                                    <Border Classes="CommandBox">
+                                                        <TextBox x:Name="PairPanelCommandText"
+                                                                 Text="{Binding Server.Invite.PairPanelCommandText, Mode=OneWay}"
+                                                                 Classes="CommandText" AutomationProperties.Name="연결 명령" />
+                                                    </Border>
+                                                </DockPanel>
+                                                <TextBlock FontSize="12" Foreground="{DynamicResource TextSecondary}" Margin="0,16,0,0" TextWrapping="Wrap">
+                                                    <Run Text="또는 Mac에서" />
+                                                    <Run Text="sh ~/voxt-server/pair.sh" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource TextPrimary}" />
+                                                    <Run Text="가 보여 주는 숫자 6자리:" />
+                                                </TextBlock>
+                                                <Grid Margin="0,10,0,0" HorizontalAlignment="Left">
+                                                    <ui:PlainItems x:Name="CodeCaps" ItemsSource="{Binding Server.Pairing.CodeCaps}" IsHitTestVisible="False">
+                                                        <ui:PlainItems.ItemsPanel>
+                                                            <ItemsPanelTemplate>
+                                                                <StackPanel Orientation="Horizontal" />
+                                                            </ItemsPanelTemplate>
+                                                        </ui:PlainItems.ItemsPanel>
+                                                        <ui:PlainItems.ItemTemplate>
+                                                            <DataTemplate x:DataType="vm:CodeCap">
+                                                                <Border Classes="CodeSlot" Margin="{Binding Margin, Converter={x:Static local:SettingsWindow.CapMargin}}"
+                                                                        Classes.Empty="{Binding Empty}" Classes.Next="{Binding Next}">
+                                                                    <TextBlock Text="{Binding Text}" FontFamily="{StaticResource MonoFont}"
+                                                                               FontSize="19" FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"
+                                                                               AutomationProperties.AccessibilityView="Raw"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                </Border>
+                                                            </DataTemplate>
+                                                        </ui:PlainItems.ItemTemplate>
+                                                    </ui:PlainItems>
+                                                    <TextBox x:Name="CodeInput"
+                                                             Text="{Binding Server.Pairing.Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                             IsReadOnly="{Binding Server.Pairing.IsPairing}"
+                                                             Opacity="0" MaxLength="64" InputMethod.IsInputMethodEnabled="False"
+                                                             AutomationProperties.Name="페어링 코드 6자리"
+                                                             Cursor="IBeam" />
+                                                </Grid>
+                                                <DockPanel Margin="0,14,0,0">
+                                                    <Button x:Name="PairCancelButton" Command="{Binding Server.Pairing.ClosePairingCommand}"
+                                                            Classes="ActionButton" DockPanel.Dock="Right"
+                                                            Content="취소" MinWidth="68" VerticalAlignment="Center" />
+                                                    <ui:HintLine x:Name="PairHint" Hint="{Binding Server.Pairing.PairHint}" VerticalAlignment="Center" />
+                                                </DockPanel>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- 주소 직접 입력 -->
+                                        <ui:SettingCard Classes="InnerRow" Header="주소 직접 입력"
+                                                        Description="목록에 없을 때. 예: 192.168.0.10">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBox x:Name="ManualAddress" Classes="FieldInput"
+                                                         Text="{Binding Server.Search.ManualAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                         Width="168" VerticalAlignment="Center"
+                                                         AutomationProperties.Name="서버 주소"
+                                                         FontFamily="{StaticResource MonoFont}">
+                                                    <TextBox.KeyBindings>
+                                                        <KeyBinding Gesture="Enter" Command="{Binding Server.Search.ConnectManualCommand}" />
+                                                    </TextBox.KeyBindings>
+                                                </TextBox>
+                                                <Button x:Name="ManualButton" Command="{Binding Server.Search.ConnectManualCommand}"
+                                                        Classes="ActionButton" Content="연결" MinWidth="66" />
+                                            </StackPanel>
+                                        </ui:SettingCard>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ui:SettingExpander.Rows>
+                        </ui:SettingExpander>
+
+                        <ui:SettingCard x:Name="ModelCard" Icon="{StaticResource IconModel}" Header="모델"
+                                        Description="{Binding Transcription.Description}">
+                            <Grid>
+                                <Border Classes="SegmentGroup" IsVisible="{Binding Transcription.SegmentsVisible}">
+                                    <StackPanel x:Name="ModelSegments" Orientation="Horizontal"
+                                                ui:Segments.Value="{Binding Transcription.SelectedModel, Mode=TwoWay}"
+                                                IsEnabled="{Binding Transcription.SegmentsEnabled}">
                                         <RadioButton Classes="Segment" Tag="2.0" Content="2.0" />
                                         <RadioButton Classes="Segment" Tag="nano" Content="nano" />
                                     </StackPanel>
                                 </Border>
-                                <Button x:Name="LocalConfirmButton" Command="{Binding Server.ConfirmLocalCommand}" Classes="InkButton" Content="{Binding Server.LocalConfirmLabel}" MinWidth="70" />
-                                <Button x:Name="LocalCancelButton" Command="{Binding Server.CancelLocalCommand}" Classes="InkButton" Content="취소" MinWidth="70" Margin="8,0,0,0" />
-                            </StackPanel>
-                            <TextBlock x:Name="LocalConfirmText" Text="{Binding Server.LocalConfirmText}" Classes="Caption" TextWrapping="Wrap" FontSize="13"
-                                       VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" />
-                        </DockPanel>
-                    </Border>
-                    <StackPanel x:Name="ServerPicker" IsVisible="{Binding Server.PickerVisible}">
-                        <!-- 새로 설치: 비밀값이 든 설치 명령을 복사해 Mac에 붙여 넣으면 설치하고 저절로 페어링 (코드 입력 없음).
-                             이미 설치한 서버는 아래 목록에서 "연결" → 그 화면에도 짧은 명령이 보인다 -->
-                        <ui:SettingCard x:Name="InviteRow" IsVisible="{Binding Server.Invite.InviteRowVisible}" Classes="InnerRow" Header="Mac에 새로 설치"
-                                        Description="{Binding Server.InstallDescription}">
-                            <StackPanel Orientation="Horizontal">
-                                <Border Classes="SegmentGroup" VerticalAlignment="Center" Margin="0,0,12,0"
-                                        ToolTip.Tip="서버가 쓸 모델. 연결한 뒤 모델 칸에서도 바꿀 수 있습니다">
-                                    <StackPanel x:Name="InviteModelSegments" ui:Segments.Value="{Binding Server.Invite.InviteModel, Mode=TwoWay}" Orientation="Horizontal" AutomationProperties.Name="서버가 쓸 모델">
-                                        <RadioButton Classes="Segment" Tag="2.0" Content="2.0" />
-                                        <RadioButton Classes="Segment" Tag="nano" Content="nano" />
-                                    </StackPanel>
+                                <Border Background="{DynamicResource SurfaceSubtle}"
+                                        BorderBrush="{DynamicResource BorderDivider}" BorderThickness="1"
+                                        CornerRadius="8" Padding="11,5" VerticalAlignment="Center"
+                                        IsVisible="{Binding Transcription.RemoteVisible}">
+                                    <ui:NamedText x:Name="ModelRemote" Classes="ModelStatus"
+                                                  Classes.Faint="{Binding Transcription.RemoteTextFaint}"
+                                                  Text="{Binding Transcription.RemoteText}"
+                                                  AutomationProperties.Name="{Binding Transcription.RemoteText, StringFormat='모델: {0}'}" />
                                 </Border>
-                                <Button x:Name="InviteButton" Command="{Binding Server.Invite.OpenCommand}" Classes="InkButton" Content="명령 복사" MinWidth="84"
-                                        VerticalAlignment="Center"
-                                        AutomationProperties.HelpText="Mac에 붙여 넣을 설치 명령을 클립보드에 복사합니다" />
-                            </StackPanel>
+                            </Grid>
                         </ui:SettingCard>
-                        <Border x:Name="InvitePanel" IsVisible="{Binding Server.Invite.InvitePanelVisible}" Padding="52,14,18,18"
-                                BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1">
-                            <StackPanel>
-                                <TextBlock FontFamily="{StaticResource Serif}" FontSize="16" Text="Mac 터미널에 붙여 넣으세요" />
-                                <TextBlock Classes="Caption" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Text="{Binding Server.CopiedDescription}" />
-                                <DockPanel Margin="0,12,0,0">
-                                    <Button x:Name="CopyInstallButton" Command="{Binding Server.Invite.CopyInstallCommand}" Classes="InkButton" DockPanel.Dock="Right" Content="복사"
-                                            MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
-                                            AutomationProperties.Name="설치·연결 명령 복사" />
-                                    <Border Classes="CommandBox">
-                                        <TextBox x:Name="InstallCommandText" Text="{Binding Server.Invite.InstallCommandText, Mode=OneWay}" Classes="CommandText"
-                                                 AutomationProperties.Name="설치·연결 명령" />
-                                    </Border>
-                                </DockPanel>
-                                <TextBlock Classes="Caption" Margin="0,12,0,0" Text="{Binding Server.PairDescription}" />
-                                <DockPanel Margin="0,6,0,0">
-                                    <Button x:Name="CopyPairButton" Command="{Binding Server.Invite.CopyPairCommand}" Classes="InkButton" DockPanel.Dock="Right" Content="복사"
-                                            MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
-                                            AutomationProperties.Name="연결 명령 복사" />
-                                    <Border Classes="CommandBox">
-                                        <TextBox x:Name="PairCommandText" Text="{Binding Server.Invite.PairCommandText, Mode=OneWay}" Classes="CommandText"
-                                                 AutomationProperties.Name="연결 명령" />
-                                    </Border>
-                                </DockPanel>
-                                <DockPanel Margin="0,14,0,0">
-                                    <Button x:Name="InviteCancelButton" Command="{Binding Server.Invite.CancelCommand}" Classes="InkButton" DockPanel.Dock="Right"
-                                            Content="취소" MinWidth="70" VerticalAlignment="Center" />
-                                    <ui:HintLine x:Name="InviteHint" Hint="{Binding Server.Invite.InviteHint}" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </StackPanel>
-                        </Border>
 
-                        <!-- 같은 네트워크의 서버: "찾기"를 누를 때만 찾는다 (5초) -->
-                        <DockPanel Margin="52,12,18,4">
-                            <Button x:Name="SearchButton" Command="{Binding Server.Search.SearchServersCommand}" Classes="InkButton" DockPanel.Dock="Right" Content="{Binding Server.Search.SearchButtonText}"
-                                    IsEnabled="{Binding Server.Search.CanSearch}"
-                                    MinWidth="70" VerticalAlignment="Center" AutomationProperties.HelpText="같은 네트워크의 voxt 서버 찾기" />
-                            <ui:HintLine x:Name="ServerSearchHint" Hint="{Binding Server.Search.SearchHint}" DockPanel.Dock="Right"
-                                       VerticalAlignment="Center" Margin="0,0,12,0" />
-                            <TextBlock Classes="Label" Text="같은 네트워크의 서버" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <ui:PlainItems x:Name="ServerList" ItemsSource="{Binding Server.Search.Items}">
-                            <ui:PlainItems.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ServerItem">
-                                    <ui:SettingCard Classes="InnerRow" Header="{Binding Name}" Description="{Binding Description}">
-                                        <Button MinWidth="70" Content="{Binding ButtonText}" Command="{Binding ConnectCommand}" Classes="InkButton" Classes.Confirming="{Binding Confirming}" />
+                        <ui:SettingCard x:Name="LanguageCard" Icon="{StaticResource IconLanguage}" Header="언어"
+                                        Description="{Binding Transcription.LanguageDescription}">
+                            <Border Classes="SegmentGroup">
+                                <StackPanel x:Name="LanguageSegments" Orientation="Horizontal"
+                                            ui:Segments.Value="{Binding Transcription.Language, Mode=TwoWay}">
+                                    <RadioButton Classes="Segment" Tag="auto" Content="자동" />
+                                    <RadioButton Classes="Segment" Tag="ko" Content="한국어" />
+                                    <RadioButton Classes="Segment" Tag="en" Content="English" />
+                                </StackPanel>
+                            </Border>
+                        </ui:SettingCard>
+
+                        <ui:SettingCard x:Name="ModeCard" Icon="{StaticResource IconChat}" Header="받아쓰기 방식"
+                                        Description="{Binding Transcription.ModeDescription}">
+                            <Border Classes="SegmentGroup">
+                                <StackPanel x:Name="ModeSegments" Orientation="Horizontal"
+                                            ui:Segments.Value="{Binding Transcription.Mode, Mode=TwoWay}">
+                                    <RadioButton Classes="Segment" Tag="clean" Content="정리" />
+                                    <RadioButton Classes="Segment" Tag="verbatim" Content="그대로" />
+                                </StackPanel>
+                            </Border>
+                        </ui:SettingCard>
+                    </StackPanel>
+                </ContentControl>
+
+                <!-- ───────── 동작 ───────── -->
+                <ContentControl Classes="SectionHeader" Content="동작" />
+                <ContentControl Classes="GroupCard">
+                    <StackPanel Margin="0,0,0,-1">
+                        <ui:SettingCard Icon="{StaticResource IconPaste}" Header="받아쓴 내용 바로 붙여넣기"
+                                        Description="끄면 클립보드에만 넣습니다">
+                            <CheckBox x:Name="AutoPasteCheck" Classes="Switch"
+                                      IsChecked="{Binding Behavior.AutoPaste, Mode=TwoWay}" />
+                        </ui:SettingCard>
+
+                        <ui:SettingCard x:Name="RestoreCard" Icon="{StaticResource IconHistory}" Header="원래 클립보드 되돌리기"
+                                        IsEnabled="{Binding Behavior.RestoreEnabled}"
+                                        Opacity="{Binding Behavior.RestoreEnabled, Converter={StaticResource RowOpacity}}"
+                                        Description="{Binding Behavior.RestoreDescription}">
+                            <CheckBox x:Name="RestoreCheck" Classes="Switch"
+                                      IsChecked="{Binding Behavior.RestoreClipboard, Mode=TwoWay}" />
+                        </ui:SettingCard>
+
+                        <ui:SettingCard x:Name="AutostartCard" Icon="{StaticResource IconPower}"
+                                        Header="{Binding Behavior.AutostartHeader}"
+                                        Description="{Binding Behavior.AutostartDescription}">
+                            <CheckBox x:Name="AutostartCheck" Classes="Switch"
+                                      IsChecked="{Binding Behavior.Autostart, Mode=TwoWay}" />
+                        </ui:SettingCard>
+                    </StackPanel>
+                </ContentControl>
+
+                <!-- ───────── 더 보기 (세부 조정 · 고급) ───────── -->
+                <ContentControl Classes="SectionHeader" Content="더 보기" />
+                <ContentControl Classes="GroupCard">
+                    <StackPanel Margin="0,0,0,-1">
+                        <ui:SettingExpander x:Name="Advanced" Icon="{StaticResource IconTune}" Header="세부 조정"
+                                            Description="길게 누름 기준, 녹음 길이, 짧은 녹음, 클립보드 되돌리기 대기">
+                            <ui:SettingExpander.Rows>
+                                <StackPanel>
+                                    <ui:SettingCard Classes="InnerRow" Header="길게 누름 기준"
+                                                    Description="이보다 짧게 눌렀다 떼면 다시 누를 때까지 받아씁니다">
+                                        <ui:Stepper x:Name="HoldStepper"
+                                                    Minimum="{x:Static vm:BehaviorViewModel.HoldMin}"
+                                                    Maximum="{x:Static vm:BehaviorViewModel.HoldMax}" SmallChange="50"
+                                                    Value="{Binding Behavior.HoldThresholdMs, Mode=TwoWay}"
+                                                    Text="{Binding Behavior.HoldThresholdMsText}" />
                                     </ui:SettingCard>
-                                </DataTemplate>
-                            </ui:PlainItems.ItemTemplate>
-                        </ui:PlainItems>
-                        <TextBlock Classes="Caption" Margin="52,4,18,12" Text="{Binding Server.Search.EmptyText}" />
+                                    <ui:SettingCard Classes="InnerRow" Header="최대 녹음 길이"
+                                                    Description="이 길이가 되면 녹음을 멈추고 받아씁니다">
+                                        <ui:Stepper x:Name="MaxStepper"
+                                                    Minimum="{x:Static vm:BehaviorViewModel.MaxMinutesMin}"
+                                                    Maximum="{x:Static vm:BehaviorViewModel.MaxMinutesMax}" SmallChange="1"
+                                                    Value="{Binding Behavior.MaxRecordingMinutes, Mode=TwoWay}"
+                                                    Text="{Binding Behavior.MaxRecordingMinutesText}" />
+                                    </ui:SettingCard>
+                                    <ui:SettingCard Classes="InnerRow" Header="최소 녹음 길이"
+                                                    Description="이보다 짧으면 실수로 누른 것으로 보고 버립니다">
+                                        <ui:Stepper x:Name="MinStepper"
+                                                    Minimum="{x:Static vm:BehaviorViewModel.MinSecondsMin}"
+                                                    Maximum="{x:Static vm:BehaviorViewModel.MinSecondsMax}" SmallChange="0.1"
+                                                    Value="{Binding Behavior.MinRecordingSeconds, Mode=TwoWay}"
+                                                    Text="{Binding Behavior.MinRecordingSecondsText}" />
+                                    </ui:SettingCard>
+                                    <ui:SettingCard x:Name="ShortCard" Classes="InnerRow" Header="짧은 녹음 기준"
+                                                    IsEnabled="{Binding Behavior.ShortEnabled}"
+                                                    Opacity="{Binding Behavior.ShortEnabled, Converter={StaticResource RowOpacity}}"
+                                                    Description="{Binding Behavior.ShortDescription}">
+                                        <ui:Stepper x:Name="ShortStepper"
+                                                    Minimum="{x:Static vm:BehaviorViewModel.ShortMin}"
+                                                    Maximum="{x:Static vm:BehaviorViewModel.ShortMax}" SmallChange="0.5"
+                                                    Value="{Binding Behavior.ShortClipSeconds, Mode=TwoWay}"
+                                                    Text="{Binding Behavior.ShortClipSecondsText}" />
+                                    </ui:SettingCard>
+                                    <ui:SettingCard x:Name="ShortLanguageCard" Classes="InnerRow" Header="짧은 녹음 언어"
+                                                    IsEnabled="{Binding Behavior.ShortLanguageEnabled}"
+                                                    Opacity="{Binding Behavior.ShortLanguageEnabled, Converter={StaticResource RowOpacity}}"
+                                                    Description="{Binding Behavior.ShortLanguageDescription}">
+                                        <Border Classes="SegmentGroup">
+                                            <StackPanel x:Name="ShortLanguageSegments" Orientation="Horizontal"
+                                                        ui:Segments.Value="{Binding Behavior.ShortClipLanguage, Mode=TwoWay}">
+                                                <RadioButton Classes="Segment" Tag="ko" Content="한국어" />
+                                                <RadioButton Classes="Segment" Tag="en" Content="English" />
+                                            </StackPanel>
+                                        </Border>
+                                    </ui:SettingCard>
+                                    <ui:SettingCard x:Name="RestoreDelayCard" Classes="InnerRow" Header="클립보드 되돌리기 전 대기"
+                                                    IsEnabled="{Binding Behavior.RestoreDelayEnabled}"
+                                                    Opacity="{Binding Behavior.RestoreDelayEnabled, Converter={StaticResource RowOpacity}}"
+                                                    Description="{Binding Behavior.RestoreDelayDescription}">
+                                        <ui:Stepper x:Name="RestoreStepper"
+                                                    Minimum="{x:Static vm:BehaviorViewModel.DelayMin}"
+                                                    Maximum="{x:Static vm:BehaviorViewModel.DelayMax}" SmallChange="100"
+                                                    Value="{Binding Behavior.RestoreDelayMs, Mode=TwoWay}"
+                                                    Text="{Binding Behavior.RestoreDelayMsText}" />
+                                    </ui:SettingCard>
+                                </StackPanel>
+                            </ui:SettingExpander.Rows>
+                        </ui:SettingExpander>
 
-                        <!-- 페어링: 서버 컴퓨터의 pair 명령이 보여 주는 6자리를 타자기 키로 친다 -->
-                        <Border x:Name="PairPanel" IsVisible="{Binding Server.Pairing.PairPanelVisible}" Padding="52,14,18,18"
-                                BorderBrush="{DynamicResource PaperRule}" BorderThickness="0,0,0,1">
-                            <StackPanel>
-                                <TextBlock x:Name="PairTitle" Text="{Binding Server.Pairing.PairTitle}" FontFamily="{StaticResource Serif}" FontSize="16" />
-                                <!-- 먼저 명령: 코드를 읽어 와 입력하는 것보다 쉽다. 붙여 넣으면 저절로 연결 (같은 비밀값을 이 서버에 보내 본다) -->
-                                <TextBlock Classes="Caption" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Text="Mac 터미널에 이 명령을 붙여 넣으면 저절로 연결됩니다." />
-                                <DockPanel Margin="0,10,0,0">
-                                    <Button x:Name="CopyPairPanelButton" Command="{Binding Server.Invite.CopyPairPanelCommand}" Classes="InkButton" DockPanel.Dock="Right" Content="복사"
-                                            MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
-                                            AutomationProperties.Name="연결 명령 복사" />
-                                    <Border Classes="CommandBox">
-                                        <TextBox x:Name="PairPanelCommandText" Text="{Binding Server.Invite.PairPanelCommandText, Mode=OneWay}" Classes="CommandText"
-                                                 AutomationProperties.Name="연결 명령" />
-                                    </Border>
-                                </DockPanel>
-                                <!-- Caption 스타일은 Text가 비면 숨기는데 Run만 있으면 Text가 비어 보여서 쓰지 않는다 -->
-                                <TextBlock FontSize="12" Foreground="{DynamicResource InkSoft}" Margin="0,16,0,0" TextWrapping="Wrap">
-                                    <Run Text="또는 Mac에서" />
-                                    <Run Text="sh ~/voxt-server/pair.sh" FontFamily="{StaticResource Typewriter}" />
-                                    <Run Text="가 보여 주는 숫자 6자리:" />
-                                </TextBlock>
-                                <Grid Margin="0,10,0,0" HorizontalAlignment="Left">
-                                    <ui:PlainItems x:Name="CodeCaps" ItemsSource="{Binding Server.Pairing.CodeCaps}" IsHitTestVisible="False">
+                        <ui:SettingExpander x:Name="Maintenance" Icon="{StaticResource IconWrench}" Header="고급"
+                                            Description="문제 해결, 받은 모델 지우기, 버전, settings.json">
+                            <ui:SettingExpander.Rows>
+                                <StackPanel>
+                                    <ui:SettingCard Classes="InnerRow" Header="문제가 생겼을 때"
+                                                    Description="받아쓰기가 멈추면 서버를 다시 띄우거나 로그를 봅니다">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button x:Name="RestartServerButton" IsEnabled="{Binding Server.RestartEnabled}"
+                                                    Classes="ActionButton" Content="서버 다시 시작"
+                                                    AutomationProperties.HelpText="{Binding Server.RestartHelp}"
+                                                    Command="{Binding Advanced.RestartServerCommand}" />
+                                            <Button x:Name="OpenLogsButton" Classes="ActionButton" Content="로그 폴더"
+                                                    Command="{Binding Advanced.OpenLogsCommand}" />
+                                        </StackPanel>
+                                    </ui:SettingCard>
+
+                                    <ui:SettingCard x:Name="ModelsCard" Classes="InnerRow"
+                                                    Header="{Binding InstalledModels.Header}"
+                                                    Description="{Binding InstalledModels.Description}">
+                                        <Button x:Name="ModelsRefreshButton" Classes="ActionButton" Content="다시 보기"
+                                                IsEnabled="{Binding InstalledModels.CanRefresh}"
+                                                Command="{Binding InstalledModels.RefreshCommand}" />
+                                    </ui:SettingCard>
+                                    <ui:PlainItems x:Name="ModelsList" ItemsSource="{Binding InstalledModels.Items}">
                                         <ui:PlainItems.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <StackPanel Orientation="Horizontal" />
-                                            </ItemsPanelTemplate>
+                                            <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
                                         </ui:PlainItems.ItemsPanel>
                                         <ui:PlainItems.ItemTemplate>
-                                            <DataTemplate x:DataType="vm:CodeCap">
-                                                <Border MinWidth="46" Width="46" Height="46" CornerRadius="23" Margin="{Binding Margin, Converter={x:Static local:SettingsWindow.CapMargin}}" Classes="Keycap"
-                                                Classes.Empty="{Binding Empty}" Classes.Next="{Binding Next}">
-                                                    <TextBlock Classes="KeycapText" Margin="0" Text="{Binding Text}" />
+                                            <DataTemplate x:DataType="vm:InstalledModelItem">
+                                                <Border BorderBrush="{DynamicResource BorderDivider}" BorderThickness="0,0,0,1" Padding="20,0,0,0">
+                                                    <Border BorderBrush="{DynamicResource BorderControl}" BorderThickness="2,0,0,0" Margin="0,6">
+                                                        <ui:SettingCard Classes="InnerRow" Padding="14,5,18,5" MinHeight="42"
+                                                                        Header="{Binding Name}" Description="{Binding Description}"
+                                                                        BorderThickness="0">
+                                                            <Button MinWidth="84" Content="{Binding ButtonText}" IsEnabled="{Binding CanDelete}"
+                                                                    AutomationProperties.Name="{Binding AutomationName}"
+                                                                    Command="{Binding DeleteCommand}"
+                                                                    Classes="ActionButton" Classes.Confirming="{Binding Confirming}" />
+                                                        </ui:SettingCard>
+                                                    </Border>
                                                 </Border>
                                             </DataTemplate>
                                         </ui:PlainItems.ItemTemplate>
                                     </ui:PlainItems>
-                                    <!-- 보이지 않는 입력 칸: 숫자 입력·붙여넣기를 받는다 -->
-                                    <TextBox x:Name="CodeInput" Text="{Binding Server.Pairing.Code, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                             IsReadOnly="{Binding Server.Pairing.IsPairing}" Opacity="0" MaxLength="64" InputMethod.IsInputMethodEnabled="False"
-                                             AutomationProperties.Name="페어링 코드 6자리"
-                                             Cursor="IBeam" />
-                                </Grid>
-                                <DockPanel Margin="0,14,0,0">
-                                    <Button x:Name="PairCancelButton" Command="{Binding Server.Pairing.ClosePairingCommand}" Classes="InkButton" DockPanel.Dock="Right"
-                                            Content="취소" MinWidth="70" VerticalAlignment="Center" />
-                                    <ui:HintLine x:Name="PairHint" Hint="{Binding Server.Pairing.PairHint}" VerticalAlignment="Center" />
-                                </DockPanel>
-                            </StackPanel>
-                        </Border>
 
-                        <ui:SettingCard Classes="InnerRow" Header="주소 직접 입력"
-                                        Description="목록에 없을 때. 예: 192.168.0.10">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBox x:Name="ManualAddress" Text="{Binding Server.Search.ManualAddress, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="160" VerticalAlignment="Center" AutomationProperties.Name="서버 주소"
-                                         FontFamily="{StaticResource Typewriter}">
-                                    <TextBox.KeyBindings>
-                                        <KeyBinding Gesture="Enter" Command="{Binding Server.Search.ConnectManualCommand}" />
-                                    </TextBox.KeyBindings>
-                                </TextBox>
-                                <Button x:Name="ManualButton" Command="{Binding Server.Search.ConnectManualCommand}" Classes="InkButton" Content="연결" MinWidth="70"
-                                        Margin="8,0,0,0" />
-                            </StackPanel>
-                        </ui:SettingCard>
-                    </StackPanel>
-                    </StackPanel>
-                        </ui:SettingExpander.Rows>
-                    </ui:SettingExpander>
+                                    <ui:SettingCard x:Name="VersionCard" Classes="InnerRow" Header="버전"
+                                                    Description="{Binding Update.VersionDescription}">
+                                        <Button x:Name="VersionButton" Classes="ActionButton"
+                                                Content="{Binding Update.VersionButtonText}"
+                                                IsEnabled="{Binding Update.VersionButtonEnabled}"
+                                                Command="{Binding Update.VersionCommand}" />
+                                    </ui:SettingCard>
 
-                    <ui:SettingCard x:Name="ModelCard" Icon="{StaticResource IconModel}" Header="모델"
-                        Description="{Binding Transcription.Description}">
-                        <Grid>
-                            <Border Classes="SegmentGroup">
-                                <StackPanel x:Name="ModelSegments" Orientation="Horizontal"
-                                    ui:Segments.Value="{Binding Transcription.SelectedModel, Mode=TwoWay}"
-                                    IsVisible="{Binding Transcription.SegmentsVisible}"
-                                    IsEnabled="{Binding Transcription.SegmentsEnabled}">
-                                    <RadioButton Classes="Segment" Tag="2.0" Content="2.0" />
-                                    <RadioButton Classes="Segment" Tag="nano" Content="nano" />
+                                    <ui:SettingCard Classes="InnerRow" Header="나머지 설정"
+                                                    Description="서버 폴더·장치·시간 제한 등은 설정 파일에서 바꿉니다">
+                                        <Button x:Name="OpenFileButton" Classes="ActionButton"
+                                                AutomationProperties.Name="settings.json 열기"
+                                                Command="{Binding Advanced.OpenSettingsFileCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                                <TextBlock Text="settings.json" FontFamily="{StaticResource MonoFont}"
+                                                           FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <PathIcon Width="12" Height="12" Data="{StaticResource IconOpen}" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+                                    </ui:SettingCard>
                                 </StackPanel>
-                            </Border>
-                            <!-- 원격 서버일 때: 고를 수 없으니 서버가 쓰는 모델을 글자로만 -->
-                            <ui:NamedText x:Name="ModelRemote" Classes.Faint="{Binding Transcription.RemoteTextFaint}" FontSize="14" FontWeight="SemiBold"
-                                       Margin="11,4,11,7" VerticalAlignment="Center"
-                                       Text="{Binding Transcription.RemoteText}"
-                                       IsVisible="{Binding Transcription.RemoteVisible}"
-                                       AutomationProperties.Name="{Binding Transcription.RemoteText, StringFormat='모델: {0}'}" />
-                        </Grid>
-                    </ui:SettingCard>
+                            </ui:SettingExpander.Rows>
+                        </ui:SettingExpander>
+                    </StackPanel>
+                </ContentControl>
 
-                    <ui:SettingCard x:Name="LanguageCard" Icon="{StaticResource IconLanguage}" Header="언어"
-                        Description="{Binding Transcription.LanguageDescription}">
-                        <Border Classes="SegmentGroup">
-                            <StackPanel x:Name="LanguageSegments" Orientation="Horizontal"
-                                ui:Segments.Value="{Binding Transcription.Language, Mode=TwoWay}">
-                                <RadioButton Classes="Segment" Tag="auto" Content="자동" />
-                                <RadioButton Classes="Segment" Tag="ko" Content="한국어" />
-                                <RadioButton Classes="Segment" Tag="en" Content="English" />
-                            </StackPanel>
-                        </Border>
-                    </ui:SettingCard>
-
-                    <ui:SettingCard x:Name="ModeCard" Icon="{StaticResource IconChat}" Header="받아쓰기 방식"
-                        Description="{Binding Transcription.ModeDescription}">
-                        <Border Classes="SegmentGroup">
-                            <StackPanel x:Name="ModeSegments" Orientation="Horizontal"
-                                ui:Segments.Value="{Binding Transcription.Mode, Mode=TwoWay}">
-                                <RadioButton Classes="Segment" Tag="clean" Content="정리" />
-                                <RadioButton Classes="Segment" Tag="verbatim" Content="그대로" />
-                            </StackPanel>
-                        </Border>
-                    </ui:SettingCard>
-                </StackPanel>
-            </ContentControl>
-
-            <!-- ───────── 동작 ───────── -->
-            <ContentControl Classes="Chapter" Content="동작" />
-            <ContentControl Classes="Sheet">
-                <StackPanel Margin="0,0,0,-1">
-                    <ui:SettingCard Icon="{StaticResource IconPaste}" Header="받아쓴 내용 바로 붙여넣기" Description="끄면 클립보드에만 넣습니다">
-                        <CheckBox x:Name="AutoPasteCheck" Classes="Switch"
-                            IsChecked="{Binding Behavior.AutoPaste, Mode=TwoWay}" />
-                    </ui:SettingCard>
-
-                    <ui:SettingCard x:Name="RestoreCard" Icon="{StaticResource IconHistory}" Header="원래 클립보드 되돌리기"
-                        IsEnabled="{Binding Behavior.RestoreEnabled}"
-                        Opacity="{Binding Behavior.RestoreEnabled, Converter={StaticResource RowOpacity}}"
-                        Description="{Binding Behavior.RestoreDescription}">
-                        <CheckBox x:Name="RestoreCheck" Classes="Switch"
-                            IsChecked="{Binding Behavior.RestoreClipboard, Mode=TwoWay}" />
-                    </ui:SettingCard>
-
-                    <ui:SettingCard x:Name="AutostartCard" Icon="{StaticResource IconPower}" Header="{Binding Behavior.AutostartHeader}"
-                        Description="{Binding Behavior.AutostartDescription}">
-                        <CheckBox x:Name="AutostartCheck" Classes="Switch"
-                            IsChecked="{Binding Behavior.Autostart, Mode=TwoWay}" />
-                    </ui:SettingCard>
-                </StackPanel>
-            </ContentControl>
-
-            <!-- ───────── 세부 조정 · 고급 ───────── -->
-            <!-- 세부 조정: 받아쓰기 동작의 숫자 값. 고급: 문제 해결·저장 공간·버전처럼 가끔 들르는 것 -->
-            <ContentControl Classes="Chapter" Content="더 보기" />
-            <ContentControl Classes="Sheet">
-                <StackPanel Margin="0,0,0,-1">
-                    <ui:SettingExpander x:Name="Advanced" Icon="{StaticResource IconTune}" Header="세부 조정"
-                                        Description="길게 누름 기준, 녹음 길이, 짧은 녹음, 클립보드 되돌리기 대기">
-                        <ui:SettingExpander.Rows>
-                        <StackPanel>
-                            <ui:SettingCard Classes="InnerRow" Header="길게 누름 기준"
-                                            Description="이보다 짧게 눌렀다 떼면 다시 누를 때까지 받아씁니다">
-                                <ui:Stepper x:Name="HoldStepper"
-                                    Minimum="{x:Static vm:BehaviorViewModel.HoldMin}" Maximum="{x:Static vm:BehaviorViewModel.HoldMax}" SmallChange="50"
-                                    Value="{Binding Behavior.HoldThresholdMs, Mode=TwoWay}"
-                                    Text="{Binding Behavior.HoldThresholdMsText}" />
-                            </ui:SettingCard>
-                            <ui:SettingCard Classes="InnerRow" Header="최대 녹음 길이"
-                                            Description="이 길이가 되면 녹음을 멈추고 받아씁니다">
-                                <ui:Stepper x:Name="MaxStepper"
-                                    Minimum="{x:Static vm:BehaviorViewModel.MaxMinutesMin}" Maximum="{x:Static vm:BehaviorViewModel.MaxMinutesMax}" SmallChange="1"
-                                    Value="{Binding Behavior.MaxRecordingMinutes, Mode=TwoWay}"
-                                    Text="{Binding Behavior.MaxRecordingMinutesText}" />
-                            </ui:SettingCard>
-                            <ui:SettingCard Classes="InnerRow" Header="최소 녹음 길이"
-                                            Description="이보다 짧으면 실수로 누른 것으로 보고 버립니다">
-                                <ui:Stepper x:Name="MinStepper"
-                                    Minimum="{x:Static vm:BehaviorViewModel.MinSecondsMin}" Maximum="{x:Static vm:BehaviorViewModel.MinSecondsMax}" SmallChange="0.1"
-                                    Value="{Binding Behavior.MinRecordingSeconds, Mode=TwoWay}"
-                                    Text="{Binding Behavior.MinRecordingSecondsText}" />
-                            </ui:SettingCard>
-                            <ui:SettingCard x:Name="ShortCard" Classes="InnerRow" Header="짧은 녹음 기준"
-                                IsEnabled="{Binding Behavior.ShortEnabled}"
-                                Opacity="{Binding Behavior.ShortEnabled, Converter={StaticResource RowOpacity}}"
-                                Description="{Binding Behavior.ShortDescription}">
-                                <ui:Stepper x:Name="ShortStepper"
-                                    Minimum="{x:Static vm:BehaviorViewModel.ShortMin}" Maximum="{x:Static vm:BehaviorViewModel.ShortMax}" SmallChange="0.5"
-                                    Value="{Binding Behavior.ShortClipSeconds, Mode=TwoWay}"
-                                    Text="{Binding Behavior.ShortClipSecondsText}" />
-                            </ui:SettingCard>
-                            <ui:SettingCard x:Name="ShortLanguageCard" Classes="InnerRow" Header="짧은 녹음 언어"
-                                IsEnabled="{Binding Behavior.ShortLanguageEnabled}"
-                                Opacity="{Binding Behavior.ShortLanguageEnabled, Converter={StaticResource RowOpacity}}"
-                                Description="{Binding Behavior.ShortLanguageDescription}">
-                                <Border Classes="SegmentGroup">
-                                    <StackPanel x:Name="ShortLanguageSegments" Orientation="Horizontal"
-                                        ui:Segments.Value="{Binding Behavior.ShortClipLanguage, Mode=TwoWay}">
-                                        <RadioButton Classes="Segment" Tag="ko" Content="한국어" />
-                                        <RadioButton Classes="Segment" Tag="en" Content="English" />
-                                    </StackPanel>
-                                </Border>
-                            </ui:SettingCard>
-                            <ui:SettingCard x:Name="RestoreDelayCard" Classes="InnerRow" Header="클립보드 되돌리기 전 대기"
-                                IsEnabled="{Binding Behavior.RestoreDelayEnabled}"
-                                Opacity="{Binding Behavior.RestoreDelayEnabled, Converter={StaticResource RowOpacity}}"
-                                Description="{Binding Behavior.RestoreDelayDescription}">
-                                <ui:Stepper x:Name="RestoreStepper"
-                                    Minimum="{x:Static vm:BehaviorViewModel.DelayMin}" Maximum="{x:Static vm:BehaviorViewModel.DelayMax}" SmallChange="100"
-                                    Value="{Binding Behavior.RestoreDelayMs, Mode=TwoWay}"
-                                    Text="{Binding Behavior.RestoreDelayMsText}" />
-                            </ui:SettingCard>
-                        </StackPanel>
-                        </ui:SettingExpander.Rows>
-                    </ui:SettingExpander>
-                    <ui:SettingExpander x:Name="Maintenance" Icon="{StaticResource IconWrench}" Header="고급"
-                                        Description="문제 해결, 받은 모델 지우기, 버전, settings.json">
-                        <ui:SettingExpander.Rows>
-                        <StackPanel>
-                            <!-- 트레이에서 옮겨 온 드문 명령 -->
-                            <ui:SettingCard Classes="InnerRow" Header="문제가 생겼을 때"
-                                            Description="받아쓰기가 멈추면 서버를 다시 띄우거나 로그를 봅니다">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="RestartServerButton" IsEnabled="{Binding Server.RestartEnabled}" Classes="InkButton" Content="서버 다시 시작"
-                                            AutomationProperties.HelpText="{Binding Server.RestartHelp}"
-                                        Command="{Binding Advanced.RestartServerCommand}" />
-                                    <Button x:Name="OpenLogsButton" Classes="InkButton" Content="로그 폴더" Margin="8,0,0,0"
-                                        Command="{Binding Advanced.OpenLogsCommand}" />
-                                </StackPanel>
-                            </ui:SettingCard>
-                            <!-- 받은 모델: 이 PC(원격이면 그 서버)에 받아 둔 모델과 크기, 쓰지 않는 것은 지우기 -->
-                            <ui:SettingCard x:Name="ModelsCard" Classes="InnerRow"
-                                Header="{Binding InstalledModels.Header}" Description="{Binding InstalledModels.Description}">
-                                <Button x:Name="ModelsRefreshButton" Classes="InkButton" Content="다시 보기"
-                                        IsEnabled="{Binding InstalledModels.CanRefresh}" Command="{Binding InstalledModels.RefreshCommand}" />
-                            </ui:SettingCard>
-                            <ui:PlainItems x:Name="ModelsList" ItemsSource="{Binding InstalledModels.Items}">
-                                <ui:PlainItems.ItemsPanel>
-                                    <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
-                                </ui:PlainItems.ItemsPanel>
-                                <ui:PlainItems.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:InstalledModelItem">
-                                        <ui:SettingCard Classes="InnerRow" Margin="24,0,0,0"
-                                                        Header="{Binding Name}" Description="{Binding Description}">
-                                            <Button MinWidth="84" Content="{Binding ButtonText}" IsEnabled="{Binding CanDelete}"
-                                                    AutomationProperties.Name="{Binding AutomationName}" Command="{Binding DeleteCommand}" Classes="InkButton" Classes.Confirming="{Binding Confirming}" />
-                                        </ui:SettingCard>
-                                    </DataTemplate>
-                                </ui:PlainItems.ItemTemplate>
-                            </ui:PlainItems>
-                            <ui:SettingCard x:Name="VersionCard" Classes="InnerRow" Header="버전"
-                                Description="{Binding Update.VersionDescription}">
-                                <Button x:Name="VersionButton" Classes="InkButton" Content="{Binding Update.VersionButtonText}"
-                                    IsEnabled="{Binding Update.VersionButtonEnabled}"
-                                    Command="{Binding Update.VersionCommand}" />
-                            </ui:SettingCard>
-                            <ui:SettingCard Classes="InnerRow" Header="나머지 설정"
-                                            Description="서버 폴더·장치·시간 제한 등은 설정 파일에서 바꿉니다">
-                                <Button x:Name="OpenFileButton" Classes="InkButton"
-                                    Command="{Binding Advanced.OpenSettingsFileCommand}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="settings.json" FontFamily="{StaticResource Typewriter}" FontWeight="Bold" />
-                                        <PathIcon Width="11" Height="11" Data="{StaticResource IconOpen}" Margin="8,1,0,0"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                            </ui:SettingCard>
-                        </StackPanel>
-                        </ui:SettingExpander.Rows>
-                    </ui:SettingExpander>
-                </StackPanel>
-            </ContentControl>
-
-        </StackPanel>
-    </ScrollViewer>
+            </StackPanel>
+        </ScrollViewer>
 
         <!-- 대화 상자("어디서 받아쓸까요?")가 떠 있는 동안 설정 창 전체를 어둡게 덮는다 -->
-        <Border x:Name="Dim" Grid.RowSpan="2" Background="#73000000" IsVisible="False" />
+        <Border x:Name="Dim" Grid.RowSpan="2" Background="#66000000" IsVisible="False" />
     </Grid>
 </Window>

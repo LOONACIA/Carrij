@@ -97,7 +97,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - `app/Voxt.Core` (net10.0): 운영체제와 무관한 로직. 설정(`SettingsService`, 주석을 지키는 쓰기), 단축키 해석과 상태 머신, 오디오 변환, 서버 관리·찾기·페어링·명령으로 연결, 업데이트(Velopack), 받아쓰기 흐름(`DictationService`)과 앱 시작·종료(`VoxtApp`). 오버레이·트레이에 보일 문구도 여기서 정한다
   - `app/Voxt.Presentation` (net10.0, CommunityToolkit.Mvvm): 설정 창의 ViewModel. 무엇을 보일지(글, 쓸 수 있는지, 안내 줄)와 사용자가 바꾼 값을 적용하는 일
   - `app/Voxt` (net10.0-windows, WPF): 화면(XAML, 그리기만 하는 코드 비하인드), 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기, Job 객체, dnsapi, `Platform/`), 조립(`App`)
-  - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 종이 색·글꼴·아이콘·공용 컨트롤). 같은 ViewModel에 바인딩한다. 지금은 macOS 앱이 쓰고, Windows는 Windows 확인(내레이터·UI 자동화 트리, 포커스, 트레이)을 통과하면 WPF에서 바꾼다
+  - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 색·글꼴·아이콘·공용 컨트롤). WPF의 종이·타자기 화면을 옮기지 않고 새로 디자인했다: 중립 바탕에 흰(어두운 테마는 그래파이트) 둥근 카드, 빨강은 녹음·켜짐·주요 단추에만, 포커스 테두리는 파랑, 오버레이는 테마와 관계없이 어두운 캡슐. 같은 ViewModel에 바인딩한다. 지금은 macOS 앱이 쓰고, Windows는 Windows 확인(내레이터·UI 자동화 트리, 포커스, 트레이)을 통과하면 WPF에서 바꾼다
   - `app/Voxt.Mac` (net10.0, macOS): 포트의 macOS 구현 — 경로(`~/Library/Application Support/voxt`, 로그 `~/Library/Logs/voxt`), 자동 실행(LaunchAgent), 서버 프로세스, mDNS(dns_sd), 마이크 목록·녹음(CoreAudio·AudioQueue), 붙여넣기(NSPasteboard + ⌘V), 키보드 훅(CGEventTap). 외부 바인딩 패키지 없이 P/Invoke로
   - `app/Voxt.MacApp` (macOS 앱, 실행 파일 `voxt`): Voxt.Ui와 Voxt.Mac의 조립(`MacApp`), 메뉴 막대, 오버레이 창의 macOS 설정. 앱 번들은 `tools/mac-app.sh`
 - 의존은 화면·운영체제 층(Voxt, Voxt.Ui, Voxt.Mac) → Presentation → Core 한 방향. Core·Presentation·Voxt.Ui는 운영체제 API를 부르지 않는다 (Voxt.Ui에서 운영체제마다 다른 창 일은 포트로: 오버레이의 `IOverlayPlatform`)

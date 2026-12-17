@@ -76,7 +76,7 @@ foreach (var name in options.Count == 1 ? all : options.Skip(1))
     var scene = new ControlsScene();
     var window = new Window
     {
-        RequestedThemeVariant = theme, Width = 600, SizeToContent = SizeToContent.Height,
+        RequestedThemeVariant = theme, Width = 640, SizeToContent = SizeToContent.Height,
         Content = scene.Create(), Title = "voxt 설정"
     };
     window.Show();
@@ -309,11 +309,10 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
             case "caption":
             {
                 // 두 단추를 동시에 가리킨 모습. 닫기는 실제 포인터 입력으로 누른다.
-                w.TitleBar.Background = w.Background;
                 var min = w.MinimizeButton;
-                min.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "Wash").Opacity = 0.09;
+                min.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "Wash").Opacity = 0.08;
                 min.Foreground = w.Foreground;
-                var point = w.CloseButton.TranslatePoint(new Point(20, 16), w)!.Value;
+                var point = w.CloseButton.TranslatePoint(new Point(23, 23), w)!.Value;
                 w.MouseMove(point);
                 Snap("hover", part: w.TitleBar);
                 w.MouseDown(point, MouseButton.Left);
@@ -387,7 +386,7 @@ static void Dump(AutomationPeer peer, TextWriter writer, int level)
 
 sealed class ControlsScene
 {
-    public Button Edit { get; } = new() { Content = "바꾸기", Classes = { "InkButton" } };
+    public Button Edit { get; } = new() { Content = "바꾸기", Classes = { "ActionButton" } };
 
     private static Geometry Icon(string name) =>
         (Geometry)Application.Current!.FindResource("Icon" + name)!;
@@ -403,9 +402,23 @@ sealed class ControlsScene
         foreach (var language in new[] { "자동", "한국어", "영어" })
             choices.Children.Add(new RadioButton { Classes = { "Segment" }, Content = language, Tag = language });
         Segments.SetValue(choices, "한국어");
+        var segmentBox = new Border { Classes = { "SegmentGroup" }, Child = choices };
+
         var dim = Card("History", "클립보드 복원", "자동 붙여넣기를 켜면 쓸 수 있습니다.", Switch(true));
         dim.IsEnabled = false;
         dim.Opacity = (double)new RowOpacityConverter().Convert(false, typeof(double), null, System.Globalization.CultureInfo.InvariantCulture);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children =
+            {
+                Edit,
+                new Button { Content = "적용", Classes = { "PrimaryButton" } },
+                new Button { Content = "정말 지우기", Classes = { "ActionButton", "Confirming" } }
+            }
+        };
 
         var keys = new PlainItems
         {
@@ -415,18 +428,19 @@ sealed class ControlsScene
         };
         var rows = new StackPanel
         {
+            Margin = new Thickness(0, 0, 0, -1),
             Children =
             {
                 Card("Power", "자동 실행", "로그인할 때 voxt를 시작합니다.", Switch(true)),
                 Card("Paste", "자동 붙여넣기", "", Switch(false)),
                 dim,
-                Card("Language", "받아쓰기 언어", "말할 언어를 고릅니다.", choices),
+                Card("Language", "받아쓰기 언어", "말할 언어를 고릅니다.", segmentBox),
                 Card("Tune", "누르고 있는 시간", "", new Stepper { Maximum = 1000, SmallChange = 50, Value = 300, Text = "300ms" }),
-                Card("Settings", "단축키", "받아쓰기를 시작할 키입니다.", Edit),
+                Card("Settings", "단축키", "받아쓰기를 시작할 키입니다.", buttons),
                 Card("Desktop", "마이크", "", new ComboBox { ItemsSource = new[] { "기본 마이크", "외장 마이크" }, SelectedIndex = 0 }),
                 Card("Chat", "현재 단축키", "", keys),
                 new SettingExpander { Header = "음성 인식 서버", Icon = Icon("Server"), Description = "받아쓸 곳을 고릅니다.",
-                    Content = new Button { Content = "연결", Classes = { "InkButton" } } },
+                    Content = new Button { Content = "연결", Classes = { "ActionButton" } } },
                 new SettingExpander { Header = "세부 조정", Icon = Icon("Wrench"), IsExpanded = true,
                     Rows = new StackPanel { Children =
                     {
@@ -442,10 +456,10 @@ sealed class ControlsScene
                 Icons()
             }
         };
-        return new StackPanel { Margin = new Thickness(24, 0, 24, 24), Children =
+        return new StackPanel { Margin = new Thickness(22, 0, 22, 24), Children =
         {
-            new ContentControl { Classes = { "Chapter" }, Content = "받아쓰기" },
-            new ContentControl { Classes = { "Sheet" }, Content = rows }
+            new ContentControl { Classes = { "SectionHeader" }, Content = "받아쓰기" },
+            new ContentControl { Classes = { "GroupCard" }, Content = rows }
         } };
     }
 
@@ -456,8 +470,8 @@ sealed class ControlsScene
 
     private static StackPanel Icons()
     {
-        var icons = new StackPanel { Margin = new Thickness(18, 0, 18, 16), Spacing = 9, Orientation = Orientation.Horizontal };
-        foreach (var name in "ChevronDown ChevronUp ChevronRight Settings Paste Power Desktop History Open Close Chat Language Wrench Minimize Model Server Tune Error Warning Check".Split(' '))
+        var icons = new StackPanel { Margin = new Thickness(18, 0, 18, 16), Spacing = 8, Orientation = Orientation.Horizontal };
+        foreach (var name in "ChevronDown ChevronUp ChevronRight Settings Paste Power Desktop History Open Close Chat Language Wrench Minimize Model Server Tune Error Warning Check Mic Keyboard Download".Split(' '))
             icons.Children.Add(new PathIcon { Classes = { "Glyph" }, Data = Icon(name) });
         return icons;
     }

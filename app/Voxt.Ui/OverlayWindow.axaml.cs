@@ -18,16 +18,17 @@ public interface IOverlayPlatform
 
 public partial class OverlayWindow : Window, IOverlayView
 {
-    private static readonly IBrush Red = Brush.Parse("#C83A32");
-    private static readonly IBrush Amber = Brush.Parse("#B0741C");
-    private static readonly IBrush Green = Brush.Parse("#2E7A4C");
-    private static readonly IBrush Blue = Brush.Parse("#2F5D8A");
-    private static readonly IBrush Gray = Brush.Parse("#9C9180");
-    private static readonly IBrush TickOff = Brush.Parse("#DED4C1");
-    private static readonly IBrush InkSoft = Brush.Parse("#6B6153");
+    private static readonly IBrush Coral = Brush.Parse("#F05445");
+    private static readonly IBrush Amber = Brush.Parse("#FBBF24");
+    private static readonly IBrush Emerald = Brush.Parse("#34D399");
+    private static readonly IBrush Sky = Brush.Parse("#60A5FA");
+    private static readonly IBrush Danger = Brush.Parse("#F87171");
+    private static readonly IBrush Muted = Brush.Parse("#9CA3AF");
+    private static readonly IBrush TickOff = Brush.Parse("#383844");
+    private static readonly IBrush WaveFill = Brush.Parse("#E4E4EC");
 
-    /// <summary>"써 내려가는" 잉크 줄의 단어 길이.</summary>
-    private static readonly double[] WordWidths = [14, 8, 18, 10, 6];
+    /// <summary>변환 중 표시되는 5개 캡슐 바 길이.</summary>
+    private static readonly double[] WordWidths = [14, 8, 18, 10, 7];
 
     private const int TickCount = 18;
     private int _litTicks;
@@ -46,23 +47,25 @@ public partial class OverlayWindow : Window, IOverlayView
         {
             LevelTicks.Children.Add(new Rectangle
             {
-                Width = 2,
-                Height = i % 5 == 0 ? 12 : 7,
-                Margin = new Thickness(0, 0, 3, 0),
+                Width = 2.5,
+                Height = i % 5 == 0 ? 14 : 8,
+                RadiusX = 1.25,
+                RadiusY = 1.25,
+                Margin = new Thickness(0, 0, i == TickCount - 1 ? 0 : 3, 0),
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Fill = TickOff,
             });
         }
-        foreach (double width in WordWidths)
+        for (int i = 0; i < WordWidths.Length; i++)
         {
             Writing.Children.Add(new Rectangle
             {
-                Width = width,
-                Height = 2.5,
-                RadiusX = 1.2,
-                RadiusY = 1.2,
-                Margin = new Thickness(0, 0, 5, 0),
-                Fill = InkSoft,
+                Width = WordWidths[i],
+                Height = 3,
+                RadiusX = 1.5,
+                RadiusY = 1.5,
+                Margin = new Thickness(0, 0, i == WordWidths.Length - 1 ? 0 : 5, 0),
+                Fill = WaveFill,
                 RenderTransformOrigin = new RelativePoint(0, 0.5, RelativeUnit.Relative),
                 RenderTransform = new ScaleTransform(0, 1),
             });
@@ -82,13 +85,13 @@ public partial class OverlayWindow : Window, IOverlayView
     {
         Dot.Fill = look.Kind switch
         {
-            OverlayKind.Recording => Red,
+            OverlayKind.Recording => Coral,
             OverlayKind.Working => Amber,
-            OverlayKind.Success => Green,
-            OverlayKind.Info => Blue,
+            OverlayKind.Success => Emerald,
+            OverlayKind.Info => Sky,
             OverlayKind.Warning => Amber,
-            OverlayKind.Error => Red,
-            _ => Gray,
+            OverlayKind.Error => Danger,
+            _ => Muted,
         };
         bool writing = look.Glyph == OverlayGlyph.Writing;
         bool check = look.Glyph == OverlayGlyph.Check;
@@ -105,7 +108,6 @@ public partial class OverlayWindow : Window, IOverlayView
 
         if (!IsVisible)
         {
-            // 새로 뜰 때만 모니터를 정한다 (표시 중에는 자리를 옮기지 않음)
             _screen = _platform?.PickScreen(Screens) ?? Screens.Primary;
             Show();
             Reposition();
@@ -134,7 +136,6 @@ public partial class OverlayWindow : Window, IOverlayView
         }
     }
 
-    // WPF의 기본 SineEase·QuadraticEase는 EaseOut. 한 프레임의 모든 획에 같은 시간을 쓴다.
     private void Animate(bool breathe, bool writing, bool check)
     {
         int animation = ++_animation;
@@ -150,7 +151,7 @@ public partial class OverlayWindow : Window, IOverlayView
             if (breathe)
             {
                 double phase = 1 - Math.Abs(t % 1.8 / 0.9 - 1);
-                Dot.Opacity = 1 - 0.7 * Math.Sin(phase * Math.PI / 2);
+                Dot.Opacity = 1 - 0.65 * Math.Sin(phase * Math.PI / 2);
             }
             if (writing)
             {
@@ -183,7 +184,7 @@ public partial class OverlayWindow : Window, IOverlayView
     {
         if (lit == _litTicks) return;
         for (int i = Math.Min(lit, _litTicks); i < Math.Max(lit, _litTicks); i++)
-            ((Rectangle)LevelTicks.Children[i]).Fill = i < lit ? Red : TickOff;
+            ((Rectangle)LevelTicks.Children[i]).Fill = i < lit ? Coral : TickOff;
         _litTicks = lit;
     }
 

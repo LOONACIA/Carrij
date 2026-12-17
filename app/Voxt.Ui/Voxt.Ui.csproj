@@ -11,6 +11,6 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <ProjectReference Include="../Voxt.Presentation/Voxt.Presentation.csproj" />
     <InternalsVisibleTo Include="voxt-preview" />
-    <AvaloniaResource Include="../Voxt/Fonts/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../Voxt/Fonts/CourierPrime-*.ttf" Link="Fonts/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
