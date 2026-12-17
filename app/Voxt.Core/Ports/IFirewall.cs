@@ -8,4 +8,10 @@ public interface IFirewall
 {
     Task<bool> AllowAsync(int port);
     Task<bool> RemoveAsync(int port);
+
+    /// <summary>
+    /// 지금 연결된 네트워크 중 "공용"인 것의 이름. 방화벽 규칙은 개인 네트워크에만 열어서, 공용이면 다른 PC가 닿지 못한다.
+    /// 알 수 없으면 빈 목록.
+    /// </summary>
+    IReadOnlyList<string> PublicNetworks();
 }

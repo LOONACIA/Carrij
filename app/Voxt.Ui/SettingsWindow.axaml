@@ -635,6 +635,7 @@
                                             IsVisible="{Binding Share.Visible}"
                                             Opacity="{Binding Share.RowEnabled, Converter={StaticResource RowOpacity}}"
                                             Description="{Binding Share.Description}"
+                                            Notice="{Binding Share.NetworkNotice}"
                                             IsExpandable="{Binding Share.CanExpand}"
                                             IsExpanded="{Binding Share.IsExpanded, Mode=TwoWay}">
                             <CheckBox x:Name="ShareCheck" Classes="Switch" IsEnabled="{Binding Share.RowEnabled}"

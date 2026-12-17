@@ -45,6 +45,7 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _visible;
     [ObservableProperty] private bool _rowEnabled;
     [ObservableProperty] private string _description = "";
+    [ObservableProperty] private Hint _networkNotice = Hint.Empty;
     [ObservableProperty] private bool _isExpanded;
     [ObservableProperty] private bool _canExpand;
     [ObservableProperty] private string _codeText = "";
@@ -106,11 +107,31 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         bool sharing = local && Server.Share;
         CanExpand = sharing;
         if (!sharing) IsExpanded = false;
+        // 방화벽 규칙은 개인 네트워크에만 연다 (설계 §6.7): 공용 네트워크에서는 켜도 다른 PC가 닿지 못한다
+        var publicNetworks = local ? PublicNetworks() : [];
+        var notice = publicNetworks.Count == 0 ? Hint.Empty
+            : new Hint($"지금 네트워크('{string.Join("', '", publicNetworks)}')가 공용이라 다른 PC가 닿지 못합니다 · Windows 설정 → 네트워크 및 인터넷에서 '개인 네트워크'로 바꾸세요",
+                HintTone.Warning);
+        if (notice.Text != NetworkNotice.Text) NetworkNotice = notice;
         Description = !local
             ? $"{_dictation.Conventions.ThisDevice}에서 서버를 실행할 때만 공유할 수 있습니다"
             : !Server.Share
                 ? $"같은 네트워크의 다른 PC도 {_dictation.Conventions.ThisDevice}의 서버로 받아씁니다. 켤 때 방화벽 때문에 관리자 확인을 한 번 묻습니다"
                 : $"다른 PC의 voxt에서 '원격 서버 → 찾기'에서 '{ComputerName}' 서버를 고르세요{(Devices.Count > 0 ? $" · 연결한 PC {Devices.Count}대" : "")}";
+    }
+
+    private IReadOnlyList<string> _publicNetworks = [];
+    private DateTimeOffset _publicCheckedAt = DateTimeOffset.MinValue;
+
+    /// <summary>Refresh가 자주 불리므로(서버 상태가 바뀔 때마다) 몇 초에 한 번만 운영체제에 묻는다.</summary>
+    internal void ForgetNetworks() => _publicCheckedAt = DateTimeOffset.MinValue;
+
+    private IReadOnlyList<string> PublicNetworks()
+    {
+        var now = _time.GetUtcNow();
+        if (now - _publicCheckedAt < TimeSpan.FromSeconds(5)) return _publicNetworks;
+        _publicCheckedAt = now;
+        return _publicNetworks = _dictation.PublicNetworks();
     }
 
     partial void OnIsExpandedChanged(bool value)

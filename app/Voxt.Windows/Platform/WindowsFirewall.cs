@@ -19,6 +19,28 @@ public sealed class WindowsFirewall : IFirewall
     public Task<bool> RemoveAsync(int port) => RunElevatedAsync(
         $"/c netsh advfirewall firewall delete rule name=\"{RuleName}\" protocol=TCP localport={port}");
 
+    public IReadOnlyList<string> PublicNetworks()
+    {
+        // Windows의 네트워크 목록 관리자(INetworkListManager). 범주: 0 공용, 1 개인, 2 도메인
+        try
+        {
+            var type = Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B"));
+            if (type is null) return [];
+            dynamic manager = Activator.CreateInstance(type)!;
+            var names = new List<string>();
+            foreach (dynamic network in manager.GetNetworks(1)) // NLM_ENUM_NETWORK_CONNECTED
+            {
+                if ((int)network.GetCategory() == 0) names.Add((string)network.GetName());
+            }
+            return names;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"네트워크 범주를 읽지 못함: {ex.Message}");
+            return [];
+        }
+    }
+
     private static async Task<bool> RunElevatedAsync(string arguments)
     {
         try

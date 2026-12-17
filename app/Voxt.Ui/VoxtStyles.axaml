@@ -418,6 +418,7 @@
                             <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" FontSize="13.5" FontWeight="Medium"
                                        Foreground="{DynamicResource TextPrimary}"/>
                             <TextBlock Classes="Caption" Text="{TemplateBinding Description}"/>
+                            <ui:HintLine Hint="{TemplateBinding Notice}" Margin="0,4,0,0"/>
                         </StackPanel>
                         <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Content="{TemplateBinding Content}"/>
                     </Grid>
@@ -441,6 +442,7 @@
                                     <TextBlock Text="{TemplateBinding Header}" TextWrapping="Wrap" FontSize="13.5" FontWeight="Medium"
                                                Foreground="{DynamicResource TextPrimary}"/>
                                     <TextBlock Classes="Caption" Text="{TemplateBinding Description}"/>
+                                    <ui:HintLine Hint="{TemplateBinding Notice}" Margin="0,4,0,0"/>
                                 </StackPanel>
                                 <ContentPresenter Grid.Column="2" VerticalAlignment="Center" Content="{TemplateBinding Content}"/>
                                 <ui:ExpandButton Name="PART_Toggle" Grid.Column="3" Width="28" Height="28" Margin="8,0,-2,0"

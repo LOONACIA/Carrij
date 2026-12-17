@@ -688,6 +688,9 @@ public sealed class DictationService : IDisposable
     /// <summary>이 운영체제에서 공유할 수 있는지 (방화벽을 열 수 있어야 한다: 지금은 Windows만).</summary>
     public bool CanShare => _firewall is not null;
 
+    /// <summary>지금 연결된 "공용" 네트워크의 이름. 공유해도 이 네트워크의 다른 PC는 닿지 못한다.</summary>
+    public IReadOnlyList<string> PublicNetworks() => _firewall?.PublicNetworks() ?? [];
+
     /// <summary>이 PC의 서버를 같은 네트워크에 나눠 주는 중인지 (켜 두었고, 이 PC에서 서버를 띄우는 중).</summary>
     public bool IsSharing => !IsRemote && _settings.Server.RunLocal && _settings.Server.Share;
 

@@ -20,6 +20,12 @@ public class SettingCard : ContentControl
     public string Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
     public string Description { get => GetValue(DescriptionProperty); set => SetValue(DescriptionProperty, value); }
 
+    /// <summary>설명 아래의 안내 줄 (경고·오류 색). 접혀 있어도 보여야 하는 것만: 비어 있으면 숨는다.</summary>
+    public static readonly StyledProperty<Voxt.Presentation.Hint> NoticeProperty =
+        AvaloniaProperty.Register<SettingCard, Voxt.Presentation.Hint>(nameof(Notice), Voxt.Presentation.Hint.Empty);
+
+    public Voxt.Presentation.Hint Notice { get => GetValue(NoticeProperty); set => SetValue(NoticeProperty, value); }
+
     private readonly List<IDisposable> _labels = [];
 
     public SettingCard() => Loaded += (_, _) => LabelContent();

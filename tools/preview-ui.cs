@@ -358,6 +358,15 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 // 주소를 직접 적어 어떤 서버인지 모를 때: Windows PC와 Mac을 함께 안내
                 vm.Server.Pairing.BeginPairing(new Uri("http://192.168.0.20:8765/"), "192.168.0.20", hostedByApp: null);
                 Snap("pair-manual");
+                // 공용 네트워크에서 공유를 켜 둔 이 PC: 다른 PC가 닿지 못한다고 알린다
+                vm.Server.Pairing.ClosePairing();
+                vm.Server.ServerKindIndex = 0;
+                settings.Server.Share = true;
+                PreviewFirewall.Public = ["카페 Wi-Fi"];
+                vm.Share.ForgetNetworks();
+                vm.Share.Refresh();
+                Settle();
+                Snap("public");
                 break;
             }
             case "caption":
@@ -591,6 +600,8 @@ sealed class PreviewPorts(string directory) : IAppPaths, IUiDispatcher, IAutosta
 
 sealed class PreviewFirewall : IFirewall
 {
+    public static IReadOnlyList<string> Public = [];
+    public IReadOnlyList<string> PublicNetworks() => Public;
     public Task<bool> AllowAsync(int port) => Task.FromResult(true);
     public Task<bool> RemoveAsync(int port) => Task.FromResult(true);
 }
