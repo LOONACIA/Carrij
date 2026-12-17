@@ -1,6 +1,6 @@
 # 화면 지침
 
-앱의 화면(`app/Voxt/UI/`)을 바꿀 때 읽는다. 화면마다의 설계는 `docs/DESIGN.md` §4.2·§6.5·§6.7, 그렇게 정한 이유와 바뀐 이력은 `docs/DECISIONS.md`.
+앱의 화면(Windows WPF `app/Voxt/UI/`, Mac·Windows 공용 Avalonia `app/Voxt.Ui/`)을 바꿀 때 읽는다. 아래 원칙은 둘 다에 적용한다. Avalonia 화면은 WPF 겉모습에 묶이지 않고 새로 디자인해도 된다 (2026-12-17 결정). 화면마다의 설계는 `docs/DESIGN.md` §4.2·§6.5·§6.7, 그렇게 정한 이유와 바뀐 이력은 `docs/DECISIONS.md`.
 
 ## 인상: 종이와 타자기
 
@@ -40,7 +40,16 @@
 - 창 이벤트(활성화, Esc)는 ViewModel 메서드로 넘기고 할 일은 ViewModel이 정한다 (`OnWindowActivated`, `HandleEscape`). 대화 상자도 같다 (`ServerChoiceViewModel`)
 - 패널에 자식을 넣던 목록(키캡, 음량 눈금, 서버 목록 등)은 `PlainItems`로: 스크린리더에 목록으로 읽히지 않고 Tab에 서지 않아 패널과 같다
 
+## Avalonia 화면 (`app/Voxt.Ui`)
+
+- 바인딩에는 모두 `x:DataType`(컴파일 바인딩). 경로 오타는 빌드가 잡는다
+- 색은 `ThemeDictionaries`(밝은·어두운)에 같은 키로, `DynamicResource`로 가리킨다. 테마는 시스템을 따른다
+- 아이콘은 `Icons.axaml`의 경로 키(`IconServer` 등). 글리프 글자를 쓰지 않는다
+- 안내 줄은 `HintLine`(아이콘·색·스크린리더 알림). 스크린리더가 글자 대신 정해 준 이름을 읽어야 하는 글은 `NamedText` (Avalonia `TextBlock`은 이름을 무시하고 글자를 읽는다)
+- 운영체제마다 다른 창 일(제목 표시줄, 오버레이의 활성화하지 않는 창·놓을 화면)은 한 곳(`UiPlatform`, `IOverlayPlatform`)에서. 문구는 ViewModel이 `PlatformConventions`로 낸다
+
 ## 확인
 
 - `tools/preview.cs`로 밝은·어두운 테마를 캡처해 보고 나서 끝났다고 한다 (사용자 화면에 창을 띄우지 않는다, `AGENTS.md` "검증")
 - 새 화면이나 상태는 `tools/preview.cs`에 장면을 더해 캡처한다
+- Avalonia 화면은 `tools/preview-ui.cs` (Mac에서도 돈다, `--os mac|windows`로 제목 표시줄과 문구를 고름). 장면 이름·파일 이름은 WPF 미리보기와 같다

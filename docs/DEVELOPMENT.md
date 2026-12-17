@@ -5,7 +5,8 @@
 ## 준비
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download). 앱 화면(`app/Voxt`)은 WPF라 Windows에서 실행된다. 로직(`app/Voxt.Core`)과 설정 창 ViewModel(`app/Voxt.Presentation`), 그 테스트(`app/Voxt.Core.Tests`)는 macOS에서도 빌드·실행된다. 서버(`server/VoxtServer`)는 Windows·macOS에서 빌드된다
-- macOS에서 Windows 프로젝트는 `-p:EnableWindowsTargeting=true`로 컴파일만 된다 (예: `dotnet build app/Voxt.Tests -p:EnableWindowsTargeting=true`). 실행과 화면 확인은 Windows에서
+- macOS에서 Windows 프로젝트는 `-p:EnableWindowsTargeting=true`로 컴파일만 된다 (예: `dotnet build app/Voxt.Tests -p:EnableWindowsTargeting=true`). WPF 화면의 실행과 확인은 Windows에서
+- macOS 앱(`app/Voxt.Ui` Avalonia 화면, `app/Voxt.Mac` macOS 구현)은 macOS에서 빌드·실행한다. 서버 감시 프로그램(`voxt-watch`)을 clang으로 빌드하므로 Xcode 명령줄 도구(`xcode-select --install`)가 필요하다
 
 ## 빌드와 실행
 
@@ -28,6 +29,7 @@ voxt가 실행 중이면 `bin/`의 exe가 잠겨 빌드가 실패한다. 이때�
 ```powershell
 dotnet test app                   # 앱과 서버 테스트 (app/voxt.slnx에 서버 프로젝트도 있다)
 dotnet test app/Voxt.Core.Tests   # 로직·ViewModel 테스트만 (macOS에서도)
+dotnet test app/Voxt.Mac.Tests    # macOS 구현: 서버 프로세스 트리 정리, 보조키 판정 (macOS에서)
 ```
 
 - Windows 앱 테스트(`Voxt.Tests`)는 서버 프로세스를 실제로 띄운다. 모델은 곧바로 뜨는 가짜(`--model fake`)를 쓴다
@@ -47,6 +49,13 @@ dotnet test app/Voxt.Core.Tests   # 로직·ViewModel 테스트만 (macOS에서�
 
   받은 오디오의 길이·언어·방식을 문장으로 돌려준다. 앱이 띄우는 이 PC 서버를 가짜로 하려면 `settings.json`의 `server.model`을 `"fake"`로
 
+화면 미리보기 (사용자 화면에 창을 띄우지 않는다):
+
+```sh
+dotnet run tools/preview.cs -- <출력 폴더> [장면...]                    # WPF (Windows)
+dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]  # Avalonia (macOS·Windows)
+```
+
 ## 릴리스 파일
 
 ```powershell
@@ -64,6 +73,6 @@ pwsh tools/release.ps1
 | 폴더 | |
 |---|---|
 | `server/` | 추론 서버 (`VoxtServer/`: C#, ONNX Runtime, OpenAI 호환 `/v1/audio/transcriptions`, `VoxtServer.Tests/`). `deploy/macos/`: Mac 상시 서버 설치 (`setup.sh`는 릴리스의 한 줄 설치) |
-| `app/` | 트레이 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt`: WPF 화면과 Windows 구현(키보드 훅, 녹음, 오버레이, 붙여넣기, 서버 프로세스). `Voxt.Core.Tests`·`Voxt.Tests`: 테스트 |
-| `tools/` | 화면 미리보기 (`preview.cs`), 릴리스 파일 만들기 (`release.ps1`) |
+| `app/` | 트레이 앱. `Voxt.Core`: 운영체제와 무관한 로직(설정, 단축키 상태 머신, 받아쓰기 흐름, 서버 관리, 업데이트)과 포트. `Voxt.Presentation`: 설정 창 ViewModel. `Voxt`: WPF 화면과 Windows 구현(키보드 훅, 녹음, 오버레이, 붙여넣기, 서버 프로세스). `Voxt.Ui`: Avalonia 공용 화면. `Voxt.Mac`: macOS 구현. `Voxt.Core.Tests`·`Voxt.Tests`·`Voxt.Mac.Tests`: 테스트 |
+| `tools/` | 화면 미리보기 (`preview.cs`: WPF, `preview-ui.cs`: Avalonia), 릴리스 파일 만들기 (`release.ps1`) |
 | `docs/` | 설계와 결정 기록, 개발 문서 |

@@ -90,24 +90,27 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - 한 번에 한 건: 서버가 요청을 하나씩 처리하므로 두 기기가 동시에 보내면 뒤의 요청은 기다린다. 개인용이라 허용
 - 원격 모드에서 설정 창의 모델 칸은 **서버의 모델**을 바꾼다 (`POST /v1/model`, §6.7. 그 서버를 쓰는 모든 PC에 적용). 서버 다시 시작은 막혀 있다
 
-### 4.2 UI 앱 (C# WPF)
+### 4.2 UI 앱 (C#: Windows는 WPF, macOS는 Avalonia)
 
 #### 코드 구조
-- 세 층으로 나눈다. 나중의 macOS 앱이 아래 두 층을 그대로 쓰고 화면과 운영체제 구현만 새로 만들게 하려는 것이다
+- 세 층으로 나눈다. Windows 앱과 macOS 앱이 아래 두 층을 같이 쓰고 화면과 운영체제 구현만 따로 둔다
   - `app/Voxt.Core` (net10.0): 운영체제와 무관한 로직. 설정(`SettingsService`, 주석을 지키는 쓰기), 단축키 해석과 상태 머신, 오디오 변환, 서버 관리·찾기·페어링·명령으로 연결, 업데이트(Velopack), 받아쓰기 흐름(`DictationService`)과 앱 시작·종료(`VoxtApp`). 오버레이·트레이에 보일 문구도 여기서 정한다
   - `app/Voxt.Presentation` (net10.0, CommunityToolkit.Mvvm): 설정 창의 ViewModel. 무엇을 보일지(글, 쓸 수 있는지, 안내 줄)와 사용자가 바꾼 값을 적용하는 일
   - `app/Voxt` (net10.0-windows, WPF): 화면(XAML, 그리기만 하는 코드 비하인드), 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기, Job 객체, dnsapi, `Platform/`), 조립(`App`)
-- 의존은 Voxt → Presentation → Core 한 방향. Core와 Presentation은 Windows API를 참조하지 않는다 (net10.0이라 컴파일에서 막힌다)
+  - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 종이 색·글꼴·아이콘·공용 컨트롤). 같은 ViewModel에 바인딩한다. 지금은 macOS 앱이 쓰고, Windows는 Windows 확인(내레이터·UI 자동화 트리, 포커스, 트레이)을 통과하면 WPF에서 바꾼다
+  - `app/Voxt.Mac` (net10.0, macOS): 포트의 macOS 구현 — 경로(`~/Library/Application Support/voxt`, 로그 `~/Library/Logs/voxt`), 자동 실행(LaunchAgent), 서버 프로세스, mDNS(dns_sd), 마이크 목록·녹음(CoreAudio·AudioQueue), 붙여넣기(NSPasteboard + ⌘V), 키보드 훅(CGEventTap). 외부 바인딩 패키지 없이 P/Invoke로
+- 의존은 화면·운영체제 층(Voxt, Voxt.Ui, Voxt.Mac) → Presentation → Core 한 방향. Core·Presentation·Voxt.Ui는 운영체제 API를 부르지 않는다 (Voxt.Ui에서 운영체제마다 다른 창 일은 포트로: 오버레이의 `IOverlayPlatform`)
 - 운영체제가 하는 일은 Core의 포트(`Ports/`의 인터페이스)로만 부른다: UI 스레드로 넘기기, 데이터 경로, 오버레이, 트레이 상태, 녹음기와 마이크 목록, 붙여넣기, 키보드 훅, 서버 프로세스 띄우기, mDNS 찾기, 자동 실행, 파일 열기. 설정 창만 쓰는 클립보드 복사와 대화 상자는 Presentation의 포트
 - 오버레이는 무엇을 보일지(그림, 음량 눈금, 저절로 숨기기)를 Core의 `OverlayPresenter`가 정하고, 창은 그리기 포트 `IOverlayView`만 구현한다 (색, 애니메이션, 자리 잡기, 포커스를 뺏지 않는 창)
 - 설정 창 ViewModel은 `SettingsViewModel.Create(VoxtApp, SettingsPlatform)`로 만든다. 앱이 따로 주는 것은 자동 실행·파일 열기·클립보드·녹음기·업데이트 적용뿐이다
-- 운영체제마다 다른 표시와 제한은 `PlatformConventions`(Windows·macOS)로: 단축키 보조키의 화면 이름(macOS는 Control·Command·Option), 운영체제가 쓰는 조합, 기본 마이크 이름, 자동 실행 알림, 서버 폴더 안내. 앱이 `VoxtPlatform.Conventions`로 넘긴다 (없으면 Windows)
+- 운영체제마다 다른 표시와 제한은 `PlatformConventions`(Windows·macOS)로: 단축키 보조키의 화면 이름(macOS는 Control·Command·Option), 운영체제가 쓰는 조합, 기본 마이크 이름, 자동 실행 카드 제목·설명·알림, 서버 폴더 안내, 이 컴퓨터의 이름("이 PC" / "이 Mac", 조사 붙인 형태까지). 앱이 `VoxtPlatform.Conventions`로 넘긴다 (없으면 Windows)
 - 키는 운영체제와 관계없이 Windows 가상 키 코드를 voxt 키 코드로 쓴다. macOS 키보드 훅은 `MacKeyCodes`로 바꿔 상태 머신에 넘긴다. 설정 파일의 단축키 이름은 표준 이름(`Ctrl`·`Win`·`Alt`·`Shift`, macOS에서 Win = Command, Alt = Option)이고, 별칭 `Cmd`·`Command`·`Option`·`Opt`도 읽는다
 - Windows에 남긴 결정: 트레이 메뉴(설정·종료, 누른 자리에 열기)는 알림 영역에 묶여 있고 macOS는 메뉴 막대로 다르게 만든다. 단일 실행·설정 창 열기 신호·절전 이벤트는 운영체제 기능이다
 - 시간을 재는 일(설정 쓰기 모으기, 마이크 테스트 30초, 단축키 입력 10초, 오버레이 저절로 숨기기 등)은 `TimeProvider`의 타이머로 한다 (테스트에서 시간을 돌릴 수 있게)
 
 #### 서버 프로세스 관리
-- 시작 시 서버를 `CREATE_SUSPENDED`로 생성 → `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` Job Object에 넣음 → 재개. Job 핸들은 UI만 보유해서, UI가 강제 종료돼도 서버와 그 하위 프로세스가 함께 종료되고 포트·VRAM이 해제된다
+- Windows: 시작 시 서버를 `CREATE_SUSPENDED`로 생성 → `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` Job Object에 넣음 → 재개. Job 핸들은 UI만 보유해서, UI가 강제 종료돼도 서버와 그 하위 프로세스가 함께 종료되고 포트·VRAM이 해제된다
+- macOS: 작은 감시 프로그램(`voxt-watch`, C)이 서버를 새 프로세스 그룹으로 띄운다. 앱과 이은 파이프가 닫히면(앱 종료·강제 종료) 그룹 전체에 SIGTERM, 1초 안에 안 끝나면 SIGKILL. 실행 파일이 없거나 실행할 수 없으면 띄우기 전에 오류. 앱의 Dispose는 최대 3초 기다린다
 - `/health`가 `ready`가 될 때까지 녹음 시작을 막고 오버레이와 트레이에 "로딩 중"을 표시. 로딩 실패도 즉시 표시
 - 설정에 원격 서버 주소가 있으면 서버를 실행하지 않고 그 주소에 연결
 
@@ -189,8 +192,8 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 ```
 voxt/
 ├── server/     # 추론 서버: VoxtServer(C#), VoxtServer.Tests, deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
-├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt(WPF 화면·Windows 구현, Velopack 진입점 Program.cs), 테스트(Voxt.Core.Tests, Voxt.Tests)
-├── tools/      # 화면 미리보기(preview.cs), 릴리스 파일 만들기(release.ps1)
+├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt(WPF 화면·Windows 구현, Velopack 진입점 Program.cs), Voxt.Ui(Avalonia 공용 화면), Voxt.Mac(macOS 구현), 테스트(Voxt.Core.Tests, Voxt.Tests, Voxt.Mac.Tests)
+├── tools/      # 화면 미리보기(preview.cs: WPF, preview-ui.cs: Avalonia), 릴리스 파일 만들기(release.ps1)
 ├── docs/
 ├── dotnet-tools.json        # vpk (Velopack 설치 파일 만들기)
 ├── LICENSE, THIRD-PARTY-NOTICES.md
@@ -309,7 +312,7 @@ voxt/
 - 평문 HTTP라 같은 LAN에서 페어링 순간을 엿보면 코드를 가로챌 수 있다. LAN만 쓰는 전제에서 지금의 고정 토큰과 같은 수준으로 보고 받아들인다
 
 #### 앱
-- **서버 찾기**: Windows의 mDNS(`DnsServiceBrowse`, dnsapi.dll)로 `_voxt._tcp`를 찾는다. 시스템 mDNS를 쓰므로 5353 포트를 직접 열지 않고 방화벽 확인 창도 뜨지 않는다. 일반 DNS를 거치지 않아 `.local` 가로채기 문제가 없다. 찾기 응답에 함께 오는 SRV·TXT·A 레코드에서 주소를 읽고, 없을 때만 `DnsServiceResolve`로 묻는다 (시험에서 `DnsServiceResolve`는 응답하지 않는 경우가 있었다). 주소가 여러 개면 사설 LAN 주소를 고르고 IPv4로 저장
+- **서버 찾기**: Windows의 mDNS(`DnsServiceBrowse`, dnsapi.dll), macOS의 dns_sd(모든 인터페이스의 주소를 모아 한 번에)로 `_voxt._tcp`를 찾는다. 시스템 mDNS를 쓰므로 5353 포트를 직접 열지 않고 방화벽 확인 창도 뜨지 않는다. 일반 DNS를 거치지 않아 `.local` 가로채기 문제가 없다. 찾기 응답에 함께 오는 SRV·TXT·A 레코드에서 주소를 읽고, 없을 때만 `DnsServiceResolve`로 묻는다 (시험에서 `DnsServiceResolve`는 응답하지 않는 경우가 있었다). 주소가 여러 개면 사설 LAN 주소를 고르고 IPv4로 저장
 - **설정**: `server`에 `id`·`name`을 더한다 (`url`·`token`은 그대로). 페어링하면 앱이 `url`(IP)·`token`·`id`·`name`을 쓴다. 손으로 `url`만 적은 기존 방식도 계속 동작
 - **주소가 바뀌었을 때**: 원격 서버에 연결이 안 되고 `id`가 있으면 mDNS로 같은 `id`를 찾아 새 주소로 바꾸고 저장한다. 그래서 공유기에서 IP를 고정하지 않아도 된다
 - **401**: "이 PC의 연결이 해제됐습니다, 다시 페어링해 주세요"로 표시 (서버에서 `--remove`했거나 서버를 새로 설치한 경우)
@@ -322,6 +325,7 @@ voxt/
   - **원격 서버의 모델**: 모델 칸이 서버가 쓰는 모델을 고른 채로 보이고, 바꾸면 `POST /v1/model`을 보낸다. 서버가 준비될 때까지 고른 값을 유지하고 "서버가 nano를 준비하는 중"을 보인다. 실패(옛 서버 등)면 그 이유를 모델 칸 설명에
   - **받은 모델** (고급): 이 PC(원격이면 그 서버)에 받아 둔 모델과 크기. 지금 쓰는 모델은 "쓰는 중", 나머지는 "지우기"를 두 번 눌러(두 번째는 "정말 지우기") 지운다. 이 PC는 서버 실행 파일의 `model-status`·`model-delete`로(서버가 꺼져 있어도, 받다 만 것도), 원격은 `/v1/models`로. 고급을 펼칠 때 확인
   - 원격 서버에서 "이 PC"로 바꿀 때의 받기 확인 줄에도 받을 모델(2.0 / nano)을 고르는 칸이 있다 (그동안 모델 칸은 원격 서버의 모델이므로)
+  - **이 컴퓨터가 이미 voxt 서버면** (운영체제가 아니라 역할로 본다): "이 PC"를 고르는 화면(첫 실행 대화 상자, 받기 확인 줄)이 보일 때 같은 네트워크를 찾아, 찾은 voxt 서버가 알린 주소 중 하나가 이 컴퓨터의 주소(루프백 제외)면 "이 PC는 이미 voxt 서버로 쓰이고 있습니다 (‘이름’). 같은 모델을 한 번 더 올리지 않으려면 서버 목록에서 이 서버에 연결하세요"를 보인다. "이 PC"는 막지 않는다 (모델을 한 번 더 올려 메모리를 더 쓴다). 앱이 띄우는 서버는 LAN에 알리지 않으므로 해당 없음
   - **찾은 서버에서 "연결"** (코드 입력 화면): 맨 위에 그 서버에 붙여 넣을 짧은 명령(`pair.sh --accept …`)과 "복사", 그 아래 "또는 `pair.sh`가 보여 주는 숫자 6자리" 칸. 화면을 열면 비밀값 기다리기를 시작하고(이미 기다리는 중이면 같은 값) 그 서버 주소를 찾기 결과와 함께 매번 보내 볼 곳에 더한다 (주소로 연결한 서버처럼 찾기에 안 보여도). 명령이든 코드든 먼저 되는 쪽으로 연결하고, 화면을 닫으면(취소·코드로 연결) 그 기다리기도 거둔다 ("명령 복사"로 설치 명령 칸을 열어 두었으면 둔다). 고전 방법도 어차피 Mac 터미널에 가야 하므로, 그 자리에서 더 쉬운 길을 보인다
   - **Mac에 새로 설치** ("명령 한 줄로 연결"): 서버 찾기 맨 위의 "명령 복사"는 비밀값과 서버가 쓸 모델(옆의 2.0 / nano, 기본 2.0. `VOXT_MODEL`)이 든 한 줄 설치 명령을 복사하고, 이미 설치한 서버용 짧은 명령(`sh ~/voxt-server/pair.sh --accept …`)도 함께 보인다. 기다리는 동안(30분) 앱은 3초씩 찾고 찾은 서버마다 그 값으로 `/v1/pair`를 보낸다(2초 쉼). 아직 명령 전이면 서버가 "열려 있지 않음"으로 답하고 횟수를 세지 않는다. 다른 코드가 열린 서버에는 두 번까지만 보낸다(남의 페어링의 틀린 횟수를 다 쓰지 않게). 기다리기는 컨트롤러가 가져 설정 창을 닫아도 계속되고, 연결되면 트레이 알림
   - 카드는 펼치는 줄(`SettingExpander`, WinUI CommunityToolkit의 SettingsExpander를 WPF로 옮긴 것)이다. "원격 서버"일 때만 ▾가 있다. 원격에 연결해 둔 채 창을 열면 접혀 있고, 페어링이 끝나면 접는다. 아래 "세부 조정"·"고급"도 같은 컨트롤

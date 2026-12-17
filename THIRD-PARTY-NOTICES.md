@@ -10,6 +10,8 @@ voxt 자체의 라이선스는 `LICENSE`(MIT).
 | NAudio | 앱 | MIT (https://github.com/naudio/NAudio/blob/master/license.txt) |
 | Velopack | 앱, 설치 파일 | MIT (https://github.com/velopack/velopack/blob/develop/LICENSE) |
 | CommunityToolkit.Mvvm | 앱 | MIT (https://github.com/CommunityToolkit/dotnet/blob/main/License.md) |
+| Avalonia | Mac 앱 | MIT (https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md) |
+| Fluent UI System Icons (Microsoft) | Mac 앱 (아이콘 경로) | MIT: `app/Voxt.Ui/Icons/LICENSE-FluentSystemIcons.txt` |
 | MaruBuri 글꼴 (네이버) | 앱 | SIL Open Font License 1.1: `Fonts/OFL-MaruBuri.txt` |
 | Courier Prime 글꼴 | 앱 | SIL Open Font License 1.1: `Fonts/OFL-CourierPrime.txt` |
 
