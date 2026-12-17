@@ -101,7 +101,7 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 | 상태 | `launchctl print gui/$(id -u)/com.voxt.server \| head -20` |
 | 멈추기 | `launchctl bootout gui/$(id -u)/com.voxt.server` (다시 로그인하면 켜짐). 서버 프로세스를 `kill`(SIGTERM)해도 다시 띄워지지 않는다 |
 | 다시 켜기 | `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.voxt.server.plist` |
-| 업데이트 | 한 줄 설치 명령을 다시 실행. 저장소에서 빌드하면 `git -C ~/Projects/voxt pull && sh ~/Projects/voxt/server/deploy/macos/build.sh` (돌고 있으면 새 빌드로 다시 띄움) |
+| 업데이트 | PC의 voxt 설정 창 맨 위에 알림이 뜨면 **서버 업데이트**를 누른다 (launchd 서비스로 도는 서버만). 또는 한 줄 설치 명령을 다시 실행. LaunchAgent가 바뀐 릴리스는 한 줄 설치 명령으로. 저장소에서 빌드하면 `git -C ~/Projects/voxt pull && sh ~/Projects/voxt/server/deploy/macos/build.sh` (돌고 있으면 새 빌드로 다시 띄움) |
 | 페어링한 기기 목록 | `sh ~/voxt-server/pair.sh --list` |
 | 기기 연결 끊기 | `sh ~/voxt-server/pair.sh --remove <PC 이름>` (재시작 없이 바로 반영) |
 | 제거 | `sh ~/voxt-server/uninstall.sh` (설정 파일·모델은 남김) |
