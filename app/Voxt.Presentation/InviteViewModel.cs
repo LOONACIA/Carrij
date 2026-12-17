@@ -89,7 +89,7 @@ public sealed partial class InviteViewModel : ObservableObject, IDisposable
             }), null, interval, interval);
         }
         if (!_copied && InvitePanelVisible)
-            InviteHint = new Hint($"이 PC가 서버를 기다리는 중… {left}분 남음", announce: false);
+            InviteHint = new Hint($"{_dictation.Conventions.ThisDeviceSubject} 서버를 기다리는 중… {left}분 남음", announce: false);
     }
 
     [RelayCommand]

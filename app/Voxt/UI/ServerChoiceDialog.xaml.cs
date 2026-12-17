@@ -15,10 +15,18 @@ internal partial class ServerChoiceDialog : Window
         InitializeComponent();
         Paper.Apply(Resources, dark);
         DataContext = vm;
+        void OnHintChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(vm.LocalServerHint))
+                SettingsWindow.DrawHint(LocalServerHint, vm.LocalServerHint);
+        }
+        SettingsWindow.DrawHint(LocalServerHint, vm.LocalServerHint);
+        vm.PropertyChanged += OnHintChanged;
         vm.CloseRequested += Close;
         vm.FocusRequested += OnFocusRequested;
         Closed += (_, _) =>
         {
+            vm.PropertyChanged -= OnHintChanged;
             vm.CloseRequested -= Close;
             vm.FocusRequested -= OnFocusRequested;
         };

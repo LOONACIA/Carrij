@@ -64,6 +64,7 @@ public sealed class DictationService : IDisposable
         _recorder.Failed += message => _dispatcher.Post(() => OnRecorderFailed(message));
     }
 
+    public PlatformConventions Conventions => _conventions;
     public ServerDiscovery Discovery => _discovery;
 
     // ---------------- 단축키 ----------------
@@ -101,7 +102,7 @@ public sealed class DictationService : IDisposable
         if (status.State == ServerState.Off)
         {
             _machine.CancelRecording();
-            _overlay.ShowStatus(OverlayKind.Info, "받아쓸 곳을 아직 고르지 않았습니다", "설정 창에서 이 PC 또는 원격 서버를 고르세요",
+            _overlay.ShowStatus(OverlayKind.Info, "받아쓸 곳을 아직 고르지 않았습니다", $"설정 창에서 {_conventions.ThisDevice} 또는 원격 서버를 고르세요",
                 TimeSpan.FromSeconds(4));
             return;
         }
@@ -234,7 +235,7 @@ public sealed class DictationService : IDisposable
             {
                 Log.Warn($"변환 실패 (요청 {id}): {ex.Message}");
                 _overlay.ShowStatus(OverlayKind.Error, ex.TimedOut ? "받아쓰기 시간 초과" : "받아쓰기 실패",
-                    ex.Unauthorized ? "이 PC의 연결이 해제됐습니다 · 설정 창에서 다시 페어링해 주세요" : $"{ex.Message} · 다시 말해 주세요",
+                    ex.Unauthorized ? $"{_conventions.ThisDevice}의 연결이 해제됐습니다 · 설정 창에서 다시 페어링해 주세요" : $"{ex.Message} · 다시 말해 주세요",
                     TimeSpan.FromSeconds(ex.Unauthorized ? 8 : 5));
                 return;
             }

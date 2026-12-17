@@ -16,6 +16,12 @@ public sealed class PlatformConventions
         new(), "시스템 기본 마이크", "로그인할 때 자동 실행 켬", "voxt 앱 안의 server 폴더",
         "로그인할 때 자동 실행", "로그인하면 메뉴 막대에서 바로 대기합니다");
 
+    public string ThisDevice => this == MacOS ? "이 Mac" : "이 PC";
+    public string ThisDeviceSubject => this == MacOS ? "이 Mac이" : "이 PC가";
+    public string ThisDeviceTopic => this == MacOS ? "이 Mac은" : "이 PC는";
+    public string WithThisDevice => this == MacOS ? "이 Mac과" : "이 PC와";
+    public string ToThisDevice => this == MacOS ? "이 Mac으로" : "이 PC로";
+
     public string OsName { get; }
     public string Ctrl { get; }
     public string Win { get; }

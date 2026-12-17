@@ -226,6 +226,9 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 // 유형 칸에서 "이 PC"를 고름 → 받기 확인 (서버 목록 대신). Esc로 원격 그대로
                 vm.Server.ServerKindIndex = 0;
                 Snap("local");
+                // 이 컴퓨터에서 voxt 서버가 이미 돌고 있음을 찾은 뒤: 원격으로 연결하라는 안내 (가짜 찾기 결과)
+                vm.Server.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer("맥미니._voxt._tcp.local", "맥미니", null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
+                Snap("local-server");
                 vm.Server.HandleEscape();
                 Settle();
                 // "연결 끊기"를 한 번 누른 뒤: 한 번 더 눌러 확인
@@ -269,7 +272,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 SetServerStatus(new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
                 Snap("first");
 
-                var choice = new ServerChoiceViewModel("2.0")
+                var choice = new ServerChoiceViewModel("2.0", conventions)
                 {
                     Model20Text = "정확합니다. CPU가 넉넉한 데스크톱에 · 2.3GB 받기",
                     ModelNanoText = "가볍고 빠릅니다. 노트북에 · 이미 받아 둠, 바로 시작",
@@ -277,6 +280,10 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 var dialog = new ServerChoiceDialog(choice) { RequestedThemeVariant = theme, Background = w.Background };
                 dialog.Show();
                 Snap("dialog", dialog);
+                // 이 컴퓨터에서 voxt 서버가 이미 돌고 있음을 찾은 뒤 (가짜 찾기 결과)
+                choice.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer("맥미니._voxt._tcp.local", "맥미니", null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
+                Snap("dialog-local-server", dialog);
+                choice.LocalServerHint = Hint.Empty;
                 choice.ChooseLocalCommand.Execute(null);
                 Snap("dialog-model", dialog);
                 dialog.Close();

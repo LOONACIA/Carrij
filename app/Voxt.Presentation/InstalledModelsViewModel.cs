@@ -34,7 +34,7 @@ public sealed partial class InstalledModelsViewModel(SettingsService settings, D
         _confirmDelete = null;
         CanRefresh = false;
         bool remote = dictation.IsRemote;
-        Header = remote ? $"받은 모델 · {(string.IsNullOrWhiteSpace(Settings.Server.Name) ? "원격 서버" : Settings.Server.Name)}" : "받은 모델 · 이 PC";
+        Header = remote ? $"받은 모델 · {(string.IsNullOrWhiteSpace(Settings.Server.Name) ? "원격 서버" : Settings.Server.Name)}" : $"받은 모델 · {dictation.Conventions.ThisDevice}";
         Description = "확인하는 중…";
         InstalledModels? models = null;
         string? error = null;

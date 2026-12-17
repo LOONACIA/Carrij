@@ -1,6 +1,7 @@
 <Window x:Class="Voxt.Ui.ServerChoiceDialog"
         xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:Voxt.Ui.Controls"
         xmlns:vm="using:Voxt.Presentation"
         x:DataType="vm:ServerChoiceViewModel"
         Title="어디서 받아쓸까요?"
@@ -52,16 +53,16 @@
             <TextBlock Classes="Caption" TextWrapping="Wrap" Margin="0,6,0,0"
                        Text="음성 인식 모델을 돌릴 곳을 고르세요. 나중에 설정 창에서 바꿀 수 있습니다." />
 
-            <Button x:Name="LocalButton" AutomationProperties.Name="이 PC에서" Command="{Binding ChooseLocalCommand}" Classes="Choice" Margin="0,20,0,0">
+            <Button x:Name="LocalButton" AutomationProperties.Name="{Binding LocalTitle}" Command="{Binding ChooseLocalCommand}" Classes="Choice" Margin="0,20,0,0">
                 <DockPanel>
                     <PathIcon DockPanel.Dock="Left" Data="{StaticResource IconDesktop}" Classes="Glyph" Width="20" Height="20" Margin="0,2,16,0"
                                VerticalAlignment="Top" Foreground="{DynamicResource InkSoft}" />
                     <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconChevronRight}" Classes="Glyph" Width="12" Height="12" Margin="12,0,0,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" />
                     <StackPanel>
-                        <TextBlock Text="이 PC에서" FontSize="14.5" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding LocalTitle}" FontSize="14.5" FontWeight="SemiBold" />
                         <TextBlock Classes="Caption" TextWrapping="Wrap" Margin="0,3,0,0"
-                                   Text="모델을 이 PC로 받아 돌립니다. 다음에서 모델을 고릅니다." />
+                                   Text="{Binding LocalDescription}" />
                     </StackPanel>
                 </DockPanel>
             </Button>
@@ -74,11 +75,12 @@
                     <StackPanel>
                         <TextBlock Text="다른 컴퓨터의 서버" FontSize="14.5" FontWeight="SemiBold" />
                         <TextBlock Classes="Caption" TextWrapping="Wrap" Margin="0,3,0,0"
-                                   Text="같은 네트워크의 voxt 서버(예: Mac)에 연결하거나 새로 설치합니다. 이 PC에는 받지 않습니다." />
+                                   Text="{Binding RemoteDescription}" />
                     </StackPanel>
                 </DockPanel>
             </Button>
 
+            <ui:HintLine Hint="{Binding LocalServerHint}" Margin="0,10,0,0" />
             <Button x:Name="LaterButton" Command="{Binding LaterCommand}" Classes="InkButton" Content="나중에" MinWidth="80"
                     HorizontalAlignment="Right" Margin="0,18,0,0"
                     AutomationProperties.HelpText="고르지 않고 닫습니다. 그동안은 받아쓸 수 없습니다" />
@@ -98,7 +100,7 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="2.0" FontSize="14.5" FontWeight="SemiBold" />
-                            <TextBlock x:Name="Model20Pick" Text="이 PC에 추천" Classes="Caption" Margin="10,0,0,0"
+                            <TextBlock x:Name="Model20Pick" Text="{Binding Recommendation}" Classes="Caption" Margin="10,0,0,0"
                                        VerticalAlignment="Center" FontStyle="Italic" IsVisible="{Binding Recommend20}" />
                         </StackPanel>
                         <TextBlock x:Name="Model20Text" Text="{Binding Model20Text}" Classes="Caption" TextWrapping="Wrap" Margin="0,3,0,0" />
@@ -113,7 +115,7 @@
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="nano" FontSize="14.5" FontWeight="SemiBold" />
-                            <TextBlock x:Name="ModelNanoPick" Text="이 PC에 추천" Classes="Caption" Margin="10,0,0,0"
+                            <TextBlock x:Name="ModelNanoPick" Text="{Binding Recommendation}" Classes="Caption" Margin="10,0,0,0"
                                        VerticalAlignment="Center" FontStyle="Italic" IsVisible="{Binding RecommendNano}" />
                         </StackPanel>
                         <TextBlock x:Name="ModelNanoText" Text="{Binding ModelNanoText}" Classes="Caption" TextWrapping="Wrap" Margin="0,3,0,0" />

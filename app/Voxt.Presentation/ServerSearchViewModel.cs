@@ -26,8 +26,49 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
     [ObservableProperty] private Hint _searchHint = Hint.Empty;
     [ObservableProperty] private string _manualAddress = "";
 
+    private CancellationTokenSource? _localSearch;
+
+    internal void StopLocalSearch()
+    {
+        _localSearch?.Cancel();
+        _localSearch = null;
+    }
+
+    // 원격 목록과 찾기 단추의 상태는 건드리지 않는다.
+    internal async Task FindLocalAsync(Action<Hint> show)
+    {
+        StopLocalSearch();
+        using var cts = _localSearch = new CancellationTokenSource();
+        try
+        {
+            await dictation.Discovery.BrowseAsync(SearchDuration, server =>
+            {
+                if (!server.IsLocal) return;
+                dispatcher.Post(() =>
+                {
+                    if (_localSearch != cts) return;
+                    show(LocalServerHint(server));
+                    cts.Cancel();
+                });
+            }, cts.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Log.Warn($"서버 찾기 오류: {ex.Message}");
+        }
+        finally
+        {
+            if (_localSearch == cts) _localSearch = null;
+        }
+    }
+
+    internal Hint LocalServerHint(DiscoveredServer server) => new(
+        $"{dictation.Conventions.ThisDeviceTopic} 이미 voxt 서버로 쓰이고 있습니다 (‘{server.Name}’). 같은 모델을 한 번 더 올리지 않으려면 서버 목록에서 이 서버에 연결하세요.");
+
     internal void Stop()
     {
+        StopLocalSearch();
         _confirmDisconnect = false;
         _reconnectCts?.Cancel();
         _searchCts?.Cancel();
@@ -122,7 +163,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         {
             EmptyText = _searching ? "같은 네트워크에서 voxt 서버를 찾고 있습니다."
                 : _searchError is not null ? _searchError
-                : _searched ? "찾은 서버가 없습니다. 서버가 켜져 있고 이 PC와 같은 공유기에 연결돼 있는지 확인하세요."
+                : _searched ? $"찾은 서버가 없습니다. 서버가 켜져 있고 {dictation.Conventions.WithThisDevice} 같은 공유기에 연결돼 있는지 확인하세요."
                 : "'찾기'를 누르면 같은 네트워크에서 voxt 서버를 찾습니다.";
             return;
         }
@@ -180,8 +221,8 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         serverCard.ServerNotice = outcome switch
         {
             UnpairOutcome.Removed => $"{name}와 연결을 끊었습니다 · 서버를 골라 페어링하면 다시 연결됩니다",
-            UnpairOutcome.Outdated => $"이 PC에서 {name}의 연결을 지웠습니다 · 예전 서버라 서버 목록에는 남아 있습니다 (Mac에서 pair --remove)",
-            _ => $"{name}에 닿지 못해 이 PC에서만 연결을 지웠습니다 · 서버 목록에서 지우려면 Mac에서 pair --remove",
+            UnpairOutcome.Outdated => $"{dictation.Conventions.ThisDevice}에서 {name}의 연결을 지웠습니다 · 예전 서버라 서버 목록에는 남아 있습니다 (Mac에서 pair --remove)",
+            _ => $"{name}에 닿지 못해 {dictation.Conventions.ThisDevice}에서만 연결을 지웠습니다 · 서버 목록에서 지우려면 Mac에서 pair --remove",
         };
         refreshModelLock();
         RenderServerList();
@@ -254,7 +295,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         }
         // 기억이 지워졌으면 서버가 이 PC의 연결을 끊은 것: 페어링으로 넘어간다
         SearchHint = new Hint(hadToken && settings.Server.Remembered is null
-            ? "서버에서 이 PC의 연결이 해제돼 다시 페어링해야 합니다" : "", HintTone.Normal);
+            ? $"서버에서 {dictation.Conventions.ThisDevice}의 연결이 해제돼 다시 페어링해야 합니다" : "", HintTone.Normal);
         return false;
     }
 

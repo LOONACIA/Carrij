@@ -258,7 +258,7 @@
                         Description="{Binding Server.Description}" IsExpandable="{Binding Server.CanExpand}"
                         IsExpanded="{Binding Server.IsExpanded, Mode=TwoWay}">
                         <ComboBox x:Name="ServerKindCombo" SelectedIndex="{Binding Server.ServerKindIndex, Mode=TwoWay}" MinWidth="140">
-                            <ComboBoxItem Content="이 PC" />
+                            <ComboBoxItem Content="{Binding Server.DeviceName}" />
                             <ComboBoxItem Content="원격 서버" />
                         </ComboBox>
                         <ui:SettingExpander.Rows>
@@ -266,10 +266,11 @@
                     <!-- "이 PC"를 골랐는데 모델이 없으면: 크기를 보이고 받을지 묻는다 -->
                     <Border x:Name="LocalConfirm" IsVisible="{Binding Server.WantLocal}" Padding="52,14,18,16">
                         <DockPanel>
+                            <ui:HintLine Hint="{Binding Server.LocalServerHint}" DockPanel.Dock="Bottom" Margin="0,10,0,0" />
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                                 <!-- 받을 모델 (이 PC). 원격을 쓰는 동안 아래 모델 칸은 원격 서버의 모델이라 여기서 고른다 -->
                                 <Border Classes="SegmentGroup" VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <StackPanel x:Name="LocalModelSegments" ui:Segments.Value="{Binding Server.SelectedLocalModel, Mode=TwoWay}" Orientation="Horizontal" AutomationProperties.Name="이 PC에 받을 모델">
+                                    <StackPanel x:Name="LocalModelSegments" ui:Segments.Value="{Binding Server.SelectedLocalModel, Mode=TwoWay}" Orientation="Horizontal" AutomationProperties.Name="{Binding Server.LocalModelName}">
                                         <RadioButton Classes="Segment" Tag="2.0" Content="2.0" />
                                         <RadioButton Classes="Segment" Tag="nano" Content="nano" />
                                     </StackPanel>
@@ -285,7 +286,7 @@
                         <!-- 새로 설치: 비밀값이 든 설치 명령을 복사해 Mac에 붙여 넣으면 설치하고 저절로 페어링 (코드 입력 없음).
                              이미 설치한 서버는 아래 목록에서 "연결" → 그 화면에도 짧은 명령이 보인다 -->
                         <ui:SettingCard x:Name="InviteRow" IsVisible="{Binding Server.Invite.InviteRowVisible}" Classes="InnerRow" Header="Mac에 새로 설치"
-                                        Description="Mac 터미널에 붙여 넣으면 서버를 설치하고 이 PC와 연결합니다. 이미 설치한 서버는 아래 목록에서 고르세요.">
+                                        Description="{Binding Server.InstallDescription}">
                             <StackPanel Orientation="Horizontal">
                                 <Border Classes="SegmentGroup" VerticalAlignment="Center" Margin="0,0,12,0"
                                         ToolTip.Tip="서버가 쓸 모델. 연결한 뒤 모델 칸에서도 바꿀 수 있습니다">
@@ -304,7 +305,7 @@
                             <StackPanel>
                                 <TextBlock FontFamily="{StaticResource Serif}" FontSize="16" Text="Mac 터미널에 붙여 넣으세요" />
                                 <TextBlock Classes="Caption" Margin="0,4,0,0" TextWrapping="Wrap"
-                                           Text="명령을 복사했습니다. 명령이 끝나면 이 PC가 서버를 찾아 저절로 연결합니다. 설정 창은 닫아도 됩니다." />
+                                           Text="{Binding Server.CopiedDescription}" />
                                 <DockPanel Margin="0,12,0,0">
                                     <Button x:Name="CopyInstallButton" Command="{Binding Server.Invite.CopyInstallCommand}" Classes="InkButton" DockPanel.Dock="Right" Content="복사"
                                             MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
@@ -314,7 +315,7 @@
                                                  AutomationProperties.Name="설치·연결 명령" />
                                     </Border>
                                 </DockPanel>
-                                <TextBlock Classes="Caption" Margin="0,12,0,0" Text="이미 설치한 서버에 이 PC만 연결할 때는 더 짧게:" />
+                                <TextBlock Classes="Caption" Margin="0,12,0,0" Text="{Binding Server.PairDescription}" />
                                 <DockPanel Margin="0,6,0,0">
                                     <Button x:Name="CopyPairButton" Command="{Binding Server.Invite.CopyPairCommand}" Classes="InkButton" DockPanel.Dock="Right" Content="복사"
                                             MinWidth="60" Margin="10,0,0,0" VerticalAlignment="Top"
@@ -566,7 +567,7 @@
                                             Description="받아쓰기가 멈추면 서버를 다시 띄우거나 로그를 봅니다">
                                 <StackPanel Orientation="Horizontal">
                                     <Button x:Name="RestartServerButton" IsEnabled="{Binding Server.RestartEnabled}" Classes="InkButton" Content="서버 다시 시작"
-                                            AutomationProperties.HelpText="이 PC에서 실행하는 음성 인식 서버를 껐다 켭니다"
+                                            AutomationProperties.HelpText="{Binding Server.RestartHelp}"
                                         Command="{Binding Advanced.RestartServerCommand}" />
                                     <Button x:Name="OpenLogsButton" Classes="InkButton" Content="로그 폴더" Margin="8,0,0,0"
                                         Command="{Binding Advanced.OpenLogsCommand}" />

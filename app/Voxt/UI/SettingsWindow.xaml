@@ -544,6 +544,7 @@
                     <!-- "이 PC"를 골랐는데 모델이 없으면: 크기를 보이고 받을지 묻는다 -->
                     <Border x:Name="LocalConfirm" Visibility="{Binding Server.WantLocal, Converter={StaticResource BoolVisibility}}" Padding="52,14,18,16">
                         <DockPanel>
+                            <TextBlock x:Name="LocalServerHint" Style="{StaticResource Caption}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" DockPanel.Dock="Bottom" Margin="0,10,0,0" />
                             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                                 <!-- 받을 모델 (이 PC). 원격을 쓰는 동안 아래 모델 칸은 원격 서버의 모델이라 여기서 고른다 -->
                                 <Border Style="{StaticResource SegmentGroup}" VerticalAlignment="Center" Margin="0,0,12,0">

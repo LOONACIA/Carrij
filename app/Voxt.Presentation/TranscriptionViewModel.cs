@@ -156,7 +156,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
             SegmentsEnabled = reason is null;
             Description = reason ?? Settings.Server.Model.ToLowerInvariant() switch
             {
-                "2.0" => "정확합니다. 이 PC의 CPU가 넉넉하면 이쪽",
+                "2.0" => $"정확합니다. {dictation.Conventions.ThisDevice}의 CPU가 넉넉하면 이쪽",
                 "nano" => "가볍고 빠릅니다. 노트북이면 이쪽",
                 _ => $"설정 파일의 값을 씁니다: {Settings.Server.Model}",
             };

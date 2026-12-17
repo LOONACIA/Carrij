@@ -99,6 +99,7 @@ internal partial class SettingsWindow : Window, IDialogs
 
     private void OnServerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(Server.LocalServerHint)) DrawHint(LocalServerHint, Server.LocalServerHint);
         if (e.PropertyName == nameof(Server.ErrorHint)) DrawHint(ServerErrorHint, Server.ErrorHint);
         if (e.PropertyName == nameof(Server.StatusState)) DrawServerStatus();
     }
@@ -120,7 +121,7 @@ internal partial class SettingsWindow : Window, IDialogs
     /// 안내 줄에 글을 쓴다. 경고·오류는 색만이 아니라 앞에 아이콘을 붙여 구분한다
     /// (빨강은 고른 것·녹음에도 쓰이므로 색만으로는 오류인지 알기 어렵다).
     /// </summary>
-    private void DrawHint(TextBlock hint, Hint value)
+    internal static void DrawHint(TextBlock hint, Hint value)
     {
         var text = value.Text;
         var tone = value.Tone;
@@ -136,7 +137,7 @@ internal partial class SettingsWindow : Window, IDialogs
         hint.Inlines.Clear();
         hint.Inlines.Add(new System.Windows.Documents.Run(tone == HintTone.Error ? "\uE783" : "\uE7BA")
         {
-            FontFamily = (System.Windows.Media.FontFamily)FindResource("Icons"),
+            FontFamily = (System.Windows.Media.FontFamily)hint.FindResource("Icons"),
             BaselineAlignment = BaselineAlignment.Center,
         });
         hint.Inlines.Add(new System.Windows.Documents.Run("  " + text));

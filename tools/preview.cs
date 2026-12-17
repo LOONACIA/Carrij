@@ -7,11 +7,12 @@
 //
 // 장면 (생략하면 전부):
 //   local    설정 창, 이 PC 서버. 세부 조정과 고급을 펼쳐 맨 아래까지 (받은 모델 목록, 지우기 확인)
-//   remote   설정 창, 원격 서버에 연결해 둔 상태(모델 칸에서 서버의 모델을 고름). 서버 카드를 펼친 모습, 유형 칸에서 "이 PC"를 고른 받기 확인, "연결 끊기" 확인
+//   remote   설정 창, 원격 서버에 연결해 둔 상태(모델 칸에서 서버의 모델을 고름). 서버 카드를 펼친 모습, 유형 칸에서 "이 PC"를 고른 받기 확인,
+//            이 컴퓨터에서 voxt 서버가 이미 돌고 있을 때의 안내(local-server), "연결 끊기" 확인
 //   pending  "원격 서버"를 골랐지만 아직 페어링하지 않은 상태, "명령 복사"를 누른 뒤(명령 두 줄과 남은 시간),
 //            찾은 서버에서 "연결"을 누른 뒤(짧은 명령과 코드 칸)
 //   status   설정 창 맨 위 카드의 서버 상태: 이 PC 서버가 모델을 받는 중, 준비됨, 오류
-//   choose   처음 실행에 이 PC에 모델이 없을 때: "어디서 받아쓸까요?" 대화 상자(이 PC를 고른 뒤 모델 고르기)와 어둡게 덮인 설정 창, 고르지 않은 설정 창, 서버 카드의 받기 확인,
+//   choose   처음 실행에 이 PC에 모델이 없을 때: "어디서 받아쓸까요?" 대화 상자(이 컴퓨터가 이미 서버일 때의 안내, 이 PC를 고른 뒤 모델 고르기)와 어둡게 덮인 설정 창, 고르지 않은 설정 창, 서버 카드의 받기 확인,
 //            받는 중의 "그만 받기", 받다가 오류면 "다시 시도"
 //   update   새 버전: 맨 위 카드의 알림 줄(나옴·받는 중)과 고급의 "버전" 줄
 //   icon     exe·설치 파일 아이콘 voxt.ico(16~256px, 트레이 아이콘과 같은 그림)와 확인용 PNG.
@@ -167,6 +168,10 @@ public static class Program
                         vm.Server.ServerKindIndex = 0;
                         await Settle();
                         Snap(page, File("local"));
+                        // 이 컴퓨터에서 voxt 서버가 이미 돌고 있음을 찾은 뒤: 원격으로 연결하라는 안내 (가짜 찾기 결과)
+                        vm.Server.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer("맥미니._voxt._tcp.local", "맥미니", null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
+                        await Settle();
+                        Snap(page, File("local-server"));
                         vm.Server.HandleEscape();
                         await Settle();
                         // "연결 끊기"를 한 번 누른 뒤: 한 번 더 눌러 확인
@@ -230,6 +235,11 @@ public static class Program
                         dialog.Show();
                         await Settle();
                         Snap((FrameworkElement)dialog.FindName("Root"), File("dialog"), w.Background);
+                        // 이 컴퓨터에서 voxt 서버가 이미 돌고 있음을 찾은 뒤 (가짜 찾기 결과)
+                        choice.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer("맥미니._voxt._tcp.local", "맥미니", null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
+                        await Settle();
+                        Snap((FrameworkElement)dialog.FindName("Root"), File("dialog-local-server"), w.Background);
+                        choice.LocalServerHint = Hint.Empty;
                         choice.ChooseLocalCommand.Execute(null); // "이 PC에서"를 누른 뒤: 받을 모델 고르기
                         await Settle();
                         Snap((FrameworkElement)dialog.FindName("Root"), File("dialog-model"), w.Background);

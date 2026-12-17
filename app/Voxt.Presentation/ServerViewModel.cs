@@ -44,6 +44,15 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
         Invite.Dispose();
     }
 
+    public string DeviceName => dictation.Conventions.ThisDevice;
+    public string LocalModelName => $"{dictation.Conventions.ThisDevice}에 받을 모델";
+    public string InstallDescription => $"Mac 터미널에 붙여 넣으면 서버를 설치하고 {dictation.Conventions.WithThisDevice} 연결합니다. 이미 설치한 서버는 아래 목록에서 고르세요.";
+    public string CopiedDescription => $"명령을 복사했습니다. 명령이 끝나면 {dictation.Conventions.ThisDeviceSubject} 서버를 찾아 저절로 연결합니다. 설정 창은 닫아도 됩니다.";
+    public string PairDescription => $"이미 설치한 서버에 {dictation.Conventions.ThisDevice}만 연결할 때는 더 짧게:";
+    public string RestartHelp => $"{dictation.Conventions.ThisDevice}에서 실행하는 음성 인식 서버를 껐다 켭니다";
+
+    [ObservableProperty] private Hint _localServerHint = Hint.Empty;
+
     public bool WantRemote { get; set; }
     public string? ServerNotice { get; set; }
     [ObservableProperty] private bool _wantLocal;
@@ -70,6 +79,16 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     private string? _errorText;
     public bool ErrorVisible => !string.IsNullOrEmpty(ErrorText);
     [ObservableProperty] private Hint _errorHint = Hint.Empty;
+
+    partial void OnWantLocalChanged(bool value)
+    {
+        if (value) _ = Search.FindLocalAsync(hint => LocalServerHint = hint);
+        else
+        {
+            Search.StopLocalSearch();
+            LocalServerHint = Hint.Empty;
+        }
+    }
 
     partial void OnErrorTextChanged(string? value) =>
         ErrorHint = value is null ? Hint.Empty : new Hint(value, HintTone.Error);
@@ -141,11 +160,11 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
         int index = WantLocal ? 0 : showRemote ? 1 : off ? -1 : 0;
         SetProperty(ref _serverKindIndex, index, nameof(ServerKindIndex));
         Description = ServerNotice
-            ?? (WantLocal ? "모델을 받으면 이 PC에서 실행합니다"
+            ?? (WantLocal ? $"모델을 받으면 {dictation.Conventions.ThisDevice}에서 실행합니다"
                 : remote ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
-                : WantRemote ? (off ? "서버를 골라 페어링하면 연결됩니다" : "페어링하면 바뀝니다 · 지금은 이 PC에서 실행")
-                : off ? "아직 고르지 않았습니다 · 이 PC 또는 원격 서버"
-                : "이 PC에서 모델을 실행합니다");
+                : WantRemote ? (off ? "서버를 골라 페어링하면 연결됩니다" : $"페어링하면 바뀝니다 · 지금은 {dictation.Conventions.ThisDevice}에서 실행")
+                : off ? $"아직 고르지 않았습니다 · {dictation.Conventions.ThisDevice} 또는 원격 서버"
+                : $"{dictation.Conventions.ThisDevice}에서 모델을 실행합니다");
         // 이 PC면 펼칠 것이 없다 (▾를 숨기고 접는다 → 찾기도 멈춘다). 받을지 묻는 동안만 그 줄을 펼친다
         CanExpand = showRemote || WantLocal;
         PickerVisible = showRemote;
@@ -292,14 +311,16 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     public ServerChoice PromptServerChoice(IDialogs dialogs)
     {
         if (!ServerOff || WantRemote || WantLocal || _choiceDialog is not null) return ServerChoice.None;
-        var dialog = _choiceDialog = new ServerChoiceViewModel(SettingsStore.RecommendedLocalModel());
+        var dialog = _choiceDialog = new ServerChoiceViewModel(SettingsStore.RecommendedLocalModel(), dictation.Conventions);
         try
         {
+            _ = Search.FindLocalAsync(hint => dialog.LocalServerHint = hint);
             _ = FillModelSizesAsync(dialog);
             dialogs.ShowServerChoice(dialog);
         }
         finally
         {
+            Search.StopLocalSearch();
             _choiceDialog = null;
         }
         switch (dialog.Choice)
@@ -342,8 +363,8 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
         bool ready = known && m is { Ready: true };
         SetProperty(ref _selectedLocalModel, model, nameof(SelectedLocalModel));
         LocalConfirmText = ready
-            ? $"모델 {model}이 이미 이 PC에 있습니다."
-            : $"이 PC에서 받아쓰려면 모델 {model}을 받아야 합니다 ({size}). 받는 동안은 받아쓸 수 없습니다.";
+            ? $"모델 {model}이 이미 {dictation.Conventions.ThisDevice}에 있습니다."
+            : $"{dictation.Conventions.ThisDevice}에서 받아쓰려면 모델 {model}을 받아야 합니다 ({size}). 받는 동안은 받아쓸 수 없습니다.";
         LocalConfirmLabel = ready ? "시작" : "받기";
     }
 

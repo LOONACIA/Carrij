@@ -5,6 +5,16 @@ namespace Voxt.Tests;
 
 public class ServerDiscoveryTests
 {
+    [Fact]
+    public void Local_server_matches_any_non_loopback_address_regardless_of_scope()
+    {
+        IPAddress[] local = [IPAddress.Loopback, IPAddress.IPv6Loopback,
+            IPAddress.Parse("192.168.1.8"), IPAddress.Parse("fe80::123%4")];
+        Assert.True(ServerDiscovery.IsLocalServer([IPAddress.Parse("10.1.1.1"), IPAddress.Parse("192.168.1.8")], local));
+        Assert.True(ServerDiscovery.IsLocalServer([IPAddress.Parse("fe80::123%9")], local));
+        Assert.False(ServerDiscovery.IsLocalServer([IPAddress.Loopback, IPAddress.IPv6Loopback, IPAddress.Parse("fe80::124%4")], local));
+    }
+
     [Theory]
     [InlineData("맥미니._voxt._tcp.local", "맥미니")]
     [InlineData("맥미니 (2)._voxt._tcp.local.", "맥미니 (2)")]

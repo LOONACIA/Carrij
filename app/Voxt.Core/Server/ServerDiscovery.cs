@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
 namespace Voxt.Server;
@@ -8,6 +9,7 @@ namespace Voxt.Server;
 public sealed record DiscoveredServer(string Instance, string Name, string? Id, IPAddress Address, int Port,
     string? Model, string? Version)
 {
+    public bool IsLocal { get; init; }
     public Uri BaseUri => new($"http://{Address}:{Port}/");
 }
 
@@ -16,6 +18,26 @@ public sealed record DiscoveredServer(string Instance, string Name, string? Id, 
 /// </summary>
 public sealed class ServerDiscovery(IServerBrowser browser)
 {
+    internal Func<IPAddress[]> LocalAddresses { get; init; } = ReadLocalAddresses;
+
+    private static IPAddress[] ReadLocalAddresses()
+    {
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses)
+                .Select(a => a.Address).ToArray();
+        }
+        catch (NetworkInformationException)
+        {
+            return []; // 안내를 못 해도 원격 서버 찾기는 계속한다
+        }
+    }
+
+    internal static bool IsLocalServer(IReadOnlyList<IPAddress> advertised, IReadOnlyList<IPAddress> local) =>
+        advertised.Any(a => !IPAddress.IsLoopback(a) &&
+            local.Any(b => a.GetAddressBytes().AsSpan().SequenceEqual(b.GetAddressBytes())));
+
     public const string ServiceType = "_voxt._tcp.local";
 
     /// <summary>원격 서버(<c>--remote</c>)의 기본 포트.</summary>
@@ -47,6 +69,7 @@ public sealed class ServerDiscovery(IServerBrowser browser)
     public async Task<IReadOnlyList<DiscoveredServer>> BrowseAsync(TimeSpan duration, Action<DiscoveredServer>? found,
         CancellationToken ct)
     {
+        var local = new Lazy<IPAddress[]>(LocalAddresses);
         var results = new ConcurrentDictionary<string, DiscoveredServer>(StringComparer.OrdinalIgnoreCase);
         var resolving = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         var pending = new List<Task>();
@@ -65,7 +88,7 @@ public sealed class ServerDiscovery(IServerBrowser browser)
 
         void OnInstance(string instance, ServiceInstance? info)
         {
-            if (info is not null && ToServer(instance, info) is { } server)
+            if (info is not null && ToServer(instance, info, local.Value) is { } server)
             {
                 Add(server);
                 return;
@@ -121,10 +144,10 @@ public sealed class ServerDiscovery(IServerBrowser browser)
     public async Task<DiscoveredServer?> ResolveAsync(string instance, TimeSpan timeout, CancellationToken ct)
     {
         var info = await browser.ResolveAsync(instance, timeout, ct);
-        return info is null ? null : ToServer(instance, info);
+        return info is null ? null : ToServer(instance, info, LocalAddresses());
     }
 
-    internal static DiscoveredServer? ToServer(string instance, ServiceInstance info)
+    internal static DiscoveredServer? ToServer(string instance, ServiceInstance info, IPAddress[]? local = null)
     {
         var address = PickAddress(info.Addresses);
         if (address is null || info.Port == 0) return null;
@@ -132,7 +155,7 @@ public sealed class ServerDiscovery(IServerBrowser browser)
         info.Properties.TryGetValue("model", out var model);
         info.Properties.TryGetValue("v", out var version);
         return new DiscoveredServer(instance, InstanceLabel(instance), NullIfEmpty(id), address, info.Port,
-            NullIfEmpty(model), NullIfEmpty(version));
+            NullIfEmpty(model), NullIfEmpty(version)) { IsLocal = IsLocalServer(info.Addresses, local ?? []) };
     }
 
     /// <summary>
