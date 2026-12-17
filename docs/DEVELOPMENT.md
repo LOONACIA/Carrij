@@ -41,7 +41,7 @@ open out/mac/voxt.app          # 메뉴 막대에 아이콘이 생긴다
 ## 테스트
 
 ```powershell
-dotnet test                         # 저장소 루트에서: 앱과 서버 테스트 모두 (voxt.slnx)
+dotnet test                         # 저장소 루트에서: 앱과 서버 테스트 모두 (voxt.slnx. macOS에서는 Voxt.Windows.Tests를 빼고 돈다)
 dotnet test tests/Voxt.Core.Tests   # 로직·ViewModel 테스트만 (macOS에서도)
 dotnet test tests/Voxt.Server.Tests # 서버
 dotnet test tests/Voxt.Mac.Tests    # macOS 구현: 서버 프로세스 트리 정리, 보조키 판정 (macOS에서)
