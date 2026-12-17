@@ -98,6 +98,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - `app/Voxt.Presentation` (net10.0, CommunityToolkit.Mvvm): 설정 창의 ViewModel. 무엇을 보일지(글, 쓸 수 있는지, 안내 줄)와 사용자가 바꾼 값을 적용하는 일
   - `app/Voxt.Windows` (net10.0-windows, WPF·WinForms 없음): 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기·클립보드, Job 객체, dnsapi, 자동 실행, 경로). WPF 앱과 Avalonia Windows 앱이 같이 쓴다
   - `app/Voxt` (net10.0-windows, WPF): 화면(XAML, 그리기만 하는 코드 비하인드), 트레이, 조립(`App`). Avalonia Windows 앱으로 바꾸면 지운다
+  - `app/Voxt.WinApp` (net10.0-windows, Avalonia, 실행 파일 `voxt-next`): Voxt.Ui와 Voxt.Windows의 조립(`WinApp`), 알림 영역 아이콘, 오버레이 창의 Windows 설정. WPF 앱을 대신할 Windows 앱 (Windows 확인을 통과하면 실행 파일 이름을 `voxt`로 바꾸고 WPF 앱을 지운다)
   - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 색·글꼴·아이콘·공용 컨트롤). WPF의 종이·타자기 화면을 옮기지 않고 새로 디자인했다: 중립 바탕에 흰(어두운 테마는 그래파이트) 둥근 카드, 빨강은 녹음·켜짐·주요 단추에만, 포커스 테두리는 파랑, 오버레이는 테마와 관계없이 어두운 캡슐. 같은 ViewModel에 바인딩한다. 지금은 macOS 앱이 쓰고, Windows는 Windows 확인(내레이터·UI 자동화 트리, 포커스, 트레이)을 통과하면 WPF에서 바꾼다
   - `app/Voxt.Mac` (net10.0, macOS): 포트의 macOS 구현 — 경로(`~/Library/Application Support/voxt`, 로그 `~/Library/Logs/voxt`), 자동 실행(LaunchAgent), 서버 프로세스, mDNS(dns_sd), 마이크 목록·녹음(CoreAudio·AudioQueue), 붙여넣기(NSPasteboard + ⌘V), 키보드 훅(CGEventTap). 외부 바인딩 패키지 없이 P/Invoke로
   - `app/Voxt.MacApp` (macOS 앱, 실행 파일 `voxt`): Voxt.Ui와 Voxt.Mac의 조립(`MacApp`), 메뉴 막대, 오버레이 창의 macOS 설정. 앱 번들은 `tools/mac-app.sh`
@@ -116,6 +117,11 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - 오버레이: 클릭 통과, 앱이 비활성이어도 숨지 않음, 모든 데스크톱 공간·전체 화면 앱 위. 키보드 포커스가 있는 창의 화면(`NSScreen.mainScreen`)에 띄운다
   - 마이크 권한: 처음 녹음할 때 macOS가 묻고, 그 녹음은 시작하지 않는다 ("허용한 뒤 다시 눌러 주세요")
   - 업데이트: 아직 없음 (Velopack 배포는 Windows만)
+- Avalonia Windows 앱 (`Voxt.WinApp`): WPF 앱과 같은 일을 같은 방식으로 (단일 실행 뮤텍스와 설정 창 열기 이벤트는 이름까지 같아 둘을 함께 띄울 수 없다, 절전·세션 이벤트, Velopack 진입점). 다른 점:
+  - 트레이: `Shell_NotifyIcon`을 직접 쓴다. 아이콘을 누르면 운영체제 기본 메뉴(설정·종료), 두 번 누르면 설정 창(두 번 누르기를 기다렸다가 메뉴를 띄움), 마우스를 올리면 지금 상태, 알림은 풍선(누르면 설정 창). 키보드로 아이콘을 고르고 Enter·메뉴 키로도 메뉴. 탐색기가 다시 시작되면 아이콘을 다시 단다. 아이콘 그림은 `voxt.ico`(WPF 앱과 같은 그림)
+  - 오버레이: `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT`에 `WS_EX_LAYERED`를 더한다 (WPF 투명 창은 원래 layered라 클릭이 통과했다). Avalonia는 창을 보일 때마다 확장 스타일을 처음부터 다시 계산하므로 `Win32Properties.AddWindowStylesCallback`으로 그 계산에 더하고, 첫 표시 전(생성자)에도 바로 적용한다. DirectComposition 창(`WS_EX_NOREDIRECTIONBITMAP`)에는 `SetLayeredWindowAttributes`를 부르지 않는다. 모니터 고르기는 WPF와 같은 규칙
+  - 설정 창의 제목 표시줄은 Avalonia의 확장 클라이언트 영역(머리줄이 제목 표시줄 역할: 끌기·두 번 눌러 최대화). 테두리만 있는 창에는 시스템 메뉴가 빠지므로 `WS_SYSMENU`를 더해 Alt+Space를 살린다
+  - 트레이 메뉴는 떠 있는 동안이나 닫힌 직후(300ms)에는 다시 열지 않는다 (Enter는 선택 알림을 두 번 보내고, 메뉴를 닫으려고 아이콘을 누르면 다시 열리므로)
 - 시간을 재는 일(설정 쓰기 모으기, 마이크 테스트 30초, 단축키 입력 10초, 오버레이 저절로 숨기기 등)은 `TimeProvider`의 타이머로 한다 (테스트에서 시간을 돌릴 수 있게)
 
 #### 서버 프로세스 관리

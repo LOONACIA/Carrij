@@ -35,6 +35,15 @@ open out/mac/voxt.app          # 메뉴 막대에 아이콘이 생긴다
 - 데이터는 `~/Library/Application Support/voxt`, 로그는 `~/Library/Logs/voxt`
 - 단축키와 붙여넣기에는 손쉬운 사용 권한, 녹음에는 마이크 권한이 필요하다. 번들을 다시 만들면 서명이 바뀌어 macOS가 권한을 다시 물을 수 있다 (시스템 설정에서 voxt를 지우고 다시 허용)
 
+Avalonia Windows 앱 (WPF 앱을 대신할 것, Windows에서):
+
+```powershell
+dotnet build app/Voxt.WinApp -c Release
+.\app\Voxt.WinApp\bin\Release\net10.0-windows\voxt-next.exe
+```
+
+WPF 앱과 데이터 폴더·단일 실행 이름을 같이 쓰므로 하나만 뜬다 (WPF 앱을 끄고 실행).
+
 ## 테스트
 
 ```powershell

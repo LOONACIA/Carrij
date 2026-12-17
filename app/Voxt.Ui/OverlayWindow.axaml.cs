@@ -11,7 +11,10 @@ namespace Voxt.Ui;
 
 public interface IOverlayPlatform
 {
-    /// <summary>처음 표시한 창이 활성화되지 않고 클릭을 통과시키도록 설정한다.</summary>
+    /// <summary>
+    /// 창이 활성화되지 않고 클릭을 통과시키도록 설정한다. 처음 보이기 전(생성자)과 보일 때마다 부른다
+    /// (Windows의 Avalonia는 창을 보일 때마다 확장 스타일을 다시 계산하므로 여러 번 불려도 되게 만든다).
+    /// </summary>
     void ConfigureWindow(Window window);
     Screen? PickScreen(Screens screens);
 }
@@ -72,13 +75,8 @@ public partial class OverlayWindow : Window, IOverlayView
         }
         SizeChanged += (_, _) => ScheduleReposition();
         ScalingChanged += (_, _) => ScheduleReposition();
-        Opened += ConfigureOnce;
-    }
-
-    private void ConfigureOnce(object? sender, EventArgs e)
-    {
-        Opened -= ConfigureOnce;
         _platform?.ConfigureWindow(this);
+        Opened += (_, _) => _platform?.ConfigureWindow(this);
     }
 
     void IOverlayView.Show(OverlayLook look)
