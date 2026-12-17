@@ -101,6 +101,8 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - 운영체제가 하는 일은 Core의 포트(`Ports/`의 인터페이스)로만 부른다: UI 스레드로 넘기기, 데이터 경로, 오버레이, 트레이 상태, 녹음기와 마이크 목록, 붙여넣기, 키보드 훅, 서버 프로세스 띄우기, mDNS 찾기, 자동 실행, 파일 열기. 설정 창만 쓰는 클립보드 복사와 대화 상자는 Presentation의 포트
 - 오버레이는 무엇을 보일지(그림, 음량 눈금, 저절로 숨기기)를 Core의 `OverlayPresenter`가 정하고, 창은 그리기 포트 `IOverlayView`만 구현한다 (색, 애니메이션, 자리 잡기, 포커스를 뺏지 않는 창)
 - 설정 창 ViewModel은 `SettingsViewModel.Create(VoxtApp, SettingsPlatform)`로 만든다. 앱이 따로 주는 것은 자동 실행·파일 열기·클립보드·녹음기·업데이트 적용뿐이다
+- 운영체제마다 다른 표시와 제한은 `PlatformConventions`(Windows·macOS)로: 단축키 보조키의 화면 이름(macOS는 Control·Command·Option), 운영체제가 쓰는 조합, 기본 마이크 이름, 자동 실행 알림, 서버 폴더 안내. 앱이 `VoxtPlatform.Conventions`로 넘긴다 (없으면 Windows)
+- 키는 운영체제와 관계없이 Windows 가상 키 코드를 voxt 키 코드로 쓴다. macOS 키보드 훅은 `MacKeyCodes`로 바꿔 상태 머신에 넘긴다. 설정 파일의 단축키 이름은 표준 이름(`Ctrl`·`Win`·`Alt`·`Shift`, macOS에서 Win = Command, Alt = Option)이고, 별칭 `Cmd`·`Command`·`Option`·`Opt`도 읽는다
 - Windows에 남긴 결정: 트레이 메뉴(설정·종료, 누른 자리에 열기)는 알림 영역에 묶여 있고 macOS는 메뉴 막대로 다르게 만든다. 단일 실행·설정 창 열기 신호·절전 이벤트는 운영체제 기능이다
 - 시간을 재는 일(설정 쓰기 모으기, 마이크 테스트 30초, 단축키 입력 10초, 오버레이 저절로 숨기기 등)은 `TimeProvider`의 타이머로 한다 (테스트에서 시간을 돌릴 수 있게)
 
