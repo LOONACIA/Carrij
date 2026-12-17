@@ -7,7 +7,7 @@
 //
 // 장면 (생략하면 전부):
 //   local    설정 창, 이 PC 서버. 세부 조정과 고급을 펼쳐 맨 아래까지 (받은 모델 목록, 지우기 확인)
-//   remote   설정 창, 원격 서버에 연결해 둔 상태(모델 칸에서 서버의 모델을 고름). 서버 카드를 펼친 모습과 "연결 끊기" 확인
+//   remote   설정 창, 원격 서버에 연결해 둔 상태(모델 칸에서 서버의 모델을 고름). 서버 카드를 펼친 모습, 유형 칸에서 "이 PC"를 고른 받기 확인, "연결 끊기" 확인
 //   pending  "원격 서버"를 골랐지만 아직 페어링하지 않은 상태, "명령 복사"를 누른 뒤(명령 두 줄과 남은 시간),
 //            찾은 서버에서 "연결"을 누른 뒤(짧은 명령과 코드 칸)
 //   status   설정 창 맨 위 카드의 서버 상태: 이 PC 서버가 모델을 받는 중, 준비됨, 오류
@@ -163,6 +163,12 @@ public static class Program
                         vm.Server.IsExpanded = true;
                         await Settle();
                         Snap(page, File("expanded"));
+                        // 유형 칸에서 "이 PC"를 고름 → 받기 확인 (서버 목록 대신). Esc로 원격 그대로
+                        vm.Server.ServerKindIndex = 0;
+                        await Settle();
+                        Snap(page, File("local"));
+                        vm.Server.HandleEscape();
+                        await Settle();
                         // "연결 끊기"를 한 번 누른 뒤: 한 번 더 눌러 확인
                         vm.Server.Search.Items.Single().ConnectCommand.Execute(null);
                         await Settle();

@@ -70,7 +70,11 @@ public class RecordingLockTests
             Assert.False(settings.Server.RunLocal);
         }
 
-        // 원격 → 이 PC: 받기 확인 줄의 "받기"/"시작"이 실제로 서버를 바꾸는 곳
+        // 원격 → 이 PC: 유형 칸에서 고르면 모델이 있어 바로 바꾸려 하고, 받기 확인 줄의 "받기"/"시작"도 서버를 바꾸는 곳
+        vm.Server.ServerKindIndex = 0;
+        AssertRemote();
+        Assert.False(string.IsNullOrWhiteSpace(vm.Server.ServerNotice));
+        vm.Server.ServerNotice = null;
         vm.Server.ConfirmLocalCommand.Execute(null);
         AssertRemote();
         Assert.False(string.IsNullOrWhiteSpace(vm.Server.ServerNotice));

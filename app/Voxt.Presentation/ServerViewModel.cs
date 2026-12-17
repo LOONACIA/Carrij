@@ -134,15 +134,16 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
         bool remote = dictation.IsRemote;
         bool off = ServerOff;
         if (remote) WantRemote = false; // 페어링이 끝나 실제로 원격이 됨
-        if (!off) WantLocal = false;    // 받기로 해서 이 PC에서 돌거나, 원격이 됨
-        bool showRemote = remote || WantRemote;
+        // 받기로 해서 이 PC에서 돌거나, 묻는 사이 다른 원격 서버에 연결됨. 쓰던 원격 서버에서 "이 PC"를 고른 것은 받을지 묻는 동안 그대로 둔다
+        if (WantLocal && (!remote && !off || remote && RemoteKey != _wantLocalFrom)) WantLocal = false;
+        bool showRemote = !WantLocal && (remote || WantRemote);
         // 표시만 맞출 때는 사용자가 고른 것처럼 서버를 바꾸지 않는다.
         int index = WantLocal ? 0 : showRemote ? 1 : off ? -1 : 0;
         SetProperty(ref _serverKindIndex, index, nameof(ServerKindIndex));
         Description = ServerNotice
-            ?? (remote ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
+            ?? (WantLocal ? "모델을 받으면 이 PC에서 실행합니다"
+                : remote ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
                 : WantRemote ? (off ? "서버를 골라 페어링하면 연결됩니다" : "페어링하면 바뀝니다 · 지금은 이 PC에서 실행")
-                : WantLocal ? "모델을 받으면 이 PC에서 실행합니다"
                 : off ? "아직 고르지 않았습니다 · 이 PC 또는 원격 서버"
                 : "이 PC에서 모델을 실행합니다");
         // 이 PC면 펼칠 것이 없다 (▾를 숨기고 접는다 → 찾기도 멈춘다). 받을지 묻는 동안만 그 줄을 펼친다
@@ -212,6 +213,7 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     /// </summary>
     private async void BeginLocal()
     {
+        _wantLocalFrom = dictation.IsRemote ? RemoteKey : null;
         WantLocal = true;
         CanExpand = true;
         IsExpanded = true;
@@ -220,6 +222,10 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
         if (!WantLocal) return; // 그사이 취소했다
         if (model is { Ready: true }) ConfirmLocal();
     }
+
+    /// <summary>"이 PC"를 고를 때 쓰던 원격 서버 (받을지 묻는 사이 다른 서버에 연결됐는지 보려고).</summary>
+    private string? _wantLocalFrom;
+    private string? RemoteKey => Settings.Server.Id ?? Settings.Server.Url;
 
     /// <summary>이 PC에서 서버를 띄운다 (모델이 없으면 받기 시작). 원격 서버 연결(토큰·ID)은 지운다.</summary>
     [RelayCommand]
