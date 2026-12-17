@@ -327,6 +327,13 @@ voxt/
   - `GET /v1/models` → `{current, choices, models: [{model, bytes, in_use}]}` (받아 둔·받다 만 모델과 크기). `DELETE /v1/models/{model}` → `{model, deleted}`, 지금 쓰는 모델은 409 `model_in_use`. 둘 다 토큰 필요
   - 옛 서버에는 없어 404: 앱은 "예전 버전, 서버를 업데이트하세요"로 보인다. 옛 앱은 이 경로를 부르지 않는다
   - 명령줄: `voxt-server set-model <모델>`(다음 시작부터, 한 줄 설치의 `VOXT_MODEL`이 부른다), `voxt-server model-delete <모델>`(이 PC의 앱이 받은 모델을 지울 때), `model-status`의 `installed`(받아 둔 모델과 크기)
+- **원격 서버 업데이트** (2026-12-17): `POST /v1/update` (빈 본문, 토큰 필요: 기기 토큰 또는 `VOXT_TOKEN`). PC에서 Mac 서버를 업데이트한다. 서버가 한 줄 설치 스크립트가 하던 일을 스스로 한다
+  - 받는 곳은 서버에 정해 둔다: 이 저장소의 GitHub 최신 릴리스(`voxt-server-macos-arm64.tar.gz`와 `.sha256`). 요청으로는 바꿀 수 없어, 토큰이 새도 할 수 있는 일은 "공식 최신 버전으로"뿐이다. 시험할 때만 `server.env`의 `VOXT_UPDATE_BASE`로 바꾼다 (Mac 사용자만 쓸 수 있는 파일)
+  - 순서: 받기 → 해시 확인 → 설치 폴더 옆(`~/voxt-server.new`)에 풀기 → 그 안의 `voxt-server --version`이 지금보다 새것이면 폴더째 바꾸기(이전 것은 `.old`) → 응답 → 종료 코드 75로 끝남 → launchd(`KeepAlive`: 비정상 종료면 다시 띄움)가 새 폴더의 서버를 띄운다. 설정(`server.env`)·서버 ID·기기·모델은 설치 폴더 밖이라 그대로
+  - 응답: 202 `{status: "updating", from, to}`, 200 `{status: "current", version}`(최신 릴리스가 지금보다 새것이 아님), 409 `busy`(받아쓰는 중)·`update_in_progress`, 501 `update_unsupported`(launchd 서비스로 설치한 Mac 서버가 아님: 손으로 띄운 서버, Windows), 502 `update_failed`(받기·해시·풀기 실패. 설치 폴더는 그대로), 401
+  - 받는 동안 응답을 붙잡아 두므로(묶음 약 70MB) 앱은 넉넉히 기다린다
+  - 옛 서버에는 없어 404: 앱은 Mac에서 실행할 업데이트 명령(`curl … voxt-server-setup.sh | sh`)을 복사하게 한다. 옛 앱은 이 경로를 부르지 않는다
+  - 앱: `/health`의 `version`을 읽어, 원격 서버가 앱보다 예전 버전이면 설정 창 맨 위에 앱 업데이트 알림과 같은 모양으로 알린다 (서버·앱 버전과 "서버 업데이트" 단추). 누르면 `POST /v1/update`, 서버가 새 버전으로 다시 붙을 때까지 "업데이트하는 중" (3분이 지나도 안 붙으면 실패로 알림). 404·501이면 단추가 "명령 복사"가 된다. 200 `current`면 알림을 닫는다. 저절로 업데이트하지 않는다 (앱 업데이트와 같이 알리기만). 버전을 보내지 않는 옛 서버에는 알리지 않는다
 - **`GET /health`의 `download`**: 첫 실행에 모델 파일을 받는 동안 `{"done": 받은 바이트, "total": 전체 바이트}`를 더한다 (2026-12-16, C# 서버). 앱은 이것으로 "모델 받는 중 (1.2/2.3GB, 52%)"을 보여 준다. 받는 중이 아니면 없다. 옛 앱은 무시하고, 옛 서버는 보내지 않는다
 - **인증**: `VOXT_TOKEN`(있으면) 또는 페어링한 기기 토큰 중 하나면 통과. 기존 설정(`server.token`에 `VOXT_TOKEN`)은 그대로 동작한다. `--remote`에서는 `VOXT_TOKEN`이 없어도 된다(페어링한 기기만 받음)
 - 평문 HTTP라 같은 LAN에서 페어링 순간을 엿보면 코드를 가로챌 수 있다. LAN만 쓰는 전제에서 지금의 고정 토큰과 같은 수준으로 보고 받아들인다
@@ -383,6 +390,7 @@ Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로
 - **Mac 서버** (구현함): `voxt-server-macos-arm64.tar.gz`(osx-arm64, .NET 런타임 포함, launchd 스크립트, 실행 권한을 넣어 묶음)와 `.sha256`, 한 줄 설치 스크립트 `voxt-server-setup.sh`(저장소의 `server/deploy/macos/setup.sh`)
   - `curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh`: 받기 → 해시 확인 → `~/voxt-server`에 옆 폴더로 풀고 폴더째 바꾸기 → `install.sh`(사용자 서비스 등록·다시 시작) → 처음이면 바로 페어링 코드. sudo를 묻지 않는다 (예전 시스템 서비스가 있을 때만 한 번)
   - 다시 실행하면 업데이트다. `server.env`·서버 ID·페어링한 기기·모델은 그대로
+  - PC 앱의 "서버 업데이트"로도 한다 (§6.7 `POST /v1/update`): 서버가 같은 순서로 받아 폴더를 바꾸고 끝나면 launchd가 새 서버를 띄운다. `install.sh`는 다시 돌리지 않으므로 LaunchAgent(plist)를 바꾸는 릴리스는 한 줄 설치 스크립트로 업데이트해야 한다
   - curl로 받은 파일에는 격리 표시가 붙지 않는다 (브라우저로 받은 묶음은 `install.sh`가 지운다)
 - **모델**: 첫 실행 때 서버가 Hugging Face에서 받는다 (§4.1, 구현함)
 - **첫 실행**: 설정 창을 열어 진행 상황(모델 받는 중 → 준비됨)과 단축키 안내를 보여 준다. 사용자가 방금 설치하거나 exe를 실행한 직후라 포커스를 가져가도 된다. 설정 파일이 없던 실행을 첫 실행으로 본다 (구현함)
