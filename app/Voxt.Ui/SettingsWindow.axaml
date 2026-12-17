@@ -268,6 +268,24 @@
                     </DockPanel>
                 </Border>
 
+                <!-- 원격 서버가 이 앱보다 예전 버전일 때 (설계 §6.7) -->
+                <Border x:Name="ServerUpdateNotice" Classes="CalloutInfo" IsVisible="{Binding ServerUpdate.NoticeVisible}" Margin="0,0,0,12">
+                    <DockPanel>
+                        <Button x:Name="ServerUpdateButton" Classes="PrimaryButton" DockPanel.Dock="Right"
+                                Content="{Binding ServerUpdate.ButtonText}" MinWidth="84" VerticalAlignment="Center" Margin="12,0,0,0"
+                                AutomationProperties.HelpText="원격 서버가 새 버전을 받아 다시 시작합니다"
+                                IsEnabled="{Binding ServerUpdate.ButtonEnabled}"
+                                Command="{Binding ServerUpdate.ApplyCommand}" />
+                        <PathIcon Data="{StaticResource IconServer}" Width="16" Height="16" DockPanel.Dock="Left" Margin="0,0,10,0"
+                                  Foreground="{DynamicResource StatusInfo}" VerticalAlignment="Center" />
+                        <!-- 글이 길면 단추 앞에서 줄을 바꾼다 (가로 StackPanel 안에서는 바꾸지 않고 단추 밑으로 넘친다) -->
+                        <TextBlock x:Name="ServerUpdateNoticeText" FontSize="13" FontWeight="Medium"
+                                   Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                   Text="{Binding ServerUpdate.NoticeText}" />
+                    </DockPanel>
+                </Border>
+
                 <!-- ───────── 입력 덱: 줄 친 공책 한 장에 단축키와 마이크 ───────── -->
                 <ContentControl x:Name="Hero" Classes="GroupCard" Classes.Capturing="{Binding Hotkey.IsCapturing}">
                     <Grid>

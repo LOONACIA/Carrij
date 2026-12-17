@@ -628,6 +628,20 @@ public sealed class DictationService : IDisposable
         return outcome;
     }
 
+    /// <summary>연결한 원격 서버의 버전 (<c>/health</c>). 이 PC의 서버거나, 연결이 안 됐거나, 버전을 보내지 않는 옛 서버면 null.</summary>
+    public string? RemoteServerVersion => IsRemote ? _server.Status.Version : null;
+
+    /// <summary>원격 서버가 스스로 최신 릴리스로 업데이트하게 한다 (설계 §6.7). 다시 시작해 준비되면 다시 알린다.</summary>
+    public async Task<ServerUpdateResult> UpdateRemoteServerAsync(CancellationToken ct)
+    {
+        var endpoint = RemoteEndpoint() ?? throw new InvalidOperationException("원격 서버에 연결돼 있지 않습니다.");
+        Log.Info($"원격 서버 업데이트 요청 (지금 {RemoteServerVersion ?? "?"})");
+        var result = await _client.UpdateServerAsync(endpoint, ct);
+        Log.Info($"원격 서버 업데이트: {result}");
+        if (result == ServerUpdateResult.Updating) _readyAnnounced = false;
+        return result;
+    }
+
     /// <summary>"그만 받기": 이 PC의 서버를 멈추고 고르기 전 상태로. 받다 만 모델 파일은 남아 다음에 이어 받는다.</summary>
     public void StopLocal()
     {

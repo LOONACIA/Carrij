@@ -19,6 +19,7 @@ public sealed class SettingsViewModel : IDisposable
     public TranscriptionViewModel Transcription { get; }
     public InstalledModelsViewModel InstalledModels { get; }
     public UpdateViewModel Update { get; }
+    public ServerUpdateViewModel ServerUpdate { get; }
     public BehaviorViewModel Behavior { get; }
     public AdvancedViewModel Advanced { get; }
 
@@ -48,6 +49,7 @@ public sealed class SettingsViewModel : IDisposable
         InstalledModels = new(settings, dictation);
         InstalledModels.Deleted += OnModelDeleted;
         Update = new(updater, applyUpdate, checkUpdate, fallbackVersion);
+        ServerUpdate = new(dictation, clipboard, dispatcher, time ?? TimeProvider.System, updater?.CurrentVersion ?? fallbackVersion);
         Behavior = new(settings, dictation, autostart, overlay, dispatcher, conventions);
         Advanced = new(dictation, shell, paths);
         Update.Refresh();
@@ -92,6 +94,7 @@ public sealed class SettingsViewModel : IDisposable
     {
         Transcription.Refresh();
         Server.Refresh();
+        ServerUpdate.Refresh();
     }
 
     public void Dispose()

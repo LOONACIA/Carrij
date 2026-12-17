@@ -7,8 +7,20 @@ namespace Voxt.Server;
 
 public sealed record ServerEndpoint(Uri BaseUri, string? Token);
 
+/// <param name="Version">서버 버전 (예: "0.1.0+abc123"). 아주 옛 서버는 보내지 않는다.</param>
 public sealed record ServerHealth(string Status, string? Model, string? Device, string? Error,
-    string? ServerId = null, string? ServerName = null, DownloadProgress? Download = null);
+    string? ServerId = null, string? ServerName = null, DownloadProgress? Download = null, string? Version = null);
+
+/// <summary>원격 서버 업데이트를 부탁한 결과 (설계 §6.7 <c>POST /v1/update</c>).</summary>
+public enum ServerUpdateResult
+{
+    /// <summary>새 버전으로 바꿨다. 서버가 다시 시작하는 중이다.</summary>
+    Updating,
+    /// <summary>최신 릴리스가 서버보다 새것이 아니다.</summary>
+    Current,
+    /// <summary>앱에서 업데이트할 수 없다 (옛 서버 404, launchd 서비스가 아닌 서버 501): Mac에서 명령으로.</summary>
+    NeedsCommand,
+}
 
 /// <summary>서버가 첫 실행에 모델 파일을 받는 중일 때 (바이트). 옛 서버는 보내지 않는다.</summary>
 public sealed record DownloadProgress(long Done, long Total);
@@ -70,7 +82,29 @@ public sealed class TranscriptionClient : IDisposable
             root.TryGetProperty("download", out var dl) && dl.ValueKind == JsonValueKind.Object
                 && dl.TryGetProperty("done", out var done) && done.TryGetInt64(out var dv)
                 && dl.TryGetProperty("total", out var total) && total.TryGetInt64(out var tv)
-                ? new DownloadProgress(dv, tv) : null);
+                ? new DownloadProgress(dv, tv) : null,
+            Str(root, "version"));
+    }
+
+    /// <summary>
+    /// 원격 서버가 스스로 최신 릴리스로 업데이트하게 한다. 서버가 받고 풀 때까지 응답을 붙잡으므로 넉넉히 기다린다.
+    /// 받아쓰는 중(409)·받기 실패(502)는 서버가 보낸 문구로 <see cref="ServerRejectedException"/>.
+    /// </summary>
+    public async Task<ServerUpdateResult> UpdateServerAsync(ServerEndpoint endpoint, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint.BaseUri, "v1/update"))
+        {
+            Content = new ByteArrayContent([]), // 서버는 POST에 Content-Length를 요구한다
+        };
+        Authorize(request, endpoint);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(TimeSpan.FromMinutes(10));
+        using var response = await _http.SendAsync(request, cts.Token);
+        var text = await response.Content.ReadAsStringAsync(cts.Token);
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented)
+            return ServerUpdateResult.NeedsCommand;
+        if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
+        return response.StatusCode == HttpStatusCode.Accepted ? ServerUpdateResult.Updating : ServerUpdateResult.Current;
     }
 
     /// <summary>원격 서버에 페어링 코드를 보내 이 기기 전용 토큰을 받는다 (설계 §6.7).</summary>

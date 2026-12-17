@@ -8,8 +8,9 @@ public enum ServerState { Starting, Loading, Ready, Error, Off }
 
 /// <param name="Downloading">이 PC의 서버가 모델 파일을 받는 중 ("그만 받기"를 보일 때).</param>
 /// <param name="Revoked">원격 서버가 이 PC의 토큰을 받지 않는다 (서버에서 연결을 해제함): 다시 페어링해야 한다.</param>
+/// <param name="Version">원격 서버의 버전 (<c>/health</c>의 <c>version</c>). 이 PC의 서버나 버전을 보내지 않는 옛 서버면 null.</param>
 public sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null, bool Downloading = false,
-    bool Revoked = false);
+    bool Revoked = false, string? Version = null);
 
 /// <summary>이 PC에 모델을 다 받아 두었는지와 더 받을 바이트 (<c>voxt-server model-status</c>).</summary>
 /// <param name="Installed">이 PC에 받아 둔(받다 만 것 포함) 모델과 크기. 옛 서버 실행 파일은 알려 주지 않아 빈 목록.</param>
@@ -285,7 +286,7 @@ public sealed partial class ServerHost : IDisposable
                     _ => new ServerStatus(ServerState.Loading, health.Download is { Total: > 0 } d
                         ? $"원격 서버 모델 받는 중 ({d.Done / 1e9:0.0}/{d.Total / 1e9:0.0}GB)"
                         : "원격 서버 모델 로딩 중"),
-                };
+                } with { Version = health.Version };
                 if (status != Status) SetStatus(ct, status);
                 failures = 0;
             }

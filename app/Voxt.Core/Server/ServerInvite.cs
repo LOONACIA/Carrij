@@ -44,6 +44,9 @@ public sealed class ServerInvite
     public string InstallCommand(string model) =>
         $"curl -fsSL {Updater.RepoUrl}/releases/latest/download/voxt-server-setup.sh | VOXT_MODEL={model} VOXT_PAIR={Secret} sh";
 
+    /// <summary>앱에서 업데이트할 수 없는 서버(옛 서버, 손으로 띄운 서버)를 Mac 터미널에서 업데이트하는 한 줄. 설정·연결·모델은 그대로 둔다.</summary>
+    public static string UpdateCommand => $"curl -fsSL {Updater.RepoUrl}/releases/latest/download/voxt-server-setup.sh | sh";
+
     /// <summary>이미 설치한 서버에 이 PC만 더 연결.</summary>
     public string PairCommand => $"sh ~/voxt-server/pair.sh --accept {Secret}";
 

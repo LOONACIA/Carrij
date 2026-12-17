@@ -3,7 +3,7 @@
 //   dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]
 // --os 생략 시 현재 운영체제. 장면을 생략하면 전부 그린다.
 // controls 공용 컨트롤, local 이 PC, remote 원격, pending 연결 전, status 서버 상태,
-// choose 첫 실행, update 업데이트, combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리,
+// choose 첫 실행, update 업데이트, server-update 원격 서버 업데이트, combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리,
 // permission 단축키 권한 없음(macOS 27.3 안내). permission-override: 오버라이드만 남음(다시 여는 안내 없음).
 // overlay 오버레이는 테마 구분 없이 overlay-<상태>.png
 // <장면>[-<단계>]-<Light|Dark>.png 및 a11y[-controls|-models|-servers|-pair].txt
@@ -39,7 +39,7 @@ using Voxt.Input;
 using Voxt.Output;
 using Voxt.Server;
 
-string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "combo", "caption", "a11y", "overlay", "permission", "permission-override"];
+string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "server-update", "combo", "caption", "a11y", "overlay", "permission", "permission-override"];
 var options = args.ToList();
 int index = options.IndexOf("--os");
 if (index >= 0)
@@ -144,7 +144,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
     var ports = new PreviewPorts(directory);
     var settings = SettingsStore.Load(ports.SettingsFile, out _);
     if (scene == "choose") settings.Server.RunLocal = false;
-    if (scene == "remote")
+    if (scene is "remote" or "server-update")
     {
         settings.Server.Url = "http://192.168.0.10:8765";
         settings.Server.Name = "Mac";
@@ -318,6 +318,20 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 w.Maintenance.IsExpanded = true;
                 Snap("downloading");
                 break;
+            case "server-update":
+            {
+                // 원격 서버가 이 앱보다 예전 버전: 맨 위에 알림 → 업데이트하는 중 → 앱에서 할 수 없는 서버(명령 복사)
+                SetServerStatus(new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "webgpu", Version: "0.0.1+abc1234"));
+                Snap("available");
+                var phase = typeof(ServerUpdateViewModel).GetField("_phase", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                foreach (var step in new[] { "Updating", "NeedsCommand" })
+                {
+                    phase.SetValue(vm.ServerUpdate, Enum.Parse(phase.FieldType, step));
+                    vm.ServerUpdate.Refresh();
+                    Snap(step.ToLowerInvariant());
+                }
+                break;
+            }
             case "caption":
             {
                 // 두 단추를 동시에 가리킨 모습. 닫기는 실제 포인터 입력으로 누른다.
