@@ -44,12 +44,12 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
         Invite.Dispose();
     }
 
-    public string DeviceName => dictation.Conventions.ThisDevice;
-    public string LocalModelName => $"{dictation.Conventions.ThisDevice}에 받을 모델";
-    public string InstallDescription => $"Mac 터미널에 붙여 넣으면 서버를 설치하고 {dictation.Conventions.WithThisDevice} 연결합니다. 이미 설치한 서버는 아래 목록에서 고르세요.";
-    public string CopiedDescription => $"명령을 복사했습니다. 명령이 끝나면 {dictation.Conventions.ThisDeviceSubject} 서버를 찾아 저절로 연결합니다. 설정 창은 닫아도 됩니다.";
-    public string PairDescription => $"이미 설치한 서버에 {dictation.Conventions.ThisDevice}만 연결할 때는 더 짧게:";
-    public string RestartHelp => $"{dictation.Conventions.ThisDevice}에서 실행하는 음성 인식 서버를 껐다 켭니다";
+    public string DeviceName => UiText.Current.ThisDevice;
+    public string LocalModelName => UiText.Current.LocalModelName;
+    public string InstallDescription => UiText.Current.InstallHelp;
+    public string CopiedDescription => UiText.Current.InstallCopied;
+    public string PairDescription => UiText.Current.PairHelp;
+    public string RestartHelp => UiText.Current.RestartHelp;
 
     [ObservableProperty] private Hint _localServerHint = Hint.Empty;
 
@@ -68,12 +68,12 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _restartEnabled;
     [ObservableProperty] private bool _downloadVisible;
     [ObservableProperty] private string _localConfirmText = "";
-    [ObservableProperty] private string _localConfirmLabel = "받기";
+    [ObservableProperty] private string _localConfirmLabel = UiText.Current.Download;
     [ObservableProperty] private ServerState _statusState;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(StatusName))]
     private string _statusText = "";
-    public string StatusName => $"서버 상태: {StatusText}";
+    public string StatusName => UiText.Current.StatusName(StatusText);
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ErrorVisible))]
     private string? _errorText;
@@ -138,7 +138,7 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     {
         var (state, text) = dictation.ServerSummary();
         ErrorText = state == ServerState.Error ? text : null;
-        StatusText = state == ServerState.Error ? "서버 오류" : text;
+        StatusText = state == ServerState.Error ? UiText.Current.ServerError : text;
         StatusState = state;
         RefreshServerCard();
     }
@@ -160,11 +160,11 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
         int index = WantLocal ? 0 : showRemote ? 1 : off ? -1 : 0;
         SetProperty(ref _serverKindIndex, index, nameof(ServerKindIndex));
         Description = ServerNotice
-            ?? (WantLocal ? $"모델을 받으면 {dictation.Conventions.ThisDevice}에서 실행합니다"
-                : remote ? $"{(string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
-                : WantRemote ? (off ? "서버를 골라 페어링하면 연결됩니다" : $"페어링하면 바뀝니다 · 지금은 {dictation.Conventions.ThisDevice}에서 실행")
-                : off ? $"아직 고르지 않았습니다 · {dictation.Conventions.ThisDevice} 또는 원격 서버"
-                : $"{dictation.Conventions.ThisDevice}에서 모델을 실행합니다");
+            ?? (WantLocal ? UiText.Current.LocalPending
+                : remote ? $"{(string.IsNullOrWhiteSpace(s.Name) ? UiText.Current.RemoteServer : s.Name)} · {HostOf(s.Url!)} · {ConnectionText()}"
+                : WantRemote ? (off ? UiText.Current.PickServer : UiText.Current.PendingSwitch)
+                : off ? UiText.Current.NotChosen
+                : UiText.Current.LocalActive);
         // 이 PC면 펼칠 것이 없다 (▾를 숨기고 접는다 → 찾기도 멈춘다). 받을지 묻는 동안만 그 줄을 펼친다
         CanExpand = showRemote || WantLocal;
         PickerVisible = showRemote;
@@ -219,9 +219,9 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     /// </summary>
     public string ConnectionText() => dictation.ServerSummary().State switch
     {
-        ServerState.Ready => "연결됨",
-        ServerState.Error => "연결 안 됨",
-        _ => "연결하는 중",
+        ServerState.Ready => UiText.Current.Connected,
+        ServerState.Error => UiText.Current.Offline,
+        _ => UiText.Current.Connecting,
     };
 
     // ---------------- 이 PC에서 (모델 받기) ----------------
@@ -274,7 +274,7 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     {
         if (dictation.ServerLockReason() is { } reason)
         {
-            dictation.ShowInfo("지금은 멈출 수 없음", reason);
+            dictation.ShowInfo(UiText.Current.StopBlocked, reason);
             return;
         }
         LocalModelKey = null;
@@ -311,7 +311,7 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     public ServerChoice PromptServerChoice(IDialogs dialogs)
     {
         if (!ServerOff || WantRemote || WantLocal || _choiceDialog is not null) return ServerChoice.None;
-        var dialog = _choiceDialog = new ServerChoiceViewModel(SettingsStore.RecommendedLocalModel(), dictation.Conventions);
+        var dialog = _choiceDialog = new ServerChoiceViewModel(SettingsStore.RecommendedLocalModel());
         try
         {
             _ = Search.FindLocalAsync(hint => dialog.LocalServerHint = hint);
@@ -339,14 +339,14 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
     /// <summary>고르기 대화 상자의 모델 단계에 모델마다 받을 크기를 채운다.</summary>
     private async Task FillModelSizesAsync(ServerChoiceViewModel dialog)
     {
-        (string Model, string What)[] models = [("2.0", "정확합니다. CPU가 넉넉한 데스크톱에"), ("nano", "가볍고 빠릅니다. 노트북에")];
-        foreach (var (m, what) in models) dialog.SetModelText(m, $"{what} · 크기 확인 중");
+        (string Model, string What)[] models = [("2.0", UiText.Current.Accurate), ("nano", UiText.Current.Fast)];
+        foreach (var (m, what) in models) dialog.SetModelText(m, UiText.Current.CheckingSize(what));
         foreach (var (m, what) in models)
         {
             var status = await _query(Settings.Server, m);
             dialog.SetModelText(m, status is null ? what
-                : status.Ready ? $"{what} · 이미 받아 둠, 바로 시작"
-                : $"{what} · {status.DownloadBytes / 1e9:0.0}GB 받기");
+                : status.Ready ? UiText.Current.AlreadyDownloaded(what)
+                : UiText.Current.DownloadSize(what, status.DownloadBytes / 1e9));
         }
     }
 
@@ -357,15 +357,15 @@ public sealed partial class ServerViewModel : ObservableObject, IDisposable
         var known = LocalModelKey == CurrentModelKey;
         var m = LocalModel;
         string model = Settings.Server.Model;
-        string size = !known ? "크기 확인 중"
-            : m is null ? "크기를 확인하지 못함"
+        string size = !known ? UiText.Current.SizePending
+            : m is null ? UiText.Current.SizeUnknown
             : $"{m.DownloadBytes / 1e9:0.0}GB";
         bool ready = known && m is { Ready: true };
         SetProperty(ref _selectedLocalModel, model, nameof(SelectedLocalModel));
         LocalConfirmText = ready
-            ? $"모델 {model}이 이미 {dictation.Conventions.ThisDevice}에 있습니다."
-            : $"{dictation.Conventions.ThisDevice}에서 받아쓰려면 모델 {model}을 받아야 합니다 ({size}). 받는 동안은 받아쓸 수 없습니다.";
-        LocalConfirmLabel = ready ? "시작" : "받기";
+            ? UiText.Current.LocalReady(model)
+            : UiText.Current.LocalDownload(model, size);
+        LocalConfirmLabel = ready ? UiText.Current.Start : UiText.Current.Download;
     }
 
     public bool HandleEscape()

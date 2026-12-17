@@ -20,5 +20,13 @@
       <_Parameter1>macos</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
+  <!-- macOS가 권한 대화 상자에서 앱 코드와 별개로 읽는 문구. 번들로 내보낼 때만 복사한다. -->
+  <Target Name="PublishUsageDescriptions" AfterTargets="Publish"
+          Condition="$([System.String]::Copy('$(PublishDir)').TrimEnd('/').EndsWith('.app/Contents/MacOS'))">
+    <ItemGroup>
+      <UsageDescription Include="Resources/**/InfoPlist.strings" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UsageDescription)" DestinationFiles="@(UsageDescription->'$(PublishDir)/../%(Identity)')" />
+  </Target>
   <Import Project="../BundleServer.targets" />
 </Project>

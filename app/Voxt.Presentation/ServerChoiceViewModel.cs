@@ -12,16 +12,15 @@ public interface IDialogs
     void ShowServerChoice(ServerChoiceViewModel choice);
 }
 
-public sealed partial class ServerChoiceViewModel(string recommended, PlatformConventions? conventions = null) : ObservableObject
+public sealed partial class ServerChoiceViewModel(string recommended) : ObservableObject
 {
     public event Action? CloseRequested;
     public event Action<ServerChoiceFocus>? FocusRequested;
 
-    private PlatformConventions Device => conventions ?? PlatformConventions.Windows;
-    public string LocalTitle => $"{Device.ThisDevice}에서";
-    public string LocalDescription => $"모델을 {Device.ToThisDevice} 받아 돌립니다. 다음에서 모델을 고릅니다.";
-    public string RemoteDescription => $"{Device.ThisDeviceOr} 같은 네트워크에서 도는 voxt 서버에 연결하거나, 서버를 새로 설치합니다. 모델은 그 서버가 돌립니다.";
-    public string Recommendation => $"{Device.ThisDevice}에 추천";
+    public string LocalTitle => UiText.Current.LocalTitle;
+    public string LocalDescription => UiText.Current.LocalDescription;
+    public string RemoteDescription => UiText.Current.RemoteDescription;
+    public string Recommendation => UiText.Current.Recommended;
 
     [ObservableProperty] private Hint _localServerHint = Hint.Empty;
 

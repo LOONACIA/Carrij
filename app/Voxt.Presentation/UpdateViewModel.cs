@@ -35,31 +35,31 @@ public sealed partial class UpdateViewModel(Updater? updater, Action applyUpdate
         NoticeVisible = notice;
         NoticeText = phase switch
         {
-            UpdatePhase.Downloading => $"새 버전 {u!.NewVersion}을 받는 중 ({u.Percent}%)",
-            UpdatePhase.Ready => $"새 버전 {u!.NewVersion}을 받았습니다 · 누르면 다시 시작합니다",
-            UpdatePhase.Failed => $"{u!.Error} · 다시 눌러 보세요",
-            _ => $"새 버전 {u?.NewVersion}이 나왔습니다 (지금 {current})",
+            UpdatePhase.Downloading => UiText.Current.DownloadingUpdate(u!.NewVersion, u.Percent),
+            UpdatePhase.Ready => UiText.Current.UpdateReady(u!.NewVersion),
+            UpdatePhase.Failed => UiText.Current.RetryError(u!.Error),
+            _ => UiText.Current.UpdateAvailable(u?.NewVersion, current),
         };
-        ButtonText = phase == UpdatePhase.Ready ? "다시 시작" : "업데이트";
+        ButtonText = phase == UpdatePhase.Ready ? UiText.Current.Restart : UiText.Current.Update;
         ButtonEnabled = phase != UpdatePhase.Downloading;
 
         // 고급의 버전 줄
         VersionDescription = phase switch
         {
-            UpdatePhase.Unavailable => $"voxt {current} · 설치 파일로 설치하지 않아 업데이트를 확인하지 않습니다",
-            UpdatePhase.Checking => $"voxt {current} · 확인하는 중",
-            UpdatePhase.UpToDate => $"voxt {current} · 최신 버전입니다",
-            UpdatePhase.Available => $"voxt {current} · 새 버전 {u!.NewVersion}",
-            UpdatePhase.Downloading => $"voxt {current} · {u!.NewVersion} 받는 중 ({u.Percent}%)",
-            UpdatePhase.Ready => $"voxt {current} · {u!.NewVersion}을 받아 둠",
+            UpdatePhase.Unavailable => UiText.Current.Unavailable(current),
+            UpdatePhase.Checking => UiText.Current.CheckingUpdate(current),
+            UpdatePhase.UpToDate => UiText.Current.UpToDate(current),
+            UpdatePhase.Available => UiText.Current.VersionAvailable(current, u!.NewVersion),
+            UpdatePhase.Downloading => UiText.Current.VersionDownloading(current, u!.NewVersion, u.Percent),
+            UpdatePhase.Ready => UiText.Current.VersionReady(current, u!.NewVersion),
             UpdatePhase.Failed => $"voxt {current} · {u!.Error}",
             _ => $"voxt {current}",
         };
         VersionButtonText = phase switch
         {
-            UpdatePhase.Available or UpdatePhase.Downloading => "업데이트",
-            UpdatePhase.Ready => "다시 시작",
-            _ => "업데이트 확인",
+            UpdatePhase.Available or UpdatePhase.Downloading => UiText.Current.Update,
+            UpdatePhase.Ready => UiText.Current.Restart,
+            _ => UiText.Current.CheckUpdate,
         };
         VersionButtonEnabled = phase is not (UpdatePhase.Unavailable or UpdatePhase.Checking or UpdatePhase.Downloading);
     }

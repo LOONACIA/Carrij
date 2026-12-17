@@ -19,9 +19,9 @@ internal sealed class MenuBar : ITrayStatus, IDisposable
     public MenuBar(Application app, Action showSettings, Action exit)
     {
         _app = app;
-        var settings = new NativeMenuItem("설정…");
+        var settings = new NativeMenuItem(UiText.Current.SettingsMenu);
         settings.Click += (_, _) => showSettings();
-        var quit = new NativeMenuItem("voxt 종료");
+        var quit = new NativeMenuItem(UiText.Current.QuitMenu);
         quit.Click += (_, _) => exit();
         _icon = new TrayIcon
         {

@@ -2,6 +2,21 @@ using System.Runtime.InteropServices;
 
 namespace Voxt.Mac;
 
+public static class MacLanguage
+{
+    public static string? Preferred()
+    {
+        nint languages = MacNative.CFLocaleCopyPreferredLanguages();
+        if (languages == 0) return null;
+        try
+        {
+            if (MacNative.CFArrayGetCount(languages) == 0) return null;
+            return MacNative.ReadString(MacNative.CFArrayGetValueAtIndex(languages, 0));
+        }
+        finally { MacNative.CFRelease(languages); }
+    }
+}
+
 internal static partial class MacNative
 {
     private const string CF = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
@@ -13,6 +28,21 @@ internal static partial class MacNative
     // 프레임워크가 내보내는 CFStringRef 전역 변수. 프로세스 수명 동안 유지한다.
     internal static readonly nint DefaultMode = Marshal.ReadIntPtr(
         NativeLibrary.GetExport(NativeLibrary.Load(CF), "kCFRunLoopDefaultMode"));
+
+    [LibraryImport(CF)] internal static partial nint CFLocaleCopyPreferredLanguages();
+    [LibraryImport(CF)] internal static partial nint CFArrayGetCount(nint array);
+    [LibraryImport(CF)] internal static partial nint CFArrayGetValueAtIndex(nint array, nint index);
+    [LibraryImport(CF)] private static partial nint CFStringGetLength(nint str);
+    [LibraryImport(CF)] private static unsafe partial byte CFStringGetCString(nint str, byte* buffer, nint size, uint encoding);
+
+    internal static unsafe string? ReadString(nint str)
+    {
+        if (str == 0) return null;
+        const uint Utf8 = 0x08000100;
+        var buffer = new byte[checked((int)CFStringGetLength(str) * 3 + 1)];
+        fixed (byte* p = buffer)
+            return CFStringGetCString(str, p, buffer.Length, Utf8) != 0 ? Marshal.PtrToStringUTF8((nint)p) : null;
+    }
 
     [LibraryImport(CF)] internal static partial nint CFRunLoopGetCurrent();
     [LibraryImport(CF)] internal static partial int CFRunLoopRunInMode(nint mode, double seconds, byte returnAfterSource);

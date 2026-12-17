@@ -1,10 +1,11 @@
 <Window x:Class="Voxt.Ui.ServerChoiceDialog"
         xmlns="https://github.com/avaloniaui"
+        xmlns:t="using:Voxt"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="using:Voxt.Ui.Controls"
         xmlns:vm="using:Voxt.Presentation"
         x:DataType="vm:ServerChoiceViewModel"
-        Title="어디서 받아쓸까요?"
+        Title="{Binding ChooseTitle, Source={x:Static t:UiText.Current}}"
         WindowDecorations="None" TransparencyLevelHint="Transparent"
         Background="Transparent"
         ShowInTaskbar="False"
@@ -61,10 +62,10 @@
 
                 <!-- 1단계: 어디서 -->
                 <StackPanel x:Name="PlaceStep" IsVisible="{Binding PlaceStepVisible}">
-                    <TextBlock Text="어디서 받아쓸까요?" FontFamily="{StaticResource SerifFont}" FontSize="22"
+                    <TextBlock Text="{Binding ChooseTitle, Source={x:Static t:UiText.Current}}" FontFamily="{StaticResource SerifFont}" FontSize="22"
                                Foreground="{DynamicResource TextPrimary}" />
                     <TextBlock Classes="Caption" FontSize="13" Margin="0,6,0,0"
-                               Text="음성 인식 모델을 돌릴 곳을 고르세요. 나중에 설정 창에서 바꿀 수 있습니다." />
+                               Text="{Binding ChooseHelp, Source={x:Static t:UiText.Current}}" />
 
                     <Button x:Name="LocalButton" AutomationProperties.Name="{Binding LocalTitle}"
                             Command="{Binding ChooseLocalCommand}" Classes="Choice" Margin="0,18,0,0">
@@ -81,7 +82,7 @@
                         </DockPanel>
                     </Button>
 
-                    <Button x:Name="RemoteButton" AutomationProperties.Name="voxt 서버에 연결"
+                    <Button x:Name="RemoteButton" AutomationProperties.Name="{Binding ConnectServer, Source={x:Static t:UiText.Current}}"
                             Command="{Binding ChooseRemoteCommand}" Classes="Choice" Margin="0,10,0,0">
                         <DockPanel>
                             <PathIcon DockPanel.Dock="Left" Data="{StaticResource IconServer}" Classes="Glyph"
@@ -90,7 +91,7 @@
                                       Width="12" Height="12" Margin="12,0,0,0" VerticalAlignment="Center"
                                       Foreground="{DynamicResource TextMuted}" />
                             <StackPanel VerticalAlignment="Center" Spacing="3">
-                                <TextBlock Text="voxt 서버에 연결" FontSize="14.5" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding ConnectServer, Source={x:Static t:UiText.Current}}" FontSize="14.5" FontWeight="SemiBold" />
                                 <TextBlock Classes="Caption" Text="{Binding RemoteDescription}" />
                             </StackPanel>
                         </DockPanel>
@@ -98,17 +99,17 @@
 
                     <ui:HintLine Hint="{Binding LocalServerHint}" Margin="2,12,2,0" />
 
-                    <Button x:Name="LaterButton" Command="{Binding LaterCommand}" Classes="ActionButton" Content="나중에"
+                    <Button x:Name="LaterButton" Command="{Binding LaterCommand}" Classes="ActionButton" Content="{Binding Later, Source={x:Static t:UiText.Current}}"
                             MinWidth="80" HorizontalAlignment="Right" Margin="0,18,0,0"
-                            AutomationProperties.HelpText="고르지 않고 닫습니다. 그동안은 받아쓸 수 없습니다" />
+                            AutomationProperties.HelpText="{Binding LaterHelp, Source={x:Static t:UiText.Current}}" />
                 </StackPanel>
 
                 <!-- 2단계: 이 PC/Mac에서 돌릴 모델 -->
                 <StackPanel x:Name="ModelStep" IsVisible="{Binding ModelStepVisible}">
-                    <TextBlock Text="어느 모델을 받을까요?" FontFamily="{StaticResource SerifFont}" FontSize="22"
+                    <TextBlock Text="{Binding ChooseModel, Source={x:Static t:UiText.Current}}" FontFamily="{StaticResource SerifFont}" FontSize="22"
                                Foreground="{DynamicResource TextPrimary}" />
                     <TextBlock Classes="Caption" FontSize="13" Margin="0,6,0,0"
-                               Text="처음 한 번 받습니다. 받는 동안은 받아쓸 수 없고, 나중에 설정 창의 모델 칸에서 바꾸거나 지울 수 있습니다." />
+                               Text="{Binding ModelHelp, Source={x:Static t:UiText.Current}}" />
 
                     <Button x:Name="Model20Button" Command="{Binding PickModelCommand}" CommandParameter="2.0"
                             AutomationProperties.Name="{Binding Model20Name}" Classes="Choice" Margin="0,18,0,0">
@@ -160,7 +161,7 @@
                         </DockPanel>
                     </Button>
 
-                    <Button x:Name="BackButton" Command="{Binding BackCommand}" Classes="ActionButton" Content="뒤로"
+                    <Button x:Name="BackButton" Command="{Binding BackCommand}" Classes="ActionButton" Content="{Binding Back, Source={x:Static t:UiText.Current}}"
                             MinWidth="80" HorizontalAlignment="Right" Margin="0,18,0,0" />
                 </StackPanel>
             </StackPanel>

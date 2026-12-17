@@ -39,18 +39,18 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
         if (_phase == Phase.Idle && mode == "manual") _phase = Phase.Manual;
 
         NoticeVisible = _phase == Phase.Updating || older && _phase != Phase.Dismissed;
-        string versions = server is null ? "" : $" (서버 {ServerVersion.Display(server)} · 이 앱 {ServerVersion.Display(appVersion)})";
+        string versions = server is null ? "" : UiText.Current.Versions(ServerVersion.Display(server), ServerVersion.Display(appVersion));
         NoticeText = _phase switch
         {
-            Phase.Updating => "서버를 업데이트하는 중 · 끝나면 다시 연결합니다",
-            Phase.NeedsCommand => "앱에서 업데이트할 수 없는 서버입니다 · 명령을 복사해 Mac 터미널에서 실행하세요",
-            Phase.Copied => "명령을 복사했습니다 · Mac 터미널에 붙여 넣으면 서버를 업데이트합니다",
-            Phase.Manual => $"서버에 새 버전이 있습니다{versions} · 서버 컴퓨터에서 업데이트하세요",
-            Phase.Notified => "서버 PC에 알렸습니다 · 그 PC에서 voxt를 업데이트하면 서버도 함께 바뀝니다",
-            Phase.Failed => $"{_error} · 다시 눌러 보세요",
-            _ => $"서버에 새 버전이 있습니다{versions}",
+            Phase.Updating => UiText.Current.UpdatingServer,
+            Phase.NeedsCommand => UiText.Current.CommandRequired,
+            Phase.Copied => UiText.Current.UpdateCopied,
+            Phase.Manual => UiText.Current.UpdateManually(versions),
+            Phase.Notified => UiText.Current.Notified,
+            Phase.Failed => UiText.Current.RetryError(_error),
+            _ => UiText.Current.ServerUpdate(versions),
         };
-        ButtonText = _phase is Phase.NeedsCommand or Phase.Copied ? "명령 복사" : mode == "app" ? "서버 PC에 알리기" : "서버 업데이트";
+        ButtonText = _phase is Phase.NeedsCommand or Phase.Copied ? UiText.Current.CopyCommand : mode == "app" ? UiText.Current.NotifyServer : UiText.Current.UpdateServer;
         ButtonEnabled = _phase != Phase.Updating;
         ButtonVisible = _phase is not (Phase.Manual or Phase.Notified);
     }
@@ -60,7 +60,7 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
     {
         if (_phase is Phase.NeedsCommand or Phase.Copied)
         {
-            _phase = clipboard.TrySetText(ServerInvite.UpdateCommand) ? Phase.Copied : Fail("클립보드에 복사하지 못했습니다");
+            _phase = clipboard.TrySetText(ServerInvite.UpdateCommand) ? Phase.Copied : Fail(UiText.Current.CopyFailed);
             Refresh();
             return;
         }
@@ -80,13 +80,13 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
                 // 최신 릴리스가 서버보다 새것이 아니다 (앱이 시험판이거나 릴리스 전): 더 할 것이 없어 알림을 닫는다
                 _ => Phase.Dismissed,
             };
-            if (result == ServerUpdateResult.Current) dictation.ShowInfo("서버가 최신입니다", "더 새 서버 릴리스가 없습니다");
+            if (result == ServerUpdateResult.Current) dictation.ShowInfo(UiText.Current.ServerCurrent, UiText.Current.NoNewServer);
             if (result == ServerUpdateResult.Updating) _ = GiveUpLaterAsync(attempt);
         }
         catch (Exception ex)
         {
             if (attempt != _attempt) return;
-            _phase = Fail(ex is ServerRejectedException ? ex.Message : $"업데이트를 부탁하지 못했습니다: {TranscriptionClient.DescribeError(ex)}");
+            _phase = Fail(ex is ServerRejectedException ? ex.Message : UiText.Current.RequestFailed(TranscriptionClient.DescribeError(ex)));
         }
         Refresh();
     }
@@ -104,7 +104,7 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
         dispatcher.Post(() =>
         {
             if (attempt != _attempt || _phase != Phase.Updating) return;
-            _phase = Fail("서버가 새 버전으로 다시 연결되지 않았습니다. 서버 컴퓨터에서 서버가 켜져 있는지 확인하세요");
+            _phase = Fail(UiText.Current.NoReconnect);
             Refresh();
         });
     }

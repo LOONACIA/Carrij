@@ -20,7 +20,13 @@ public sealed class MacApp : Application
     private SettingsWindow? _settingsWindow;
     private MacAutostart? _autostart;
 
-    public override void Initialize() => UiTheme.Apply(this);
+    private StartupSettings _startup = null!;
+
+    public override void Initialize()
+    {
+        _startup = StartupSettings.Load(_paths, MacLanguage.Preferred, isMac: true);
+        UiTheme.Apply(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -51,7 +57,7 @@ public sealed class MacApp : Application
             (m, a) => new MacKeyboardHook(m, a), MacKeyboardHook.IsPhysicallyDown, typeof(MacApp).Assembly.GetName().Version,
             Conventions: PlatformConventions.MacOS, MissingHotkeyPermissions: MacPermissions.Missing,
             HotkeyPermissionsStale: MacPermissions.StaleInThisProcess, RestartApp: BundlePath() is null ? null : Restart);
-        _vox = new VoxtApp(platform);
+        _vox = new VoxtApp(platform, _startup);
         _autostart = new MacAutostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt"));
 
         _vox.Start();

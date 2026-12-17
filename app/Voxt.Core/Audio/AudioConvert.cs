@@ -44,7 +44,7 @@ public static class AudioConvert
             (_, true, 16) => SampleKind.Int16,
             (_, true, 24) => SampleKind.Int24,
             (_, true, 32) => SampleKind.Int32,
-            _ => throw new NotSupportedException($"지원하지 않는 마이크 형식: {format}"),
+            _ => throw new NotSupportedException(UiText.Current.UnsupportedFormat(format.ToString())),
         };
     }
 

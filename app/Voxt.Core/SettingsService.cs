@@ -18,6 +18,7 @@ public sealed class SettingsService : IDisposable
     public SettingsService(AppSettings settings, string path, TimeSpan saveDelay,
         IUiDispatcher? dispatcher = null, TimeProvider? time = null)
     {
+        InitialUiLanguage = settings.UiLanguage;
         Current = settings;
         _path = path;
         if (saveDelay > TimeSpan.Zero)
@@ -31,6 +32,7 @@ public sealed class SettingsService : IDisposable
 
     public void Dispose() => _saveTimer?.Dispose();
 
+    public string InitialUiLanguage { get; }
     public AppSettings Current { get; }
 
     /// <summary>값이 바뀌었을 때 (열린 설정 창을 새로 고치는 데 쓴다).</summary>

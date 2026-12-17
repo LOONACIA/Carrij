@@ -34,7 +34,7 @@ public sealed class ServerIntegrationTests
             var settings = new ServerSettings { Directory = folder.FullName, Model = "fake" };
             using var client = new TranscriptionClient();
             using var host = new ServerHost(settings, client, new MacProcessLauncher(),
-                new ServerDiscovery(new MacDnsSdBrowser()), PlatformConventions.MacOS);
+                new ServerDiscovery(new MacDnsSdBrowser()));
 
             var first = await RunAsync(host.Start);
             var second = await RunAsync(host.Restart);

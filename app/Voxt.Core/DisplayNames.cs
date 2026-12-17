@@ -4,8 +4,8 @@ public static class DisplayNames
 {
     public static string LanguageName(string code) => code.ToLowerInvariant() switch
     {
-        "auto" => "자동",
-        "ko" => "한국어",
+        "auto" => UiText.Current.Auto,
+        "ko" => UiText.Current.Korean,
         "en" => "English",
         _ => code,
     };
@@ -13,8 +13,8 @@ public static class DisplayNames
     /// <summary>받아쓰기 방식(transcript_mode)의 화면 이름. 설정 창의 선택지와 같은 말.</summary>
     public static string ModeName(string mode) => mode.ToLowerInvariant() switch
     {
-        "clean" => "정리",
-        "verbatim" => "그대로",
+        "clean" => UiText.Current.Clean,
+        "verbatim" => UiText.Current.Verbatim,
         _ => mode,
     };
 
@@ -34,6 +34,6 @@ public static class DisplayNames
                                            || d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
             ? "GPU" : "CPU";
         if (string.IsNullOrWhiteSpace(serverUrl)) return $"{model}, {device}";
-        return $"{model}, {device}, {(string.IsNullOrWhiteSpace(serverName) ? "원격 서버" : serverName)}";
+        return $"{model}, {device}, {(string.IsNullOrWhiteSpace(serverName) ? UiText.Current.RemoteServer : serverName)}";
     }
 }

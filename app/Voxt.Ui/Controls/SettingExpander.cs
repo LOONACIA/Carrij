@@ -37,7 +37,7 @@ public sealed class SettingExpander : SettingCard
 
     private void UpdateName()
     {
-        if (_toggle != null) AutomationProperties.SetName(_toggle, $"{Header} 펼치기");
+        if (_toggle != null) AutomationProperties.SetName(_toggle, UiText.Current.Expand(Header));
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

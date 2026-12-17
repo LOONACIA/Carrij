@@ -1,4 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:t="using:Voxt"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="using:Voxt.Ui.Controls">
     <Styles.Resources>
@@ -492,7 +493,7 @@
             <ControlTemplate>
                 <Grid>
                     <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <TextBlock Name="StateText" Text="끔" VerticalAlignment="Center" Margin="0,0,10,0"
+                        <TextBlock Name="StateText" VerticalAlignment="Center" Margin="0,0,10,0"
                                    FontFamily="{DynamicResource MonoFont}" FontSize="12.5"
                                    Foreground="{DynamicResource TextMuted}"
                                    AutomationProperties.AccessibilityView="Raw"/>
@@ -512,8 +513,11 @@
         <Setter Property="BorderBrush" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="Background" Value="{DynamicResource ControlHover}"/>
     </Style>
+    <Style Selector="CheckBox.Switch /template/ TextBlock#StateText">
+        <Setter Property="Text" Value="{Binding Off, Source={x:Static t:UiText.Current}}"/>
+    </Style>
     <Style Selector="CheckBox.Switch:checked /template/ TextBlock#StateText">
-        <Setter Property="Text" Value="켬"/>
+        <Setter Property="Text" Value="{Binding On, Source={x:Static t:UiText.Current}}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
         <Setter Property="FontWeight" Value="Bold"/>
     </Style>
@@ -571,11 +575,11 @@
             <ControlTemplate>
                 <Grid>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <RepeatButton Name="PART_Decrease" Classes="StepButton" Content="−" AutomationProperties.Name="줄이기"/>
+                        <RepeatButton Name="PART_Decrease" Classes="StepButton" Content="−" AutomationProperties.Name="{Binding Decrease, Source={x:Static t:UiText.Current}}"/>
                         <TextBlock Text="{TemplateBinding Text}" MinWidth="72" TextAlignment="Center" VerticalAlignment="Center"
                                    FontFamily="{DynamicResource MonoFont}" FontSize="13.5" FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimary}" Padding="6,0"/>
-                        <RepeatButton Name="PART_Increase" Classes="StepButton" Content="+" AutomationProperties.Name="늘리기"/>
+                        <RepeatButton Name="PART_Increase" Classes="StepButton" Content="+" AutomationProperties.Name="{Binding Increase, Source={x:Static t:UiText.Current}}"/>
                     </StackPanel>
                     <Border Classes="FocusOutline" Margin="-5,-3"/>
                 </Grid>

@@ -1,0 +1,53 @@
+namespace Voxt;
+
+public sealed partial class KoreanText
+{
+    public override string InvalidRoot => "최상위가 객체가 아닙니다.";
+    public override string SettingsCreateFailed(string? error) => $"설정 파일을 만들지 못했습니다: {error}";
+    public override string SettingsInvalid(string? error) => $"설정 파일 형식이 잘못돼 기본값을 씁니다: {error}";
+    public override string SettingsFormat(string? error) => $"설정 파일 형식이 잘못됐습니다: {error}";
+    public override string SettingsWriteFailed(string? error) => $"설정 파일에 쓰지 못했습니다: {error}";
+    public override string UnsupportedFormat(string? format) => $"지원하지 않는 마이크 형식: {format}";
+    public override string ServerRestartBlocked => "서버를 다시 시작하지 않음";
+    public override string FinishRecording => "녹음을 마친 뒤 눌러 주세요";
+    public override string AutostartOff => "자동 실행 끔";
+    public override string AutostartFailed => "자동 실행을 바꾸지 못함";
+    public override string AutostartRead(string? error) => $"자동 실행 상태를 읽지 못함: {error}";
+    public override string OtherPath => "다른 위치의 voxt가 등록돼 있습니다. 켜면 지금 실행 중인 voxt로 바꿉니다";
+    public override string DisabledStartup => "작업 관리자의 시작 앱에서 꺼져 있습니다. 켜면 다시 켭니다";
+    public override string Minutes(double value) => $"{value:0}분";
+    public override string Seconds(double value) => $"{value:0.0}초";
+    public override string Off => "끔";
+    public override string ShortSeconds(double value) => $"{value:0.#}초";
+    public override string RestoreHelp => "붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다";
+    public override string RestorePaused => "바로 붙여넣기를 켜야 쓰입니다 · 켜면 다시 되돌립니다";
+    public override string NeedsPaste => "바로 붙여넣기를 켜야 쓸 수 있습니다";
+    public override string PasteRequired => "바로 붙여넣기를 켜야 쓰입니다";
+    public override string RestoreRequired => "원래 클립보드 되돌리기를 켜야 쓰입니다";
+    public override string IncreaseDelay => "원래 클립보드 내용이 대신 붙여넣어지면 늘리세요";
+    public override string ShortHelp => "언어가 '자동'일 때 이보다 짧으면 아래 언어로 받아씁니다";
+    public override string AutoOnly => "언어가 '자동'일 때만 쓰입니다";
+    public override string ShortDisabled => "짧은 녹음 기준이 '끔'이라 쓰이지 않습니다";
+    public override string ShortBelowMin => "짧은 녹음 기준이 최소 녹음 길이보다 짧아 쓰이지 않습니다";
+    public override string ErrorName(string? message) => $"오류: {message}";
+    public override string WarningName(string? message) => $"주의: {message}";
+    public override string Expand(string? header) => $"{header} 펼치기";
+    public override string RangeOnly => "값은 범위로만 바꿀 수 있습니다.";
+    public override string DefaultMicrophone => IsMac ? "시스템 기본 마이크" : "Windows 기본 마이크";
+    public override string AutostartEnabled => IsMac ? "로그인할 때 자동 실행 켬" : "Windows 시작 시 자동 실행 켬";
+    public override string AutostartHeader => IsMac ? "로그인할 때 자동 실행" : "Windows 시작 시 자동 실행";
+    public override string AutostartDescription => IsMac ? "로그인하면 메뉴 막대에서 바로 대기합니다" : "로그인하면 트레이에서 바로 대기합니다";
+    public override string ThisDevice => IsMac ? "이 Mac" : "이 PC";
+    public override string UnknownDevice => "알 수 없는 장치";
+    public override string DisplayLanguage => "화면 언어";
+    public override string SystemLanguage => "시스템";
+    public override string KoreanNative => "한국어";
+    public override string RestartHint => "다시 시작하면 바뀝니다";
+    public override string RestartNow => "지금 다시 시작";
+    public override string RestartBlocked => "앱을 다시 시작하지 않음";
+    public override string RestartFailed(string? error) => $"다시 시작하지 못했습니다: {error}";
+    public override string ModelName(string? model) => $"모델: {model}";
+    public override string PairInstructions(string? command) => $"서버 컴퓨터가 보여 주는 숫자 6자리를 입력하세요. Windows PC면 voxt 설정 창 → '같은 네트워크에 공유' → 'PC 연결', Mac이면{command}에 나옵니다:";
+    public override string MacInstructions(string? command) => $"또는 Mac에서{command}가 보여 주는 숫자 6자리:";
+    public override string ShareInstructions(string? name, int count) => $"다른 PC의 voxt에서 '원격 서버 → 찾기'에서 '{name}' 서버를 고르세요{(count > 0 ? $" · 연결한 PC {count}대" : "")}";
+}

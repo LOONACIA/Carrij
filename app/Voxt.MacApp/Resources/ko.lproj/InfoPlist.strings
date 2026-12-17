@@ -1,0 +1,2 @@
+"NSLocalNetworkUsageDescription" = "같은 네트워크에서 voxt 서버를 찾고 연결합니다.";
+"NSMicrophoneUsageDescription" = "단축키를 누르고 말하는 동안 녹음해 받아씁니다. 녹음은 받아쓰기에만 쓰고 저장하지 않습니다.";

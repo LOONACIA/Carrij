@@ -3,10 +3,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Voxt.Presentation;
 
 public sealed partial class BehaviorViewModel(SettingsService settings, DictationService dictation,
-    IAutostart autostart, IOverlay overlay, IUiDispatcher dispatcher,
-    PlatformConventions? conventions = null) : ObservableObject
+    IAutostart autostart, IOverlay overlay, IUiDispatcher dispatcher) : ObservableObject
 {
-    public string AutostartHeader => (conventions ?? PlatformConventions.Windows).AutostartHeader;
+    public string AutostartHeader => UiText.Current.AutostartHeader;
 
     private AppSettings Settings => settings.Current;
 
@@ -33,13 +32,13 @@ public sealed partial class BehaviorViewModel(SettingsService settings, Dictatio
             if (enable) autostart.Enable();
             else autostart.Disable();
             Log.Info(enable ? $"자동 실행 켬: {autostart.Command}" : "자동 실행 끔");
-            overlay.ShowStatus(OverlayKind.Info, enable ? (conventions ?? PlatformConventions.Windows).AutostartEnabled : "자동 실행 끔",
+            overlay.ShowStatus(OverlayKind.Info, enable ? UiText.Current.AutostartEnabled : UiText.Current.AutostartOff,
                 autoHide: TimeSpan.FromSeconds(1.5));
         }
         catch (Exception ex)
         {
             Log.Warn($"자동 실행 설정 실패: {ex.Message}");
-            overlay.ShowStatus(OverlayKind.Error, "자동 실행을 바꾸지 못함", ex.Message, TimeSpan.FromSeconds(4));
+            overlay.ShowStatus(OverlayKind.Error, UiText.Current.AutostartFailed, ex.Message, TimeSpan.FromSeconds(4));
         }
     }
 
@@ -52,15 +51,15 @@ public sealed partial class BehaviorViewModel(SettingsService settings, Dictatio
         }
         catch (Exception ex)
         {
-            AutostartDescription = $"자동 실행 상태를 읽지 못함: {ex.Message}";
+            AutostartDescription = UiText.Current.AutostartRead(ex.Message);
             return;
         }
         SetProperty(ref _autostart, state == AutostartState.On, nameof(Autostart));
         AutostartDescription = state switch
         {
-            AutostartState.OtherPath => "다른 위치의 voxt가 등록돼 있습니다. 켜면 지금 실행 중인 voxt로 바꿉니다",
-            AutostartState.DisabledInTaskManager => "작업 관리자의 시작 앱에서 꺼져 있습니다. 켜면 다시 켭니다",
-            _ => (conventions ?? PlatformConventions.Windows).AutostartDescription,
+            AutostartState.OtherPath => UiText.Current.OtherPath,
+            AutostartState.DisabledInTaskManager => UiText.Current.DisabledStartup,
+            _ => UiText.Current.AutostartDescription,
         };
     }
 
@@ -96,9 +95,9 @@ public sealed partial class BehaviorViewModel(SettingsService settings, Dictatio
     private double _restoreDelayMs;
 
     public string HoldThresholdMsText => $"{Math.Clamp(HoldThresholdMs, HoldMin, HoldMax):0}ms";
-    public string MaxRecordingMinutesText => $"{Math.Clamp(MaxRecordingMinutes, MaxMinutesMin, MaxMinutesMax):0}분";
-    public string MinRecordingSecondsText => $"{Math.Clamp(MinRecordingSeconds, MinSecondsMin, MinSecondsMax):0.0}초";
-    public string ShortClipSecondsText => ShortClipSeconds <= ShortMin ? "끔" : $"{Math.Clamp(ShortClipSeconds, ShortMin, ShortMax):0.#}초";
+    public string MaxRecordingMinutesText => UiText.Current.Minutes(Math.Clamp(MaxRecordingMinutes, MaxMinutesMin, MaxMinutesMax));
+    public string MinRecordingSecondsText => UiText.Current.Seconds(Math.Clamp(MinRecordingSeconds, MinSecondsMin, MinSecondsMax));
+    public string ShortClipSecondsText => ShortClipSeconds <= ShortMin ? UiText.Current.Off : UiText.Current.ShortSeconds(Math.Clamp(ShortClipSeconds, ShortMin, ShortMax));
     public string RestoreDelayMsText => $"{Math.Clamp(RestoreDelayMs, DelayMin, DelayMax):0}ms";
 
     // RangeBase가 범위 끝값을 돌려주더라도 원래 설정을 덮어쓰지 않는다.
@@ -170,17 +169,17 @@ public sealed partial class BehaviorViewModel(SettingsService settings, Dictatio
 
         var paste = Settings.Paste;
         RestoreEnabled = paste.AutoPaste;
-        RestoreDescription = paste.AutoPaste ? "붙여넣은 뒤 받아쓰기 전에 복사해 둔 내용으로 돌려놓습니다"
-            : paste.RestoreClipboard ? "바로 붙여넣기를 켜야 쓰입니다 · 켜면 다시 되돌립니다" : "바로 붙여넣기를 켜야 쓸 수 있습니다";
+        RestoreDescription = paste.AutoPaste ? UiText.Current.RestoreHelp
+            : paste.RestoreClipboard ? UiText.Current.RestorePaused : UiText.Current.NeedsPaste;
         RestoreDelayEnabled = paste.AutoPaste && paste.RestoreClipboard;
-        RestoreDelayDescription = !paste.AutoPaste ? "바로 붙여넣기를 켜야 쓰입니다" : !paste.RestoreClipboard ? "원래 클립보드 되돌리기를 켜야 쓰입니다"
-            : "원래 클립보드 내용이 대신 붙여넣어지면 늘리세요";
+        RestoreDelayDescription = !paste.AutoPaste ? UiText.Current.PasteRequired : !paste.RestoreClipboard ? UiText.Current.RestoreRequired
+            : UiText.Current.IncreaseDelay;
 
         ShortEnabled = string.Equals(Settings.Language, "auto", StringComparison.OrdinalIgnoreCase);
-        ShortDescription = ShortEnabled ? "언어가 '자동'일 때 이보다 짧으면 아래 언어로 받아씁니다" : "언어가 '자동'일 때만 쓰입니다";
-        ShortLanguageDescription = !ShortEnabled ? "언어가 '자동'일 때만 쓰입니다"
-            : Settings.ShortClipSeconds <= 0 ? "짧은 녹음 기준이 '끔'이라 쓰이지 않습니다"
-            : Settings.ShortClipSeconds <= Settings.MinRecordingSeconds ? "짧은 녹음 기준이 최소 녹음 길이보다 짧아 쓰이지 않습니다"
+        ShortDescription = ShortEnabled ? UiText.Current.ShortHelp : UiText.Current.AutoOnly;
+        ShortLanguageDescription = !ShortEnabled ? UiText.Current.AutoOnly
+            : Settings.ShortClipSeconds <= 0 ? UiText.Current.ShortDisabled
+            : Settings.ShortClipSeconds <= Settings.MinRecordingSeconds ? UiText.Current.ShortBelowMin
             : "";
         ShortLanguageEnabled = ShortEnabled && Settings.ShortClipSeconds > 0 && Settings.ShortClipSeconds > Settings.MinRecordingSeconds;
     }

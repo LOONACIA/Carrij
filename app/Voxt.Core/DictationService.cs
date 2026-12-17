@@ -66,7 +66,6 @@ public sealed class DictationService : IDisposable
         _recorder.Failed += message => _dispatcher.Post(() => OnRecorderFailed(message));
     }
 
-    public PlatformConventions Conventions => _conventions;
     public ServerDiscovery Discovery => _discovery;
 
     // ---------------- 단축키 ----------------
@@ -83,17 +82,17 @@ public sealed class DictationService : IDisposable
                 if (_recording)
                 {
                     _toggleMode = true;
-                    _overlay.ShowStatus(OverlayKind.Recording, _recordingTitle, $"{_hotkey.Display}로 끝내기 · Esc 취소");
+                    _overlay.ShowStatus(OverlayKind.Recording, _recordingTitle, UiText.Current.StopOrCancel(_hotkey.Display));
                 }
                 break;
             case HotkeyAction.Stop:
                 _ = FinishRecordingAsync();
                 break;
             case HotkeyAction.Cancel:
-                CancelRecording(reason ?? "취소됨");
+                CancelRecording(reason ?? UiText.Current.Canceled);
                 break;
             case HotkeyAction.Busy:
-                _overlay.ShowStatus(OverlayKind.Working, "받아쓰는 중입니다", "끝나면 다시 눌러 주세요", TimeSpan.FromSeconds(1.5));
+                _overlay.ShowStatus(OverlayKind.Working, UiText.Current.Working, UiText.Current.WaitToRetry, TimeSpan.FromSeconds(1.5));
                 break;
         }
     }
@@ -104,7 +103,7 @@ public sealed class DictationService : IDisposable
         if (status.State == ServerState.Off)
         {
             _machine.CancelRecording();
-            _overlay.ShowStatus(OverlayKind.Info, "받아쓸 곳을 아직 고르지 않았습니다", $"설정 창에서 {_conventions.ThisDevice} 또는 원격 서버를 고르세요",
+            _overlay.ShowStatus(OverlayKind.Info, UiText.Current.ChooseFirst, UiText.Current.ChooseInSettings,
                 TimeSpan.FromSeconds(4));
             return;
         }
@@ -112,7 +111,7 @@ public sealed class DictationService : IDisposable
         {
             _machine.CancelRecording();
             var kind = status.State == ServerState.Error ? OverlayKind.Error : OverlayKind.Info;
-            _overlay.ShowStatus(kind, status.State == ServerState.Error ? "서버 오류" : "모델 로딩 중", status.Message,
+            _overlay.ShowStatus(kind, status.State == ServerState.Error ? UiText.Current.ServerError : UiText.Current.ModelLoading, status.Message,
                 TimeSpan.FromSeconds(status.State == ServerState.Error ? 4 : 2));
             return;
         }
@@ -124,7 +123,7 @@ public sealed class DictationService : IDisposable
         {
             _machine.CancelRecording();
             Log.Warn($"녹음 시작 실패: {ex.Message}");
-            _overlay.ShowStatus(OverlayKind.Error, "녹음할 수 없음", ex.Message, TimeSpan.FromSeconds(5));
+            _overlay.ShowStatus(OverlayKind.Error, UiText.Current.CannotRecord, ex.Message, TimeSpan.FromSeconds(5));
             return;
         }
         _recording = true;
@@ -135,9 +134,9 @@ public sealed class DictationService : IDisposable
         if (_recorder.FellBackToDefault)
         {
             Log.Warn($"설정한 마이크({_settings.Microphone.Name})를 찾지 못해 기본 장치로 녹음: {_recorder.DeviceName}");
-            _recordingTitle = "기본 마이크로 녹음 중";
+            _recordingTitle = UiText.Current.RecordingDefault;
         }
-        _tray.SetStatus("녹음 중");
+        _tray.SetStatus(UiText.Current.Recording);
         _overlay.ShowStatus(OverlayKind.Recording, _recordingTitle, "0:00");
     }
 
@@ -152,8 +151,8 @@ public sealed class DictationService : IDisposable
             return;
         }
         var clock = TimeSpan.FromSeconds(elapsed).ToString(@"m\:ss");
-        string detail = remaining <= 30 ? $"{clock} · {remaining:0}초 남음"
-            : _toggleMode ? $"{clock} · {_hotkey.Display}로 끝내기" : clock;
+        string detail = remaining <= 30 ? UiText.Current.TimeLeft(clock, remaining)
+            : _toggleMode ? UiText.Current.StopRecording(clock, _hotkey.Display) : clock;
         _overlay.SetDetail(detail);
     }
 
@@ -174,7 +173,7 @@ public sealed class DictationService : IDisposable
         _recorder.Cancel();
         Log.Warn($"녹음 중 오류: {message}");
         ShowIdleTray();
-        _overlay.ShowStatus(OverlayKind.Error, "녹음이 중단됨", message, TimeSpan.FromSeconds(5));
+        _overlay.ShowStatus(OverlayKind.Error, UiText.Current.Interrupted, message, TimeSpan.FromSeconds(5));
     }
 
     private async Task FinishRecordingAsync()
@@ -194,19 +193,19 @@ public sealed class DictationService : IDisposable
         catch (Exception ex)
         {
             Log.Error("녹음 종료 실패", ex);
-            _overlay.ShowStatus(OverlayKind.Error, "녹음을 마치지 못함", ex.Message, TimeSpan.FromSeconds(4));
+            _overlay.ShowStatus(OverlayKind.Error, UiText.Current.StopFailed, ex.Message, TimeSpan.FromSeconds(4));
             Finish();
             return;
         }
 
         if (audio.DurationSeconds < _settings.MinRecordingSeconds)
         {
-            _overlay.ShowStatus(OverlayKind.Info, "너무 짧아서 버림", autoHide: TimeSpan.FromSeconds(1.2));
+            _overlay.ShowStatus(OverlayKind.Info, UiText.Current.TooShort, autoHide: TimeSpan.FromSeconds(1.2));
             Finish();
             return;
         }
 
-        _tray.SetStatus("받아쓰는 중");
+        _tray.SetStatus(UiText.Current.Transcribing);
         _overlay.ShowStatus(OverlayKind.Working, ""); // 써 내려가는 잉크 줄
         byte[] wav = await Task.Run(() => AudioConvert.ToWav16kMono(audio.Samples, audio.SampleRate));
         await TranscribeAndPasteAsync(wav, audio.DurationSeconds);
@@ -220,7 +219,7 @@ public sealed class DictationService : IDisposable
             var endpoint = _server.Endpoint;
             if (endpoint is null || _server.Status.State != ServerState.Ready)
             {
-                _overlay.ShowStatus(OverlayKind.Error, "서버가 준비되지 않음", "잠시 뒤 다시 말해 주세요", TimeSpan.FromSeconds(4));
+                _overlay.ShowStatus(OverlayKind.Error, UiText.Current.ServerNotReady, UiText.Current.TryLater, TimeSpan.FromSeconds(4));
                 return;
             }
             string language = _settings.LanguageFor(duration);
@@ -236,8 +235,8 @@ public sealed class DictationService : IDisposable
             catch (TranscriptionException ex)
             {
                 Log.Warn($"변환 실패 (요청 {id}): {ex.Message}");
-                _overlay.ShowStatus(OverlayKind.Error, ex.TimedOut ? "받아쓰기 시간 초과" : "받아쓰기 실패",
-                    ex.Unauthorized ? $"{_conventions.ThisDevice}의 연결이 해제됐습니다 · 설정 창에서 다시 페어링해 주세요" : $"{ex.Message} · 다시 말해 주세요",
+                _overlay.ShowStatus(OverlayKind.Error, ex.TimedOut ? UiText.Current.TimedOut : UiText.Current.TranscriptionFailed,
+                    ex.Unauthorized ? UiText.Current.PairAgain : UiText.Current.TryAgain(ex.Message),
                     TimeSpan.FromSeconds(ex.Unauthorized ? 8 : 5));
                 return;
             }
@@ -247,7 +246,7 @@ public sealed class DictationService : IDisposable
             var text = result.Text.Trim();
             if (text.Length == 0)
             {
-                _overlay.ShowStatus(OverlayKind.Info, "인식된 말이 없음", autoHide: TimeSpan.FromSeconds(1.5));
+                _overlay.ShowStatus(OverlayKind.Info, UiText.Current.NoSpeech, autoHide: TimeSpan.FromSeconds(1.5));
                 return;
             }
             ShowPasteResult(await _output.PasteAsync(text, _settings.Paste));
@@ -255,7 +254,7 @@ public sealed class DictationService : IDisposable
         catch (Exception ex)
         {
             Log.Error("변환·붙여넣기 오류", ex);
-            _overlay.ShowStatus(OverlayKind.Error, "오류", ex.Message, TimeSpan.FromSeconds(5));
+            _overlay.ShowStatus(OverlayKind.Error, UiText.Current.Error, ex.Message, TimeSpan.FromSeconds(5));
         }
         finally
         {
@@ -309,7 +308,7 @@ public sealed class DictationService : IDisposable
     /// <summary>모델을 바꿀 수 없으면 그 이유.</summary>
     public string? ModelLockReason()
     {
-        if (_recording || _machine.Phase != HotkeyPhase.Idle) return "받아쓰는 중에는 바꿀 수 없음";
+        if (_recording || _machine.Phase != HotkeyPhase.Idle) return UiText.Current.DictationLocked;
         return null;
     }
 
@@ -318,7 +317,7 @@ public sealed class DictationService : IDisposable
     {
         if (ModelLockReason() is { } reason)
         {
-            _overlay.ShowStatus(OverlayKind.Info, "모델을 바꾸지 못함", reason, TimeSpan.FromSeconds(2.5));
+            _overlay.ShowStatus(OverlayKind.Info, UiText.Current.ModelChangeFailed, reason, TimeSpan.FromSeconds(2.5));
             return;
         }
         if (string.Equals(model, _settings.Server.Model, StringComparison.OrdinalIgnoreCase)) return;
@@ -327,7 +326,7 @@ public sealed class DictationService : IDisposable
         _settingsService.Set(["server", "model"], model, s => s.Server.Model = model);
         if (!_settings.Server.RunLocal) return; // 서버를 고르기 전: 받을 모델만 바꾼다 (설정 창이 크기를 다시 보인다)
         _readyAnnounced = false; // 준비되면 다시 알린다
-        _overlay.ShowStatus(OverlayKind.Working, "모델 바꾸는 중", model, TimeSpan.FromMinutes(2));
+        _overlay.ShowStatus(OverlayKind.Working, UiText.Current.Switching, model, TimeSpan.FromMinutes(2));
         _server.Restart();
     }
 
@@ -344,7 +343,7 @@ public sealed class DictationService : IDisposable
     /// <summary>원격 서버가 쓸 모델을 바꾼다 (그 서버를 쓰는 모든 PC에 적용). 서버가 받고 불러오는 동안은 "로딩 중"으로 보인다.</summary>
     public async Task SetRemoteModelAsync(string model, CancellationToken ct)
     {
-        var endpoint = RemoteEndpoint() ?? throw new InvalidOperationException("원격 서버에 연결돼 있지 않습니다.");
+        var endpoint = RemoteEndpoint() ?? throw new InvalidOperationException(UiText.Current.NotRemote);
         Log.Info($"원격 서버의 모델 바꾸기: {model}");
         await _client.SetModelAsync(endpoint, model, ct);
         _readyAnnounced = false; // 준비되면 다시 알린다
@@ -366,7 +365,7 @@ public sealed class DictationService : IDisposable
             return;
         }
         if (_settings.Server.RunLocal && string.Equals(model, _settings.Server.Model, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("지금 쓰는 모델은 지울 수 없습니다. 다른 모델로 바꾼 뒤 지우세요.");
+            throw new InvalidOperationException(UiText.Current.ModelInUse);
         await ServerHost.DeleteLocalModelAsync(_settings.Server, model);
     }
 
@@ -379,7 +378,7 @@ public sealed class DictationService : IDisposable
 
     /// <summary>서버를 바꿀 수 없는 이유. 녹음·변환 중이면 막는다 (끝나기 전에 서버가 바뀌면 결과를 잃는다).</summary>
     public string? ServerLockReason() =>
-        _recording || _machine.Phase != HotkeyPhase.Idle ? "받아쓰는 중에는 바꿀 수 없음" : null;
+        _recording || _machine.Phase != HotkeyPhase.Idle ? UiText.Current.DictationLocked : null;
 
     /// <summary>
     /// 기억해 둔 원격 서버에 저장된 토큰으로 다시 붙어 본다 (코드 없이). 서버가 토큰을 받으면 연결하고 true.
@@ -471,7 +470,7 @@ public sealed class DictationService : IDisposable
             Log.Info($"명령으로 연결: 페어링 완료: {name} ({p.BaseUri})");
             UseServer(p.BaseUri.GetLeftPart(UriPartial.Authority), p.Result.Token, p.Result.ServerId, name, p.Result.DeviceId);
             LastInviteServer = name;
-            _tray.ShowNotice("원격 서버에 연결했습니다", $"{name}에서 받아씁니다.");
+            _tray.ShowNotice(UiText.Current.RemoteConnected, UiText.Current.TranscribeOn(name));
         }
         else Log.Info("명령으로 연결: 만료");
         Invite = null;
@@ -501,13 +500,13 @@ public sealed class DictationService : IDisposable
     public void SetLanguage(string language, bool announce = true)
     {
         _settingsService.Set(["language"], language, s => s.Language = language);
-        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"언어: {DisplayNames.LanguageName(language)}", autoHide: TimeSpan.FromSeconds(1.5));
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, UiText.Current.LanguageChanged(DisplayNames.LanguageName(language)), autoHide: TimeSpan.FromSeconds(1.5));
     }
 
     public void SetTranscriptMode(string mode, bool announce = true)
     {
         _settingsService.Set(["transcriptMode"], mode, s => s.TranscriptMode = mode);
-        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"받아쓰기 방식: {DisplayNames.ModeName(mode)}", autoHide: TimeSpan.FromSeconds(1.5));
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, UiText.Current.ModeChanged(DisplayNames.ModeName(mode)), autoHide: TimeSpan.FromSeconds(1.5));
     }
 
     /// <param name="device">null이면 Windows 기본 장치.</param>
@@ -515,7 +514,7 @@ public sealed class DictationService : IDisposable
     {
         var value = new JsonObject { ["id"] = device?.Id, ["name"] = device?.Name };
         _settingsService.Set(["microphone"], value, s => s.Microphone = new MicrophoneSettings { Id = device?.Id, Name = device?.Name });
-        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"마이크: {device?.Name ?? _conventions.DefaultMicrophone}", autoHide: TimeSpan.FromSeconds(1.5));
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, UiText.Current.MicChanged(device?.Name ?? UiText.Current.DefaultMicrophone), autoHide: TimeSpan.FromSeconds(1.5));
     }
 
     /// <summary>단축키를 바꾼다. 녹음 중이거나 쓸 수 없는 조합이면 false와 이유.</summary>
@@ -535,7 +534,7 @@ public sealed class DictationService : IDisposable
         }
         if (!_machine.SetHotkey(hotkey))
         {
-            error = "녹음 중에는 바꿀 수 없습니다.";
+            error = UiText.Current.RecordingLocked;
             return false;
         }
         _hotkey = hotkey;
@@ -578,12 +577,12 @@ public sealed class DictationService : IDisposable
         if (status.State == ServerState.Ready && !_readyAnnounced)
         {
             _readyAnnounced = true;
-            _overlay.ShowStatus(OverlayKind.Success, "voxt 준비됨", $"{_hotkey.Display} 누른 채 말하기 · {DisplayNames.ShortModel(status.Model, status.Device, _settings.Server.Url, _settings.Server.Name)}",
+            _overlay.ShowStatus(OverlayKind.Success, UiText.Current.AppReady, UiText.Current.HoldToTalk(_hotkey.Display, DisplayNames.ShortModel(status.Model, status.Device, _settings.Server.Url, _settings.Server.Name)),
                 TimeSpan.FromSeconds(2.5));
         }
         else if (status.State == ServerState.Error)
         {
-            _overlay.ShowStatus(OverlayKind.Error, "서버 오류", status.Message, TimeSpan.FromSeconds(6));
+            _overlay.ShowStatus(OverlayKind.Error, UiText.Current.ServerError, status.Message, TimeSpan.FromSeconds(6));
         }
     }
 
@@ -593,7 +592,7 @@ public sealed class DictationService : IDisposable
         if (_recording)
         {
             _machine.CancelRecording();
-            CancelRecording("절전·잠금으로 녹음 취소");
+            CancelRecording(UiText.Current.SleepCancel);
         }
     }
 
@@ -647,7 +646,7 @@ public sealed class DictationService : IDisposable
     /// <summary>원격 서버가 스스로 최신 릴리스로 업데이트하게 한다 (설계 §6.7). 다시 시작해 준비되면 다시 알린다.</summary>
     public async Task<ServerUpdateResult> UpdateRemoteServerAsync(CancellationToken ct)
     {
-        var endpoint = RemoteEndpoint() ?? throw new InvalidOperationException("원격 서버에 연결돼 있지 않습니다.");
+        var endpoint = RemoteEndpoint() ?? throw new InvalidOperationException(UiText.Current.NotRemote);
         Log.Info($"원격 서버 업데이트 요청 (지금 {RemoteServerVersion ?? "?"})");
         var result = await _client.UpdateServerAsync(endpoint, ct);
         Log.Info($"원격 서버 업데이트: {result}");
@@ -703,7 +702,7 @@ public sealed class DictationService : IDisposable
         if (_firewall is null || on == _settings.Server.Share) return on == _settings.Server.Share;
         if (ServerLockReason() is { } reason)
         {
-            ShowInfo("공유를 바꾸지 못함", reason);
+            ShowInfo(UiText.Current.ShareChangeFailed, reason);
             return false;
         }
         if (on)
@@ -750,13 +749,13 @@ public sealed class DictationService : IDisposable
     public (ServerState State, string Text) ServerSummary()
     {
         var s = _server.Status;
-        return (s.State, s.State == ServerState.Ready ? $"준비됨 · {DisplayNames.ShortModel(s.Model, s.Device, _settings.Server.Url, _settings.Server.Name)}" : s.Message);
+        return (s.State, s.State == ServerState.Ready ? UiText.Current.ReadyStatus(DisplayNames.ShortModel(s.Model, s.Device, _settings.Server.Url, _settings.Server.Name)) : s.Message);
     }
 
     private string StatusText()
     {
         var s = _server.Status;
-        return s.State == ServerState.Ready ? $"준비됨 ({DisplayNames.ShortModel(s.Model, s.Device, _settings.Server.Url, _settings.Server.Name)})" : s.Message;
+        return s.State == ServerState.Ready ? UiText.Current.ReadyTip(DisplayNames.ShortModel(s.Model, s.Device, _settings.Server.Url, _settings.Server.Name)) : s.Message;
     }
 
     public void Dispose()

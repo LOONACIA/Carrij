@@ -8,8 +8,8 @@ namespace Voxt.Presentation;
 public sealed record InstalledModelItem(string Name, string Description, bool CanDelete, bool Confirming,
     IRelayCommand DeleteCommand)
 {
-    public string ButtonText => !CanDelete ? "쓰는 중" : Confirming ? "정말 지우기" : "지우기";
-    public string AutomationName => !CanDelete ? $"{Name}: 쓰는 중이라 지울 수 없음" : $"{Name} 지우기";
+    public string ButtonText => !CanDelete ? UiText.Current.InUse : Confirming ? UiText.Current.ConfirmDelete : UiText.Current.Delete;
+    public string AutomationName => !CanDelete ? UiText.Current.CannotDelete(Name) : UiText.Current.DeleteName(Name);
 }
 
 /// <summary>
@@ -21,7 +21,7 @@ public sealed partial class InstalledModelsViewModel(SettingsService settings, D
     private AppSettings Settings => settings.Current;
     private string? _confirmDelete;
 
-    [ObservableProperty] private string _header = "받은 모델";
+    [ObservableProperty] private string _header = UiText.Current.InstalledModels;
     [ObservableProperty] private string _description = "";
     [ObservableProperty] private bool _canRefresh = true;
     public ObservableCollection<InstalledModelItem> Items { get; } = [];
@@ -34,19 +34,19 @@ public sealed partial class InstalledModelsViewModel(SettingsService settings, D
         _confirmDelete = null;
         CanRefresh = false;
         bool remote = dictation.IsRemote;
-        Header = remote ? $"받은 모델 · {(string.IsNullOrWhiteSpace(Settings.Server.Name) ? "원격 서버" : Settings.Server.Name)}" : $"받은 모델 · {dictation.Conventions.ThisDevice}";
-        Description = "확인하는 중…";
+        Header = remote ? UiText.Current.ModelsOn(string.IsNullOrWhiteSpace(Settings.Server.Name) ? UiText.Current.RemoteServer : Settings.Server.Name) : UiText.Current.LocalModels;
+        Description = UiText.Current.Checking;
         InstalledModels? models = null;
         string? error = null;
         try
         {
             models = await dictation.ListModelsAsync(CancellationToken.None);
-            if (models is null) error = "확인하지 못했습니다 (서버 실행 파일이 없거나 예전 버전)";
+            if (models is null) error = UiText.Current.ModelsUnavailable;
         }
         catch (Exception ex)
         {
             Log.Warn($"받은 모델을 확인하지 못함: {ex.Message}");
-            error = ex is ServerRejectedException r ? Messages.WithoutStatus(r.Message) : $"확인하지 못했습니다: {TranscriptionClient.DescribeError(ex)}";
+            error = ex is ServerRejectedException r ? Messages.WithoutStatus(r.Message) : UiText.Current.CheckFailed(TranscriptionClient.DescribeError(ex));
         }
         finally
         {
@@ -64,14 +64,14 @@ public sealed partial class InstalledModelsViewModel(SettingsService settings, D
             return;
         }
         long total = models.Models.Sum(m => m.Bytes);
-        Description = models.Models.Count == 0 ? "받아 둔 모델이 없습니다"
-            : $"{models.Models.Count}개 · {Size(total)}. 쓰지 않는 모델은 지워도 됩니다 (다시 고르면 다시 받습니다)";
+        Description = models.Models.Count == 0 ? UiText.Current.NoModels
+            : UiText.Current.ModelCount(models.Models.Count, Size(total));
         foreach (var m in models.Models.OrderBy(m => m.Model, StringComparer.Ordinal))
         {
             bool inUse = string.Equals(m.Model, models.Current, StringComparison.OrdinalIgnoreCase);
             bool confirming = _confirmDelete == m.Model;
             Items.Add(new InstalledModelItem(m.Model,
-                inUse ? $"{Size(m.Bytes)} · 지금 쓰는 모델" : Size(m.Bytes),
+                inUse ? UiText.Current.CurrentModel(Size(m.Bytes)) : Size(m.Bytes),
                 !inUse, confirming, new RelayCommand(() =>
                 {
                     if (inUse) return;
@@ -88,7 +88,7 @@ public sealed partial class InstalledModelsViewModel(SettingsService settings, D
 
     private async void DeleteModel(string model)
     {
-        Description = $"{model}을 지우는 중…";
+        Description = UiText.Current.Deleting(model);
         try
         {
             await dictation.DeleteModelAsync(model, CancellationToken.None);
@@ -97,7 +97,7 @@ public sealed partial class InstalledModelsViewModel(SettingsService settings, D
         {
             Log.Warn($"받은 모델을 지우지 못함: {model}: {ex.Message}");
             _confirmDelete = null;
-            Description = ex is ServerRejectedException r ? Messages.WithoutStatus(r.Message) : $"지우지 못했습니다: {ex.Message}";
+            Description = ex is ServerRejectedException r ? Messages.WithoutStatus(r.Message) : UiText.Current.DeleteFailed(ex.Message);
             return;
         }
         Deleted?.Invoke();

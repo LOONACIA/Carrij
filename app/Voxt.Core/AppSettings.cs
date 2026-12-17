@@ -19,6 +19,7 @@ public sealed class AppSettings
     /// <summary>이보다 짧은 녹음은 언어 자동 감지 대신 ShortClipLanguage로 지정한다 (모델 카드 권장).</summary>
     public double ShortClipSeconds { get; set; } = 4;
     public string ShortClipLanguage { get; set; } = "ko";
+    public string UiLanguage { get; set; } = "system";
     public string Language { get; set; } = "auto";
 
     /// <summary>clean 또는 verbatim.</summary>
@@ -139,6 +140,13 @@ public static class SettingsStore
     /// <summary>설정을 읽는다. 파일이 없으면 기본값으로 만들고, 형식이 틀리면 기본값을 쓰되 파일은 건드리지 않는다.</summary>
     public static AppSettings Load(string path, out string? error)
     {
+        var settings = LoadDeferred(path, out var describe);
+        error = describe?.Invoke(UiText.Current);
+        return settings;
+    }
+
+    internal static AppSettings LoadDeferred(string path, out Func<UiText, string>? error)
+    {
         error = null;
         if (!File.Exists(path))
         {
@@ -150,7 +158,7 @@ public static class SettingsStore
             }
             catch (Exception ex)
             {
-                error = $"설정 파일을 만들지 못했습니다: {ex.Message}";
+                error = text => text.SettingsCreateFailed(ex.Message);
             }
             return created;
         }
@@ -161,11 +169,12 @@ public static class SettingsStore
             loaded.Paste ??= new PasteSettings();
             loaded.Microphone ??= new MicrophoneSettings();
             loaded.Hotkey ??= ["Ctrl", "Win"];
+            if (loaded.UiLanguage is not ("ko" or "en")) loaded.UiLanguage = "system";
             return loaded;
         }
         catch (Exception ex)
         {
-            error = $"설정 파일 형식이 잘못돼 기본값을 씁니다: {ex.Message}";
+            error = text => text.SettingsInvalid(ex.Message);
             return CreateDefaults();
         }
     }
@@ -186,11 +195,11 @@ public static class SettingsStore
         }
         catch (JsonException ex)
         {
-            error = $"설정 파일 형식이 잘못됐습니다: {ex.Message}";
+            error = UiText.Current.SettingsFormat(ex.Message);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            error = $"설정 파일에 쓰지 못했습니다: {ex.Message}";
+            error = UiText.Current.SettingsWriteFailed(ex.Message);
         }
         return false;
     }

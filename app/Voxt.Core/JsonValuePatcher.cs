@@ -43,7 +43,7 @@ public static class JsonValuePatcher
         using (var document = JsonDocument.Parse(utf8, DocumentOptions))
         {
             // 잘못된 문서는 고치지 않고 거부한다
-            if (document.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException("최상위가 객체가 아닙니다.");
+            if (document.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException(UiText.Current.InvalidRoot);
         }
 
         // 1. 값이 있으면 그 자리만 바꾼다

@@ -34,7 +34,7 @@ public sealed record DownloadProgress(long Done, long Total);
 /// <summary>페어링 결과: 이 기기 전용 토큰과 서버 신원.</summary>
 public sealed record PairResult(string Token, string? ServerId, string? ServerName, string? DeviceId = null);
 
-/// <summary>서버가 요청을 거절했을 때 (401 토큰, 403 페어링 코드 등). 메시지는 서버가 보낸 한국어 문구.</summary>
+/// <summary>서버가 요청을 거절했을 때 (401 토큰, 403 페어링 코드 등). 알려진 오류 유형은 앱 언어로 표시한다.</summary>
 public sealed class ServerRejectedException(string message, HttpStatusCode status, string? type)
     : HttpRequestException(message, null, status)
 {
@@ -131,7 +131,7 @@ public sealed class TranscriptionClient : IDisposable
         using var response = await _http.SendAsync(request, cts.Token);
         var text = await response.Content.ReadAsStringAsync(cts.Token);
         if (response.StatusCode == HttpStatusCode.NotFound)
-            throw new ServerRejectedException("이 서버는 페어링을 지원하지 않습니다. 서버를 --remote로 실행했는지 확인하세요.",
+            throw new ServerRejectedException(UiText.Current.PairUnsupported,
                 response.StatusCode, "not_found");
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
         using var doc = JsonDocument.Parse(text);
@@ -197,7 +197,7 @@ public sealed class TranscriptionClient : IDisposable
         var text = await response.Content.ReadAsStringAsync(cts.Token);
         // 새 서버는 이 경로들에서 404를 내지 않는다 (없는 모델을 지우면 200 deleted=false)
         if (response.StatusCode == HttpStatusCode.NotFound)
-            throw new ServerRejectedException("이 서버는 모델을 바꾸거나 지울 수 없는 예전 버전입니다. 서버를 업데이트하세요.", response.StatusCode, "server_outdated");
+            throw new ServerRejectedException(UiText.Current.OldModelServer, response.StatusCode, "server_outdated");
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
         return text;
     }
@@ -230,7 +230,7 @@ public sealed class TranscriptionClient : IDisposable
             using var response = await _http.SendAsync(request, cts.Token);
             var body = await response.Content.ReadAsStringAsync(cts.Token);
             if (!response.IsSuccessStatusCode)
-                throw new TranscriptionException(ErrorMessage(response.StatusCode, body), unauthorized: response.StatusCode == HttpStatusCode.Unauthorized);
+                throw new TranscriptionException(Rejected(response.StatusCode, body).Message, unauthorized: response.StatusCode == HttpStatusCode.Unauthorized);
             using var doc = JsonDocument.Parse(body);
             var root = doc.RootElement;
             return new TranscriptionResult(
@@ -241,15 +241,15 @@ public sealed class TranscriptionClient : IDisposable
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
-            throw new TranscriptionException($"받아쓰기 시간이 초과됐습니다 ({timeout.TotalSeconds:0}초).", timedOut: true, ex);
+            throw new TranscriptionException(UiText.Current.Timeout(timeout.TotalSeconds), timedOut: true, ex);
         }
         catch (HttpRequestException ex)
         {
-            throw new TranscriptionException($"서버에 연결할 수 없습니다: {DescribeError(ex)}", inner: ex);
+            throw new TranscriptionException(UiText.Current.CannotConnect(DescribeError(ex)), inner: ex);
         }
         catch (JsonException ex)
         {
-            throw new TranscriptionException("서버 응답 형식이 잘못됐습니다.", inner: ex);
+            throw new TranscriptionException(UiText.Current.InvalidResponse, inner: ex);
         }
     }
 
@@ -260,27 +260,27 @@ public sealed class TranscriptionClient : IDisposable
     public static string DescribeError(Exception ex)
     {
         if (ex is OperationCanceledException or TimeoutException)
-            return "응답이 없습니다 (시간 초과). 서버가 꺼져 있거나 네트워크가 끊겼을 수 있습니다.";
-        if (ex is JsonException) return "서버 응답 형식이 잘못됐습니다.";
+            return UiText.Current.NoResponse;
+        if (ex is JsonException) return UiText.Current.InvalidResponse;
         for (var e = ex; e is not null; e = e.InnerException)
         {
             if (e is SocketException se)
             {
                 return se.SocketErrorCode switch
                 {
-                    SocketError.ConnectionRefused => "서버가 꺼져 있거나 포트가 닫혀 있습니다 (연결 거부).",
-                    SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain => "서버 주소를 찾을 수 없습니다.",
+                    SocketError.ConnectionRefused => UiText.Current.Refused,
+                    SocketError.HostNotFound or SocketError.NoData or SocketError.TryAgain => UiText.Current.HostMissing,
                     SocketError.NetworkUnreachable or SocketError.HostUnreachable or SocketError.NetworkDown
-                        => "서버까지 가는 네트워크가 없습니다.",
-                    SocketError.TimedOut => "응답이 없습니다 (시간 초과). 서버가 꺼져 있거나 네트워크가 끊겼을 수 있습니다.",
-                    SocketError.ConnectionReset or SocketError.ConnectionAborted => "서버가 연결을 끊었습니다.",
-                    _ => $"네트워크 오류 ({se.SocketErrorCode}).",
+                        => UiText.Current.Unreachable,
+                    SocketError.TimedOut => UiText.Current.NoResponse,
+                    SocketError.ConnectionReset or SocketError.ConnectionAborted => UiText.Current.Reset,
+                    _ => UiText.Current.NetworkError(se.SocketErrorCode.ToString()),
                 };
             }
         }
         if (ex is HttpRequestException { HttpRequestError: HttpRequestError.ResponseEnded or HttpRequestError.InvalidResponse })
-            return "서버가 응답 도중 연결을 끊었습니다.";
-        return ex.Message; // 서버가 보낸 오류(401 토큰 등)는 이미 한국어 문구
+            return UiText.Current.ResponseEnded;
+        return ex.Message;
     }
 
     private static void Authorize(HttpRequestMessage request, ServerEndpoint endpoint)
@@ -292,29 +292,22 @@ public sealed class TranscriptionClient : IDisposable
     private static ServerRejectedException Rejected(HttpStatusCode status, string body)
     {
         string? type = null;
+        string? message = null;
         try
         {
             using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.TryGetProperty("error", out var err)) type = Str(err, "type");
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("error", out var err)
+                && err.ValueKind == JsonValueKind.Object)
+            {
+                type = Str(err, "type");
+                message = Str(err, "message");
+            }
         }
         catch (JsonException)
         {
         }
-        return new ServerRejectedException(ErrorMessage(status, body), status, type);
-    }
-
-    private static string ErrorMessage(HttpStatusCode status, string body)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(body);
-            if (doc.RootElement.TryGetProperty("error", out var err) && Str(err, "message") is { } message)
-                return $"{message} ({(int)status})";
-        }
-        catch (JsonException)
-        {
-        }
-        return $"서버 오류 ({(int)status})";
+        var text = UiText.Current.ServerMessage(type, message);
+        return new ServerRejectedException(text is null ? UiText.Current.HttpError((int)status) : $"{text} ({(int)status})", status, type);
     }
 
     private static string? Str(JsonElement e, string name) =>

@@ -7,8 +7,8 @@ namespace Voxt.Presentation;
 
 public sealed record SharedDeviceItem(string Name, string Description, bool Confirming, IRelayCommand RemoveCommand)
 {
-    public string ButtonText => Confirming ? "정말 끊기" : "끊기";
-    public string AutomationName => $"{Name} 연결 끊기";
+    public string ButtonText => Confirming ? UiText.Current.ConfirmDisconnect : UiText.Current.RemoveDevice;
+    public string AutomationName => UiText.Current.DisconnectName(Name);
 }
 
 /// <summary>
@@ -72,7 +72,7 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
     {
         _changing = true;
         RowEnabled = false;
-        Hint = on ? new Hint("관리자 확인 창에서 '예'를 누르면 방화벽을 열고 공유합니다", HintTone.Normal) : Hint.Empty;
+        Hint = on ? new Hint(UiText.Current.ApproveFirewall, HintTone.Normal) : Hint.Empty;
         bool ok;
         try
         {
@@ -85,7 +85,7 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         }
         _changing = false;
         Hint = ok ? Hint.Empty
-            : on ? new Hint("방화벽을 열지 못해 공유하지 않았습니다 (관리자 확인을 취소함)", HintTone.Warning)
+            : on ? new Hint(UiText.Current.FirewallCanceled, HintTone.Warning)
             : Hint.Empty;
         if (!ok || !on) StopCode();
         Refresh();
@@ -109,17 +109,20 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         if (!sharing) IsExpanded = false;
         // 방화벽 규칙은 개인 네트워크에만 연다 (설계 §6.7): 공용 네트워크에서는 켜도 다른 PC가 닿지 못한다
         var publicNetworks = local ? PublicNetworks() : [];
-        var notice = publicNetworks.Count == 0 ? Hint.Empty
-            : new Hint($"지금 네트워크('{string.Join("', '", publicNetworks)}')가 공용이라 다른 PC가 닿지 못합니다 · Windows 설정 → 네트워크 및 인터넷에서 '개인 네트워크'로 바꾸세요",
-                HintTone.Warning);
-        if (notice.Text != NetworkNotice.Text) NetworkNotice = notice;
+        if (!_shownNetworks.SequenceEqual(publicNetworks))
+        {
+            _shownNetworks = publicNetworks;
+            NetworkNotice = publicNetworks.Count == 0 ? Hint.Empty
+                : new Hint(UiText.Current.PublicNetwork(string.Join("', '", publicNetworks)), HintTone.Warning);
+        }
         Description = !local
-            ? $"{_dictation.Conventions.ThisDevice}에서 서버를 실행할 때만 공유할 수 있습니다"
+            ? UiText.Current.ShareLocalOnly
             : !Server.Share
-                ? $"같은 네트워크의 다른 PC도 {_dictation.Conventions.ThisDevice}의 서버로 받아씁니다. 켤 때 방화벽 때문에 관리자 확인을 한 번 묻습니다"
-                : $"다른 PC의 voxt에서 '원격 서버 → 찾기'에서 '{ComputerName}' 서버를 고르세요{(Devices.Count > 0 ? $" · 연결한 PC {Devices.Count}대" : "")}";
+                ? UiText.Current.ShareHelp
+                : UiText.Current.ShareInstructions(ComputerName, Devices.Count);
     }
 
+    private IReadOnlyList<string> _shownNetworks = [];
     private IReadOnlyList<string> _publicNetworks = [];
     private DateTimeOffset _publicCheckedAt = DateTimeOffset.MinValue;
 
@@ -151,14 +154,14 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Log.Warn($"연결 코드를 열지 못함: {ex.Message}");
-            Hint = new Hint($"코드를 만들지 못했습니다: {ex.Message}", HintTone.Error);
+            Hint = new Hint(UiText.Current.CodeFailed(ex.Message), HintTone.Error);
             return;
         }
         Hint = Hint.Empty;
         _knownDevices = [.. Devices.Select(d => d.Name)];
         var c = _code.Code;
         CodeText = $"{c[..3]} {c[3..]}";
-        CodeName = $"연결 코드 {string.Join(' ', c.ToCharArray())}";
+        CodeName = UiText.Current.CodeName(string.Join(' ', c.ToCharArray()));
         CodeVisible = true;
         RenderCodeDescription();
         _poll?.Dispose();
@@ -169,7 +172,7 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
     {
         if (_code is null) return;
         var left = _code.Expires - _time.GetUtcNow();
-        CodeDescription = $"다른 PC에서 '원격 서버 → 찾기 → {ComputerName} → 연결'을 누르고 이 숫자를 입력하세요 · {Math.Max(0, (int)Math.Ceiling(left.TotalMinutes))}분 남음";
+        CodeDescription = UiText.Current.CodeHelp(ComputerName, Math.Max(0, (int)Math.Ceiling(left.TotalMinutes)));
     }
 
     private async Task PollAsync()
@@ -178,7 +181,7 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         if (_time.GetUtcNow() >= _code.Expires)
         {
             StopCode();
-            Hint = new Hint("코드가 만료됐습니다 · 'PC 연결'을 다시 누르세요", HintTone.Normal);
+            Hint = new Hint(UiText.Current.CodeExpired, HintTone.Normal);
             return;
         }
         RenderCodeDescription();
@@ -187,7 +190,7 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         if (added.Count > 0)
         {
             StopCode(); // 코드는 한 번만 쓰인다
-            Hint = new Hint($"연결됨: {string.Join(", ", added)}", HintTone.Normal);
+            Hint = new Hint(UiText.Current.Added(string.Join(", ", added)), HintTone.Normal);
         }
     }
 
@@ -209,7 +212,7 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Log.Warn($"연결한 PC 목록을 읽지 못함: {ex.Message}");
-            DevicesDescription = "연결한 PC를 확인하지 못했습니다";
+            DevicesDescription = UiText.Current.DeviceListFailed;
             return;
         }
         Devices.Clear();
@@ -217,10 +220,10 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         {
             bool confirming = _confirmRemove == d.Id;
             Devices.Add(new SharedDeviceItem(d.Name,
-                d.LastSeen is { } seen ? $"마지막 사용 {seen.ToLocalTime():yyyy-MM-dd HH:mm}" : "아직 쓰지 않음",
+                d.LastSeen is { } seen ? UiText.Current.LastSeen(seen.ToLocalTime()) : UiText.Current.NeverUsed,
                 confirming, new AsyncRelayCommand(() => RemoveAsync(d))));
         }
-        DevicesDescription = devices.Count == 0 ? "아직 연결한 PC가 없습니다" : $"연결한 PC {devices.Count}대";
+        DevicesDescription = devices.Count == 0 ? UiText.Current.NoDevices : UiText.Current.DeviceCount(devices.Count);
         Refresh();
     }
 
@@ -237,11 +240,11 @@ public sealed partial class ShareViewModel : ObservableObject, IDisposable
         {
             await ServerHost.RemovePairedAsync(Server, device.Id);
             Log.Info($"공유하는 서버에서 PC 연결을 끊음: {device.Name}");
-            Hint = new Hint($"{device.Name}의 연결을 끊었습니다", HintTone.Normal);
+            Hint = new Hint(UiText.Current.DeviceRemoved(device.Name), HintTone.Normal);
         }
         catch (Exception ex)
         {
-            Hint = new Hint($"끊지 못했습니다: {ex.Message}", HintTone.Error);
+            Hint = new Hint(UiText.Current.DisconnectFailed(ex.Message), HintTone.Error);
         }
         await LoadDevicesAsync();
     }

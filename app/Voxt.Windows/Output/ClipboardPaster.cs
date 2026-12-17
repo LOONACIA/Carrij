@@ -30,30 +30,30 @@ internal sealed class ClipboardPaster : IDisposable, ITextOutput
 
     public async Task<PasteResult> PasteAsync(string text, PasteSettings settings)
     {
-        if (!settings.AutoPaste) return CopyOnly(text, "클립보드에 복사함");
+        if (!settings.AutoPaste) return CopyOnly(text, UiText.Current.Copied);
 
         // 보조키가 눌린 채 Ctrl+V를 보내면 다른 단축키가 된다
         if (!await WaitForModifiersReleasedAsync(settings.ModifierReleaseTimeoutMs))
-            return CopyOnly(text, "키가 눌려 있어 클립보드에 복사함");
+            return CopyOnly(text, UiText.Current.KeyHeld);
 
         IntPtr target = Win32.GetForegroundWindow();
-        if (target == 0) return CopyOnly(text, "입력할 창이 없어 클립보드에 복사함");
+        if (target == 0) return CopyOnly(text, UiText.Current.NoTarget);
         if (IntegrityLevel.IsHigherThanSelf(target))
-            return CopyOnly(text, "관리자 권한 창이라 클립보드에 복사함 (Ctrl+V로 붙여넣기)");
+            return CopyOnly(text, UiText.Current.Elevated);
 
         Snapshot? backup = settings.RestoreClipboard ? Snapshot.Capture(this) : null;
         if (settings.RestoreClipboard && backup is null) Log.Warn("클립보드를 열지 못해 원래 내용을 백업하지 못했습니다");
         if (!TrySetText(text, out uint sequence))
-            return new PasteResult(PasteOutcome.Failed, "클립보드를 열 수 없습니다");
+            return new PasteResult(PasteOutcome.Failed, UiText.Current.ClipboardFailed);
         if (!InputInjector.SendCtrlV())
-            return new PasteResult(PasteOutcome.CopiedOnly, "붙여넣기 입력이 막혀 클립보드에 복사함");
+            return new PasteResult(PasteOutcome.CopiedOnly, UiText.Current.PasteBlocked);
 
         if (backup is not null)
         {
             await Task.Delay(settings.RestoreDelayMs);
             backup.RestoreIfUnchanged(this, sequence);
         }
-        return new PasteResult(PasteOutcome.Pasted, "붙여넣음");
+        return new PasteResult(PasteOutcome.Pasted, UiText.Current.Pasted);
     }
 
     /// <summary>
@@ -65,7 +65,7 @@ internal sealed class ClipboardPaster : IDisposable, ITextOutput
     public PasteResult CopyOnly(string text, string message) =>
         TrySetText(text, out _)
             ? new PasteResult(PasteOutcome.CopiedOnly, message)
-            : new PasteResult(PasteOutcome.Failed, "클립보드를 열 수 없습니다");
+            : new PasteResult(PasteOutcome.Failed, UiText.Current.ClipboardFailed);
 
     private static async Task<bool> WaitForModifiersReleasedAsync(int timeoutMs)
     {

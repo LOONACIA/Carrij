@@ -1,0 +1,2 @@
+"NSLocalNetworkUsageDescription" = "Find and connect to voxt servers on this network.";
+"NSMicrophoneUsageDescription" = "voxt records your speech when you use the dictation shortcut. Audio is used only for transcription and is never saved.";

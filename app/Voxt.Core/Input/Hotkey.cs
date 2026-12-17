@@ -101,7 +101,7 @@ public sealed class Hotkey
     /// </summary>
     public static Hotkey Parse(IReadOnlyList<string> keys, PlatformConventions? conventions = null)
     {
-        if (keys.Count == 0) throw new FormatException("단축키가 비어 있습니다.");
+        if (keys.Count == 0) throw new FormatException(UiText.Current.EmptyShortcut);
         var groups = new List<int[]>();
         foreach (var raw in keys)
         {
@@ -114,7 +114,7 @@ public sealed class Hotkey
                      && int.TryParse(name[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int vk) && vk is > 0 and < 0xFF)
                 groups.Add([vk]);
             else
-                throw new FormatException($"알 수 없는 키 이름: {raw}");
+                throw new FormatException(UiText.Current.UnknownKey(raw));
         }
         return new Hotkey([.. groups], string.Join("+", keys.Select(k => DisplayName(k.Trim(), conventions))));
     }
@@ -172,26 +172,26 @@ public sealed class Hotkey
         var modifiers = names.Where(n => n is "Ctrl" or "Win" or "Alt" or "Shift").ToList();
         var others = names.Except(modifiers).ToList();
         if (others.Count > 1)
-            return "보조키가 아닌 키는 하나만 쓸 수 있습니다.";
+            return UiText.Current.OneKey;
         if (others.Count == 0)
         {
             if (modifiers.Count < 2)
-                return $"보조키를 두 개 이상 함께 누르거나, 보조키와 다른 키 하나를 함께 눌러 주세요 (예: {c.Ctrl}+{c.Win}, {c.Alt}+Caps Lock).";
-            return c.ModifierConflict(string.Join("+", modifiers.Order(StringComparer.Ordinal)));
+                return UiText.Current.ShortcutRule(c.Ctrl, c.Win, c.Alt);
+            return c.HasModifierConflict(string.Join("+", modifiers.Order(StringComparer.Ordinal))) ? UiText.Current.InputConflict : null;
         }
         var key = others[0];
         if (string.Equals(key, "Esc", StringComparison.OrdinalIgnoreCase))
-            return "Esc는 녹음 취소 키라 쓸 수 없습니다.";
+            return UiText.Current.EscapeReserved;
         if (c.IsReserved(string.Join("+", modifiers.Append(key))))
         {
             var display = string.Join("+", modifiers.Select(c.ModifierName).Append(DisplayName(key, c)));
-            return $"{display}는 {c.OsName}가 쓰는 단축키라 쓸 수 없습니다.";
+            return UiText.Current.Reserved(display, c.OsName);
         }
         if (IsF13To24(key)) return null;
         if (!modifiers.Any(m => m is "Ctrl" or "Win" or "Alt"))
             return modifiers.Count == 0
-                ? $"이 키는 {c.Ctrl}·{c.Win}·{c.Alt} 중 하나 이상과 함께 눌러 주세요 (단독으로는 F13~F24만 쓸 수 있습니다)."
-                : $"{c.Shift}만 붙이면 대문자 입력이 막힙니다. {c.Ctrl}·{c.Win}·{c.Alt} 중 하나 이상과 함께 눌러 주세요.";
+                ? UiText.Current.NeedsModifier(c.Ctrl, c.Win, c.Alt)
+                : UiText.Current.ShiftOnly(c.Shift, c.Ctrl, c.Win, c.Alt);
         return null;
     }
 

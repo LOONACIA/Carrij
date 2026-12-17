@@ -89,7 +89,7 @@ public sealed partial class InviteViewModel : ObservableObject, IDisposable
             }), null, interval, interval);
         }
         if (!_copied && InvitePanelVisible)
-            InviteHint = new Hint($"{_dictation.Conventions.ThisDeviceSubject} 서버를 기다리는 중… {left}분 남음", announce: false);
+            InviteHint = new Hint(UiText.Current.Waiting(left), announce: false);
     }
 
     [RelayCommand]
@@ -131,7 +131,7 @@ public sealed partial class InviteViewModel : ObservableObject, IDisposable
     private void Copy(string command, bool pairPanel = false)
     {
         bool ok = _clipboard.TrySetText(command);
-        var text = ok ? "복사했습니다" : "클립보드를 쓸 수 없습니다. 위의 명령을 직접 골라 복사하세요";
+        var text = ok ? UiText.Current.CommandCopied : UiText.Current.CopyManually;
         if (pairPanel) _server.Pairing.ShowPairHint(text, error: !ok);
         else InviteHint = new Hint(text, ok ? HintTone.Normal : HintTone.Error);
         if (!ok) return;

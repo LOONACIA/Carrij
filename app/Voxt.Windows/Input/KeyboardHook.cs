@@ -76,7 +76,7 @@ internal sealed class KeyboardHook : IHotkeySource
         _hook = Install();
         if (_hook == IntPtr.Zero)
         {
-            _startError = new Win32Exception(Marshal.GetLastWin32Error(), "키보드 훅을 설치하지 못했습니다.");
+            _startError = new Win32Exception(Marshal.GetLastWin32Error(), UiText.Current.KeyboardFailed);
             _ready.Set();
             return;
         }

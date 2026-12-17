@@ -25,7 +25,8 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
     /// <summary>모델 칸 대신 서버가 쓰는 모델 이름을 글자로 보이는지.</summary>
     public bool RemoteVisible => !SegmentsVisible;
     [ObservableProperty] private bool _segmentsEnabled;
-    [ObservableProperty] private string _remoteText = "";
+    public string RemoteName => UiText.Current.ModelName(RemoteText);
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RemoteName))] private string _remoteText = "";
     [ObservableProperty] private bool _remoteTextFaint;
     [ObservableProperty] private string _description = "";
     [ObservableProperty] private string _language = "";
@@ -52,20 +53,20 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
         LanguageDescription = GetLanguageDescription();
         ModeDescription = Settings.TranscriptMode.ToLowerInvariant() switch
         {
-            "clean" => "군더더기를 정리해 읽기 좋게 받아씁니다",
-            "verbatim" => "말한 그대로 받아씁니다",
-            _ => $"설정 파일의 값을 씁니다: {Settings.TranscriptMode}",
+            "clean" => UiText.Current.CleanHelp,
+            "verbatim" => UiText.Current.VerbatimHelp,
+            _ => UiText.Current.FromSettings(Settings.TranscriptMode),
         };
     }
 
     private string GetLanguageDescription() => Settings.Language.ToLowerInvariant() switch
     {
         "auto" when Settings.ShortClipSeconds > 0 =>
-            $"알아서 감지합니다 · {Settings.ShortClipSeconds:0.#}초 미만은 {DisplayNames.LanguageName(Settings.ShortClipLanguage)}로",
-        "auto" => "말한 언어를 알아서 감지합니다",
-        "ko" => "항상 한국어로 받아씁니다",
-        "en" => "항상 영어로 받아씁니다",
-        _ => $"설정 파일의 값을 씁니다: {Settings.Language}",
+            UiText.Current.AutoShort(Settings.ShortClipSeconds, DisplayNames.LanguageName(Settings.ShortClipLanguage)),
+        "auto" => UiText.Current.AutoHelp,
+        "ko" => UiText.Current.KoreanHelp,
+        "en" => UiText.Current.EnglishHelp,
+        _ => UiText.Current.FromSettings(Settings.Language),
     };
 
     /// <summary>원격 서버에 바꾸라고 보낸 모델 (서버가 준비될 때까지 모델 칸에 이것을 고른 채로 둔다).</summary>
@@ -100,7 +101,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
             return;
         }
         _remoteModelRequested = model;
-        _modelNotice = $"서버에 {model}로 바꾸라고 보내는 중…";
+        _modelNotice = UiText.Current.RequestModel(model);
         refreshModelLock();
         try
         {
@@ -111,7 +112,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
         {
             Log.Warn($"원격 서버의 모델을 바꾸지 못함: {ex.Message}");
             _remoteModelRequested = null;
-            _modelNotice = ex is ServerRejectedException rejected ? Messages.WithoutStatus(rejected.Message) : $"바꾸지 못했습니다: {TranscriptionClient.DescribeError(ex)}";
+            _modelNotice = ex is ServerRejectedException rejected ? Messages.WithoutStatus(rejected.Message) : UiText.Current.SwitchFailed(TranscriptionClient.DescribeError(ex));
         }
         refreshModelLock();
     }
@@ -141,14 +142,14 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
             else
             {
                 var name = remote ? dictation.ServerModelName : null;
-                RemoteText = name ?? (pending ? "연결 전" : "확인 중");
+                RemoteText = name ?? (pending ? UiText.Current.Pending : UiText.Current.CheckingModel);
                 RemoteTextFaint = name is null;
             }
             Description = _modelNotice
-                ?? (pending ? "원격 서버에 연결되면 그 서버의 모델을 씁니다"
-                    : _remoteModelRequested is not null ? $"서버가 {_remoteModelRequested}을 준비하는 중입니다 (처음이면 받는 동안 받아쓸 수 없음)"
-                    : dictation.IsSharing ? "공유하는 동안은 이 서버를 쓰는 모든 PC에 적용됩니다. 바꾸면 모델을 받아 다시 불러옵니다"
-                    : "이 서버를 쓰는 모든 PC에 적용됩니다. 바꾸면 서버가 모델을 받아 다시 불러옵니다");
+                ?? (pending ? UiText.Current.PendingHelp
+                    : _remoteModelRequested is not null ? UiText.Current.Preparing(_remoteModelRequested)
+                    : dictation.IsSharing ? UiText.Current.SharedModel
+                    : UiText.Current.RemoteModel);
         }
         else
         {
@@ -157,9 +158,9 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
             SegmentsEnabled = reason is null;
             Description = reason ?? Settings.Server.Model.ToLowerInvariant() switch
             {
-                "2.0" => $"정확합니다. {dictation.Conventions.ThisDevice}의 CPU가 넉넉하면 이쪽",
-                "nano" => "가볍고 빠릅니다. 노트북이면 이쪽",
-                _ => $"설정 파일의 값을 씁니다: {Settings.Server.Model}",
+                "2.0" => UiText.Current.AccurateHelp,
+                "nano" => UiText.Current.FastHelp,
+                _ => UiText.Current.FromSettings(Settings.Server.Model),
             };
         }
     }

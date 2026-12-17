@@ -1,0 +1,57 @@
+namespace Voxt;
+
+public sealed partial class EnglishText
+{
+    public override string InUse => "In use";
+    public override string ConfirmDelete => "Confirm deletion";
+    public override string Delete => "Delete";
+    public override string CannotDelete(string? name) => $"{name} is in use and can't be deleted";
+    public override string DeleteName(string? name) => $"Delete {name}";
+    public override string InstalledModels => "Downloaded models";
+    public override string ModelsOn(string? server) => $"Downloaded models · {server}";
+    public override string LocalModels => $"Downloaded models · {ThisDevice}";
+    public override string Checking => "Checking…";
+    public override string ModelsUnavailable => "Can't check models. The server is missing or out of date.";
+    public override string CheckFailed(string? error) => $"Couldn't check: {error}";
+    public override string NoModels => "No downloaded models";
+    public override string ModelCount(int count, string? size) => $"{count} downloaded · {size}. You can delete unused models and download them again later.";
+    public override string CurrentModel(string? size) => $"{size} · In use";
+    public override string Deleting(string? model) => $"Deleting {model}…";
+    public override string DeleteFailed(string? error) => $"Couldn't delete: {error}";
+    public override string Waiting(int minutes) => $"{ThisDevice} is waiting for the server… {minutes} min left";
+    public override string CommandCopied => "Copied";
+    public override string CopyManually => "Clipboard unavailable. Select the command above and copy it manually.";
+    public override string CurrentMic(string? label, string? name) => $"{label} (currently {name})";
+    public override string DisconnectedMic(string? name) => $"{name} (disconnected)";
+    public override string MicFallback(string? name) => $"{name} is disconnected. Using the default microphone.";
+    public override string Stop => "Stop";
+    public override string Test => "Test";
+    public override string TestFallback(string? name) => $"Selected mic unavailable. Testing {name} for 30 seconds.";
+    public override string TestMic(string? name) => $"Speak into {name}. The test stops after 30 seconds.";
+    public override string LocalModelName => $"Model to download to {Device}";
+    public override string InstallHelp => $"Paste into Terminal on the Mac to install the server and connect to {Device}. For an existing server, use the list below.";
+    public override string InstallCopied => $"Command copied. Once it finishes, {Device} will connect automatically. You can close Settings.";
+    public override string PairHelp => $"For an existing server, use this shorter command to connect {Device}:";
+    public override string RestartHelp => $"Restart the speech recognition server on {Device}";
+    public override string Download => "Download";
+    public override string StatusName(string? status) => $"Server status: {status}";
+    public override string LocalPending => $"The model will run on {Device} after download";
+    public override string PickServer => "Select a server and pair to connect";
+    public override string PendingSwitch => $"Using {Device} until you pair";
+    public override string NotChosen => $"Choose {Device} or a remote server";
+    public override string LocalActive => $"Running the model on {Device}";
+    public override string Connected => "Connected";
+    public override string Offline => "Not connected";
+    public override string Connecting => "Connecting";
+    public override string StopBlocked => "Can't stop right now";
+    public override string Accurate => "Accurate · Best for powerful desktops";
+    public override string Fast => "Fast and lightweight · Best for laptops";
+    public override string CheckingSize(string? description) => $"{description} · Checking size";
+    public override string AlreadyDownloaded(string? description) => $"{description} · Ready to start";
+    public override string DownloadSize(string? description, double size) => $"{description} · Download {size:0.0} GB";
+    public override string SizePending => "Checking size";
+    public override string SizeUnknown => "Size unavailable";
+    public override string LocalReady(string? model) => $"Model {model} is already on {Device}.";
+    public override string LocalDownload(string? model, string? size) => $"Download model {model} ({size}) to transcribe on {Device}. Dictation is unavailable during the download.";
+    public override string Start => "Start";
+}

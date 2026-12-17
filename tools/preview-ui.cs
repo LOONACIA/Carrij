@@ -1,7 +1,8 @@
 #!/usr/bin/env dotnet
 // Avalonia 공용 화면 미리보기. Headless + Skia로 그려 사용자 화면과 포커스를 건드리지 않는다.
-//   dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]
-// --os 생략 시 현재 운영체제. 장면을 생략하면 전부 그린다.
+//   dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [--lang ko|en] [장면...]
+// --os 생략 시 현재 운영체제. --lang 생략 시 ko. 장면을 생략하면 전부 그린다.
+// local-language: 화면 언어를 바꾼 뒤 다시 시작 안내.
 // controls 공용 컨트롤, local 이 PC, remote 원격, pending 연결 전, status 서버 상태,
 // choose 첫 실행, update 업데이트, server-update 원격 서버 업데이트, share 이 PC의 서버 공유(Windows), combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리,
 // permission 단축키 권한 없음(macOS 27.3 안내). permission-override: 오버라이드만 남음(다시 여는 안내 없음).
@@ -50,8 +51,13 @@ if (index >= 0)
     };
     options.RemoveRange(index, 2);
 }
+index = options.IndexOf("--lang");
+var previewLanguage = index < 0 ? "ko" : options.ElementAtOrDefault(index + 1);
+if (previewLanguage is not ("ko" or "en")) throw new ArgumentException("--lang ko|en");
+if (index >= 0) options.RemoveRange(index, 2);
+UiText.Initialize(null, previewLanguage, UiPlatform.IsMac);
 if (options.Count == 0 || options.Skip(1).Except(all).Any())
-    throw new ArgumentException("dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]");
+    throw new ArgumentException("dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [--lang ko|en] [장면...]");
 var output = Directory.CreateDirectory(options[0]).FullName;
 var conventions = UiPlatform.IsMac ? PlatformConventions.MacOS : PlatformConventions.Windows;
 AppBuilder.Configure<Application>().UseSkia()
@@ -78,7 +84,7 @@ foreach (var name in options.Count == 1 ? all : options.Skip(1))
     var window = new Window
     {
         RequestedThemeVariant = theme, Width = 640, SizeToContent = SizeToContent.Height,
-        Content = scene.Create(), Title = "voxt 설정"
+        Content = scene.Create(), Title = UiText.Current.SettingsTitle
     };
     window.Show();
     Dispatcher.UIThread.RunJobs();
@@ -103,9 +109,9 @@ void Overlay()
         ("recording", () => { overlay.ShowStatus(OverlayKind.Recording, ""); overlay.SetLevel(0.6f); }),
         ("working", () => overlay.ShowStatus(OverlayKind.Working, "")),
         ("pasted", () => overlay.ShowStatus(OverlayKind.Success, "")),
-        ("copied", () => overlay.ShowStatus(OverlayKind.Info, "관리자 권한 창이라 클립보드에 복사함 (Ctrl+V로 붙여넣기)")),
-        ("warning", () => overlay.ShowStatus(OverlayKind.Warning, "기본 마이크로 녹음", "고른 마이크가 연결돼 있지 않음")),
-        ("error", () => overlay.ShowStatus(OverlayKind.Error, "받아쓰기 실패", "서버에 연결할 수 없음 · 다시 말해 주세요")),
+        ("copied", () => overlay.ShowStatus(OverlayKind.Info, UiText.Current.Elevated)),
+        ("warning", () => overlay.ShowStatus(OverlayKind.Warning, UiText.Current.PreviewDefault, UiText.Current.PreviewDisconnected)),
+        ("error", () => overlay.ShowStatus(OverlayKind.Error, UiText.Current.TranscriptionFailed, UiText.Current.PreviewServerError)),
     ];
     try
     {
@@ -157,7 +163,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
     var client = new TranscriptionClient();
     client.Dispose(); // 실수로 HTTP 메서드를 불러도 소켓을 열 수 없게 한다.
     var discovery = new ServerDiscovery(ports);
-    using var server = new ServerHost(settings.Server, client, ports, discovery, conventions);
+    using var server = new ServerHost(settings.Server, client, ports, discovery);
     var hotkey = Hotkey.Parse(settings.Hotkey, conventions);
     var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs);
     var version = typeof(SettingsWindow).Assembly.GetName().Version;
@@ -166,13 +172,13 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
         ports.Create(true), ports, ports, ports, ports, ports, conventions: conventions,
         firewall: UiPlatform.IsMac ? null : new PreviewFirewall());
     var vm = new SettingsViewModel(service, controller, updater, ports, ports, ports, ports, ports,
-        () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
+        () => null, () => UiText.Current.PreviewShortcut,
         ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions,
-        missingPermissions: scene switch
+        restartApp: () => { }, missingPermissions: scene switch
         {
-            "permission" => () => [new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 다시 엽니다", "x-apple.systempreferences:", QuitsApp: true),
-                                   new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", "x-apple.systempreferences:")],
-            "permission-override" => () => [new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", "x-apple.systempreferences:")],
+            "permission" => () => [new("InputMonitoring", UiText.Current.Monitoring, UiText.Current.MonitoringHelp, "x-apple.systempreferences:", QuitsApp: true),
+                                   new("Override", UiText.Current.Override, UiText.Current.OverrideHelp, "x-apple.systempreferences:")],
+            "permission-override" => () => [new("Override", UiText.Current.Override, UiText.Current.OverrideHelp, "x-apple.systempreferences:")],
             _ => null,
         });
     var w = new SettingsWindow(service, vm)
@@ -226,11 +232,13 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 // "지우기"를 한 번 누른 뒤: 한 번 더 눌러 확인
                 installed.Items.Single(item => item.Name == "nano").DeleteCommand.Execute(null);
                 Snap("delete");
+                vm.Advanced.UiLanguage = previewLanguage == "ko" ? "en" : "ko";
+                Snap("language");
                 break;
             }
             case "remote":
                 // 원격 서버가 준비됨: 모델 칸에서 서버의 모델을 고른다
-                SetServerStatus(new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "webgpu"));
+                SetServerStatus(new ServerStatus(ServerState.Ready, UiText.Current.Ready, "CohereLabs/cohere-transcribe-2.0", "webgpu"));
                 Snap();
                 vm.Server.IsExpanded = true;
                 Snap("expanded");
@@ -238,7 +246,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 vm.Server.ServerKindIndex = 0;
                 Snap("local");
                 // 이 컴퓨터에서 voxt 서버가 이미 돌고 있음을 찾은 뒤: 원격으로 연결하라는 안내 (가짜 찾기 결과)
-                vm.Server.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer("맥미니._voxt._tcp.local", "맥미니", null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
+                vm.Server.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer(UiText.Current.PreviewInstance, UiText.Current.PreviewMac, null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
                 Snap("local-server");
                 vm.Server.HandleEscape();
                 Settle();
@@ -265,9 +273,9 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 // 서버를 띄우지 않고 ServerHost가 알리는 상태를 그대로 흉내 낸다 (앱의 StatusChanged 처리와 같은 순서)
                 (string Step, ServerStatus Status)[] steps =
                 [
-                    ("download", new(ServerState.Loading, "모델 받는 중 (1.2/2.3GB, 52%)")),
-                    ("ready", new(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "cpu")),
-                    ("error", new(ServerState.Error, "서버가 종료됐습니다 (코드 1). 모델 파일을 받지 못했습니다: 네트워크에 연결할 수 없음")),
+                    ("download", new(ServerState.Loading, UiText.Current.ModelDownloading(1.2, 2.3, 52))),
+                    ("ready", new(ServerState.Ready, UiText.Current.Ready, "CohereLabs/cohere-transcribe-2.0", "cpu")),
+                    ("error", new(ServerState.Error, UiText.Current.PreviewExit)),
                 ];
                 foreach (var (step, status) in steps)
                 {
@@ -280,19 +288,19 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 // 미리보기 폴더에는 서버 실행 파일이 없어 model-status 대신 답을 넣는다 (받다 만 1.2GB가 남은 2.0)
                 vm.Server.LocalModel = new LocalModelStatus("2.0", false, 1_200_000_000, []);
                 vm.Server.LocalModelKey = "2.0|auto";
-                SetServerStatus(new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
+                SetServerStatus(new ServerStatus(ServerState.Off, UiText.Current.NoServer));
                 Snap("first");
 
-                var choice = new ServerChoiceViewModel("2.0", conventions)
+                var choice = new ServerChoiceViewModel("2.0")
                 {
-                    Model20Text = "정확합니다. CPU가 넉넉한 데스크톱에 · 2.3GB 받기",
-                    ModelNanoText = "가볍고 빠릅니다. 노트북에 · 이미 받아 둠, 바로 시작",
+                    Model20Text = UiText.Current.DownloadSize(UiText.Current.Accurate, 2.3),
+                    ModelNanoText = UiText.Current.AlreadyDownloaded(UiText.Current.Fast),
                 };
                 var dialog = new ServerChoiceDialog(choice) { RequestedThemeVariant = theme, Background = w.Background };
                 dialog.Show();
                 Snap("dialog", dialog);
                 // 이 컴퓨터에서 voxt 서버가 이미 돌고 있음을 찾은 뒤 (가짜 찾기 결과)
-                choice.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer("맥미니._voxt._tcp.local", "맥미니", null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
+                choice.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer(UiText.Current.PreviewInstance, UiText.Current.PreviewMac, null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
                 Snap("dialog-local-server", dialog);
                 choice.LocalServerHint = Hint.Empty;
                 choice.ChooseLocalCommand.Execute(null);
@@ -307,9 +315,9 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 vm.Server.WantLocal = false;
                 // 받기 → 받는 중
                 settings.Server.RunLocal = true;
-                SetServerStatus(new ServerStatus(ServerState.Loading, "모델 받는 중 (1.4/2.3GB, 61%)", Downloading: true));
+                SetServerStatus(new ServerStatus(ServerState.Loading, UiText.Current.ModelDownloading(1.4, 2.3, 61), Downloading: true));
                 Snap("downloading");
-                SetServerStatus(new ServerStatus(ServerState.Error, "모델 로딩 실패: 디스크 공간이 부족합니다"));
+                SetServerStatus(new ServerStatus(ServerState.Error, UiText.Current.PreviewLoad));
                 Snap("error");
                 break;
             }
@@ -323,7 +331,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
             case "server-update":
             {
                 // 원격 서버가 이 앱보다 예전 버전: 맨 위에 알림 → 업데이트하는 중 → 앱에서 할 수 없는 서버(명령 복사)
-                SetServerStatus(new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "webgpu", Version: "0.0.1+abc1234"));
+                SetServerStatus(new ServerStatus(ServerState.Ready, UiText.Current.Ready, "CohereLabs/cohere-transcribe-2.0", "webgpu", Version: "0.0.1+abc1234"));
                 Snap("available");
                 var phase = typeof(ServerUpdateViewModel).GetField("_phase", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
                 foreach (var step in new[] { "Updating", "NeedsCommand" })
@@ -337,17 +345,17 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
             case "share":
             {
                 // 이 PC의 서버를 공유: 연결 코드를 보이는 중, 연결한 PC 두 대 (서버 실행 파일 없이 값을 채운다)
-                SetServerStatus(new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "cpu"));
+                SetServerStatus(new ServerStatus(ServerState.Ready, UiText.Current.Ready, "CohereLabs/cohere-transcribe-2.0", "cpu"));
                 var share = vm.Share;
                 share.IsExpanded = true;
                 Settle();
                 share.Devices.Clear();
-                share.Devices.Add(new SharedDeviceItem("노트북", "마지막 사용 2026-12-17 21:40", false, new CommunityToolkit.Mvvm.Input.RelayCommand(() => { })));
-                share.Devices.Add(new SharedDeviceItem("거실 PC", "아직 쓰지 않음", true, new CommunityToolkit.Mvvm.Input.RelayCommand(() => { })));
-                share.DevicesDescription = "연결한 PC 2대";
+                share.Devices.Add(new SharedDeviceItem(UiText.Current.PreviewLaptop, UiText.Current.LastSeen(new DateTimeOffset(2026, 12, 17, 21, 40, 0, TimeSpan.Zero)), false, new CommunityToolkit.Mvvm.Input.RelayCommand(() => { })));
+                share.Devices.Add(new SharedDeviceItem(UiText.Current.PreviewPC, UiText.Current.NeverUsed, true, new CommunityToolkit.Mvvm.Input.RelayCommand(() => { })));
+                share.DevicesDescription = UiText.Current.DeviceCount(2);
                 share.CodeText = "482 917";
-                share.CodeName = "연결 코드 4 8 2 9 1 7";
-                share.CodeDescription = "다른 PC에서 '원격 서버 → 찾기 → DESKTOP → 연결'을 누르고 이 숫자를 입력하세요 · 5분 남음";
+                share.CodeName = UiText.Current.CodeName("4 8 2 9 1 7");
+                share.CodeDescription = UiText.Current.CodeHelp("DESKTOP", 5);
                 share.CodeVisible = true;
                 Snap("code");
                 // 상대 PC: 앱이 공유하는 서버에 연결할 때는 명령 대신 코드만
@@ -362,7 +370,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 vm.Server.Pairing.ClosePairing();
                 vm.Server.ServerKindIndex = 0;
                 settings.Server.Share = true;
-                PreviewFirewall.Public = ["카페 Wi-Fi"];
+                PreviewFirewall.Public = [UiText.Current.PreviewWifi];
                 vm.Share.ForgetNetworks();
                 vm.Share.Refresh();
                 Settle();
@@ -435,12 +443,12 @@ static void Dump(AutomationPeer peer, TextWriter writer, int level)
     if (peer.IsControlElement() || peer.IsContentElement())
     {
         writer.Write($"{new string(' ', level * 2)}{peer.GetAutomationControlType()} {peer.GetName()}");
-        if (!string.IsNullOrEmpty(peer.GetHelpText())) writer.Write($"  도움말={peer.GetHelpText()}");
+        if (!string.IsNullOrEmpty(peer.GetHelpText())) writer.Write(UiText.Current.PreviewHelpLabel(peer.GetHelpText()));
         if (peer.GetProvider<IExpandCollapseProvider>() is { } expand) writer.Write($"  {expand.ExpandCollapseState}");
         if (peer.GetProvider<IToggleProvider>() is { } toggle) writer.Write($"  {toggle.ToggleState}");
-        if (peer.GetProvider<IValueProvider>() is { } value) writer.Write($"  값={value.Value}");
+        if (peer.GetProvider<IValueProvider>() is { } value) writer.Write(UiText.Current.PreviewValue(value.Value));
         if (peer.GetLiveSetting() != AutomationLiveSetting.Off) writer.Write($"  {peer.GetLiveSetting()}");
-        if (peer.HasKeyboardFocus()) writer.Write("  포커스");
+        if (peer.HasKeyboardFocus()) writer.Write(UiText.Current.PreviewFocus);
         writer.WriteLine();
         level++;
     }
@@ -449,7 +457,7 @@ static void Dump(AutomationPeer peer, TextWriter writer, int level)
 
 sealed class ControlsScene
 {
-    public Button Edit { get; } = new() { Content = "바꾸기", Classes = { "ActionButton" } };
+    public Button Edit { get; } = new() { Content = UiText.Current.Change, Classes = { "ActionButton" } };
 
     private static Geometry Icon(string name) =>
         (Geometry)Application.Current!.FindResource("Icon" + name)!;
@@ -462,12 +470,12 @@ sealed class ControlsScene
     public Control Create()
     {
         var choices = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var language in new[] { "자동", "한국어", "영어" })
+        foreach (var language in new[] { UiText.Current.Auto, UiText.Current.Korean, UiText.Current.PreviewEnglish })
             choices.Children.Add(new RadioButton { Classes = { "Segment" }, Content = language, Tag = language });
-        Segments.SetValue(choices, "한국어");
+        Segments.SetValue(choices, UiText.Current.Korean);
         var segmentBox = new Border { Classes = { "SegmentGroup" }, Child = choices };
 
-        var dim = Card("History", "클립보드 복원", "자동 붙여넣기를 켜면 쓸 수 있습니다.", Switch(true));
+        var dim = Card("History", UiText.Current.PreviewRestore, UiText.Current.PreviewPasteHelp, Switch(true));
         dim.IsEnabled = false;
         dim.Opacity = (double)new RowOpacityConverter().Convert(false, typeof(double), null, System.Globalization.CultureInfo.InvariantCulture);
 
@@ -478,8 +486,8 @@ sealed class ControlsScene
             Children =
             {
                 Edit,
-                new Button { Content = "적용", Classes = { "PrimaryButton" } },
-                new Button { Content = "정말 지우기", Classes = { "ActionButton", "Confirming" } }
+                new Button { Content = UiText.Current.PreviewApply, Classes = { "PrimaryButton" } },
+                new Button { Content = UiText.Current.ConfirmDelete, Classes = { "ActionButton", "Confirming" } }
             }
         };
 
@@ -494,34 +502,34 @@ sealed class ControlsScene
             Margin = new Thickness(0, 0, 0, -1),
             Children =
             {
-                Card("Power", "자동 실행", "로그인할 때 voxt를 시작합니다.", Switch(true)),
-                Card("Paste", "자동 붙여넣기", "", Switch(false)),
+                Card("Power", UiText.Current.PreviewStartup, UiText.Current.PreviewLogin, Switch(true)),
+                Card("Paste", UiText.Current.PreviewPaste, "", Switch(false)),
                 dim,
-                Card("Language", "받아쓰기 언어", "말할 언어를 고릅니다.", segmentBox),
-                Card("Tune", "누르고 있는 시간", "", new Stepper { Maximum = 1000, SmallChange = 50, Value = 300, Text = "300ms" }),
-                Card("Settings", "단축키", "받아쓰기를 시작할 키입니다.", buttons),
-                Card("Desktop", "마이크", "", new ComboBox { ItemsSource = new[] { "기본 마이크", "외장 마이크" }, SelectedIndex = 0 }),
-                Card("Chat", "현재 단축키", "", keys),
-                new SettingExpander { Header = "음성 인식 서버", Icon = Icon("Server"), Description = "받아쓸 곳을 고릅니다.",
-                    Content = new Button { Content = "연결", Classes = { "ActionButton" } } },
-                new SettingExpander { Header = "세부 조정", Icon = Icon("Wrench"), IsExpanded = true,
+                Card("Language", UiText.Current.PreviewLanguage, UiText.Current.PreviewLanguageHelp, segmentBox),
+                Card("Tune", UiText.Current.PreviewHold, "", new Stepper { Maximum = 1000, SmallChange = 50, Value = 300, Text = "300ms" }),
+                Card("Settings", UiText.Current.PreviewKey, UiText.Current.PreviewKeyHelp, buttons),
+                Card("Desktop", UiText.Current.Microphone, "", new ComboBox { ItemsSource = new[] { UiText.Current.PreviewMic, UiText.Current.PreviewExternal }, SelectedIndex = 0 }),
+                Card("Chat", UiText.Current.PreviewCurrent, "", keys),
+                new SettingExpander { Header = UiText.Current.SpeechServer, Icon = Icon("Server"), Description = UiText.Current.PreviewServer,
+                    Content = new Button { Content = UiText.Current.Connect, Classes = { "ActionButton" } } },
+                new SettingExpander { Header = UiText.Current.FineTune, Icon = Icon("Wrench"), IsExpanded = true,
                     Rows = new StackPanel { Children =
                     {
-                        new SettingCard { Classes = { "InnerRow" }, Header = "문장 부호", Content = Switch(true) },
-                        new SettingCard { Classes = { "InnerRow" }, Header = "자동 줄바꿈", Content = Switch(false) }
+                        new SettingCard { Classes = { "InnerRow" }, Header = UiText.Current.PreviewPunctuation, Content = Switch(true) },
+                        new SettingCard { Classes = { "InnerRow" }, Header = UiText.Current.PreviewLines, Content = Switch(false) }
                     } } },
                 new StackPanel { Margin = new Thickness(18, 14), Spacing = 8, Children =
                 {
-                    new HintLine { Hint = new Hint("서버에 연결했습니다.") },
-                    new HintLine { Hint = new Hint("마이크 입력이 작습니다.", HintTone.Warning) },
-                    new HintLine { Hint = new Hint("서버에 연결할 수 없습니다.", HintTone.Error) }
+                    new HintLine { Hint = new Hint(UiText.Current.PreviewConnected) },
+                    new HintLine { Hint = new Hint(UiText.Current.PreviewQuiet, HintTone.Warning) },
+                    new HintLine { Hint = new Hint(UiText.Current.PreviewOffline, HintTone.Error) }
                 } },
                 Icons()
             }
         };
         return new StackPanel { Margin = new Thickness(22, 0, 22, 24), Children =
         {
-            new ContentControl { Classes = { "SectionHeader" }, Content = "받아쓰기" },
+            new ContentControl { Classes = { "SectionHeader" }, Content = UiText.Current.Dictation },
             new ContentControl { Classes = { "GroupCard" }, Content = rows }
         } };
     }
@@ -568,7 +576,7 @@ sealed class PreviewPorts(string directory) : IAppPaths, IUiDispatcher, IAutosta
     public void SetDetail(string detail) { }
     public void SetLevel(float level) { }
     public void HideNow() { }
-    public IReadOnlyList<AudioDevice> ListCapture() => [new("internal", "내장 마이크"), new("usb", "USB 마이크")];
+    public IReadOnlyList<AudioDevice> ListCapture() => [new("internal", UiText.Current.PreviewInternal), new("usb", UiText.Current.PreviewUsb)];
     public AudioDevice GetDefaultCapture() => ListCapture()[0];
     public IAudioRecorder Create(bool keepSamples) => new Recorder();
     private sealed class Recorder : IAudioRecorder

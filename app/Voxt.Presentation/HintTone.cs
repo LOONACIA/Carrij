@@ -14,8 +14,8 @@ public sealed class Hint(string text, HintTone tone = HintTone.Normal, bool anno
     public HintTone Tone { get; } = tone;
     public string AccessibleName => Tone switch
     {
-        HintTone.Error => $"오류: {Text}",
-        HintTone.Warning => $"주의: {Text}",
+        HintTone.Error => UiText.Current.ErrorName(Text),
+        HintTone.Warning => UiText.Current.WarningName(Text),
         _ => Text,
     };
     public bool Announce { get; } = announce;

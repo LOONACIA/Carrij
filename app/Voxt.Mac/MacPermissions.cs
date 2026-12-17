@@ -41,8 +41,8 @@ public static partial class MacPermissions
                 return here;
             }
             if (process.ExitCode != 0) return here;
-            var names = output.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            return [.. All().Where(p => names.Contains(p.Name))];
+            var ids = output.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return [.. All().Where(p => ids.Contains(p.Id))];
         }
         catch (Exception ex)
         {
@@ -57,14 +57,14 @@ public static partial class MacPermissions
     /// <summary><see cref="CheckArgument"/>로 띄운 프로세스: 허용되지 않은 권한 이름을 적는다.</summary>
     public static void WriteMissing()
     {
-        foreach (var permission in MissingHere()) Console.WriteLine(permission.Name);
+        foreach (var permission in MissingHere()) Console.WriteLine(permission.Id);
     }
 
     private static IReadOnlyList<HotkeyPermission> All() => [Accessibility, InputMonitoring, Override];
-    private static readonly HotkeyPermission Accessibility = new("손쉬운 사용", "단축키를 알아채고 받아쓴 글을 붙여 넣습니다", Privacy + "Privacy_Accessibility");
-    private static readonly HotkeyPermission InputMonitoring = new("입력 모니터링", "단축키를 누른 것을 알아챕니다. 켜면 macOS가 voxt를 다시 엽니다", Privacy + "Privacy_ListenEvent", QuitsApp: true);
+    private static readonly HotkeyPermission Accessibility = new(nameof(Accessibility), UiText.Current.Accessibility, UiText.Current.AccessibilityHelp, Privacy + "Privacy_Accessibility");
+    private static readonly HotkeyPermission InputMonitoring = new(nameof(InputMonitoring), UiText.Current.Monitoring, UiText.Current.MonitoringHelp, Privacy + "Privacy_ListenEvent", QuitsApp: true);
     // 손쉬운 사용 주소는 27.3에서 오버라이드 화면으로 넘어간다
-    private static readonly HotkeyPermission Override = new("시스템 및 앱 보호 기능 오버라이드", "받아쓴 글을 붙여 넣습니다. ‘모든 앱’으로 허용하세요", Privacy + "Privacy_Accessibility");
+    private static readonly HotkeyPermission Override = new(nameof(Override), UiText.Current.Override, UiText.Current.OverrideHelp, Privacy + "Privacy_Accessibility");
 
     // 이 프로세스가 본 권한 (허용해도 다시 시작하기 전까지 바뀌지 않을 수 있다)
     private static IReadOnlyList<HotkeyPermission> MissingHere()
@@ -81,7 +81,7 @@ public static partial class MacPermissions
     internal static HotkeyPermissionException KeyboardDenied()
     {
         var missing = MissingHere();
-        return new($"단축키 권한 없음: {string.Join(", ", missing.Select(p => p.Name))}", missing);
+        return new(UiText.Current.MissingPermissions(string.Join(", ", missing.Select(p => p.Name))), missing);
     }
 
     /// <summary>키 입력을 받을 수 있는지. 없으면 macOS에 요청한다 (허용 창을 띄우거나 시스템 설정 목록에 voxt를 올림).</summary>

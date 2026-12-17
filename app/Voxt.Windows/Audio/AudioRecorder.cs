@@ -40,7 +40,7 @@ internal sealed class AudioRecorder(bool keepSamples = true) : IAudioRecorder
     /// <param name="microphone">null이거나 ID가 없으면 Windows 기본 장치.</param>
     public void Start(MicrophoneSettings? microphone = null)
     {
-        if (IsRecording) throw new InvalidOperationException("이미 녹음 중입니다.");
+        if (IsRecording) throw new InvalidOperationException(UiText.Current.AlreadyRecording);
         try
         {
             _device = AudioDevices.Open(microphone, out bool fellBack);
@@ -110,7 +110,7 @@ internal sealed class AudioRecorder(bool keepSamples = true) : IAudioRecorder
         if (unexpected)
         {
             IsRecording = false;
-            var message = e.Exception is null ? "마이크 녹음이 멈췄습니다." : Describe(e.Exception);
+            var message = e.Exception is null ? UiText.Current.MicStopped : Describe(e.Exception);
             Failed?.Invoke(message);
         }
     }
@@ -118,7 +118,7 @@ internal sealed class AudioRecorder(bool keepSamples = true) : IAudioRecorder
     /// <summary>녹음을 끝내고 모은 소리를 돌려준다.</summary>
     public async Task<RecordedAudio> StopAsync()
     {
-        if (_capture is null) throw new InvalidOperationException("녹음 중이 아닙니다.");
+        if (_capture is null) throw new InvalidOperationException(UiText.Current.NotRecording);
         _stopping = true;
         try
         {
@@ -178,11 +178,11 @@ internal sealed class AudioRecorder(bool keepSamples = true) : IAudioRecorder
         int hr = ex is COMException com ? com.HResult : ex.HResult;
         return unchecked((uint)hr) switch
         {
-            0x80070005 => "마이크 접근이 거부됐습니다. Windows 설정 > 개인 정보 및 보안 > 마이크에서 데스크톱 앱의 마이크 접근을 허용하세요.",
-            0x80070490 => "마이크를 찾을 수 없습니다.",
-            0x88890004 => "마이크 연결이 끊겼습니다.",       // AUDCLNT_E_DEVICE_INVALIDATED
-            0x8889000A => "다른 앱이 마이크를 독점하고 있습니다.", // AUDCLNT_E_DEVICE_IN_USE
-            _ => $"마이크를 열 수 없습니다: {ex.Message}",
+            0x80070005 => UiText.Current.WinDenied,
+            0x80070490 => UiText.Current.MissingMic,
+            0x88890004 => UiText.Current.MicDisconnected,       // AUDCLNT_E_DEVICE_INVALIDATED
+            0x8889000A => UiText.Current.MicBusy, // AUDCLNT_E_DEVICE_IN_USE
+            _ => UiText.Current.MicError(ex.Message),
         };
     }
 

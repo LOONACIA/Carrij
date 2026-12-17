@@ -56,12 +56,12 @@ internal sealed class ChildProcess : IServerProcess
             var commandLine = (BuildCommandLine(exe, args) + "\0").ToCharArray();
             uint flags = Win32.CREATE_SUSPENDED | Win32.CREATE_UNICODE_ENVIRONMENT | Win32.CREATE_NO_WINDOW;
             if (!Win32.CreateProcess(null, commandLine, 0, 0, true, flags, env, workingDirectory, ref startup, out var pi))
-                throw new Win32Exception(Marshal.GetLastWin32Error(), $"프로세스를 시작하지 못했습니다: {exe}");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), UiText.Current.ProcessFailed(exe));
 
             try
             {
                 if (!Win32.AssignProcessToJobObject(job, pi.hProcess))
-                    throw new Win32Exception(Marshal.GetLastWin32Error(), "프로세스를 Job Object에 넣지 못했습니다.");
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), UiText.Current.JobAssign);
             }
             catch
             {
@@ -103,7 +103,7 @@ internal sealed class ChildProcess : IServerProcess
     private static IntPtr CreateKillOnCloseJob()
     {
         IntPtr job = Win32.CreateJobObject(IntPtr.Zero, null);
-        if (job == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), "Job Object를 만들지 못했습니다.");
+        if (job == 0) throw new Win32Exception(Marshal.GetLastWin32Error(), UiText.Current.JobCreate);
         var info = new Win32.JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
         info.BasicLimitInformation.LimitFlags = Win32.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         if (!Win32.SetInformationJobObject(job, Win32.JobObjectExtendedLimitInformation, ref info,
@@ -111,7 +111,7 @@ internal sealed class ChildProcess : IServerProcess
         {
             int error = Marshal.GetLastWin32Error();
             Win32.CloseHandle(job);
-            throw new Win32Exception(error, "Job Object를 설정하지 못했습니다.");
+            throw new Win32Exception(error, UiText.Current.JobSetup);
         }
         return job;
     }
@@ -120,7 +120,7 @@ internal sealed class ChildProcess : IServerProcess
     {
         var sa = new Win32.SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf<Win32.SECURITY_ATTRIBUTES>(), bInheritHandle = 1 };
         if (!Win32.CreatePipe(out read, out write, ref sa, 0))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "파이프를 만들지 못했습니다.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), UiText.Current.PipeFailed);
         // 읽는 쪽은 자식에게 상속하지 않는다
         Win32.SetHandleInformation(read, Win32.HANDLE_FLAG_INHERIT, 0);
     }

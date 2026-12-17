@@ -12,8 +12,8 @@ public sealed class MacAudioRecorderFactory : IAudioRecorderFactory
 public sealed unsafe partial class MacAudioRecorder(bool keepSamples = true) : IAudioRecorder
 {
     private const string Audio = "/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox";
-    private const string Denied = "마이크 접근이 허용되지 않았습니다. 시스템 설정 → 개인정보 보호 및 보안 → 마이크에서 voxt를 허용하세요.";
-    private const string Missing = "마이크를 찾을 수 없습니다.";
+    private static string Denied => UiText.Current.MacDenied;
+    private static string Missing => UiText.Current.MissingMic;
     private readonly Lock _gate = new();
     // StopAsync가 시간 초과로 돌아간 뒤에도 큐 해제가 끝날 때까지 추적한다.
     private readonly HashSet<Session> _sessions = [];
@@ -30,13 +30,13 @@ public sealed unsafe partial class MacAudioRecorder(bool keepSamples = true) : I
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_active != null) throw new InvalidOperationException("이미 녹음 중입니다.");
+            if (_active != null) throw new InvalidOperationException(UiText.Current.AlreadyRecording);
             DeviceName = null;
             FellBackToDefault = false;
             try { StartCapture(microphone); }
             catch (Exception ex) when (ex is not RecorderException)
             {
-                throw new RecorderException($"마이크를 열 수 없습니다. {ex.Message}", ex);
+                throw new RecorderException(UiText.Current.MacMicError(ex.Message), ex);
             }
         }
     }
@@ -53,7 +53,7 @@ public sealed unsafe partial class MacAudioRecorder(bool keepSamples = true) : I
             case 0:
                 // 처음 녹음할 때 macOS에 묻는다. 허용 창이 떠 있는 동안 이번 녹음은 시작하지 않는다
                 _ = MacMicrophonePermission.RequestAsync();
-                throw new RecorderException("마이크 권한을 묻는 중입니다. 허용한 뒤 다시 눌러 주세요.");
+                throw new RecorderException(UiText.Current.MicPrompt);
             case 3: break;
             default: throw new RecorderException(Denied);
         }
@@ -103,7 +103,7 @@ public sealed unsafe partial class MacAudioRecorder(bool keepSamples = true) : I
 
     public Task<RecordedAudio> StopAsync()
     {
-        var session = Detach(keep: true) ?? throw new InvalidOperationException("녹음 중이 아닙니다.");
+        var session = Detach(keep: true) ?? throw new InvalidOperationException(UiText.Current.NotRecording);
         return session.Result.Task.WaitAsync(TimeSpan.FromSeconds(2));
     }
 
@@ -199,7 +199,7 @@ public sealed unsafe partial class MacAudioRecorder(bool keepSamples = true) : I
                     CFRunLoopRunInMode(DefaultMode, 0.05, 1);
                     if (!Stopping && Environment.TickCount64 - _lastData > 2000)
                         _error = new MacMicrophones().ListCapture().Any(d => d.Id == _uid)
-                            ? "마이크 녹음이 멈췄습니다." : "마이크 연결이 끊겼습니다.";
+                            ? UiText.Current.MicStopped : UiText.Current.MicDisconnected;
                 }
             }
             finally
@@ -233,7 +233,7 @@ public sealed unsafe partial class MacAudioRecorder(bool keepSamples = true) : I
         private static void Check(int status)
         {
             if (status == -66676) throw new RecorderException(Denied);
-            if (status != 0) throw new RecorderException($"마이크를 열 수 없습니다 (AudioQueue {status}).");
+            if (status != 0) throw new RecorderException(UiText.Current.AudioQueueError(status));
         }
     }
 

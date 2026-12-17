@@ -146,9 +146,9 @@ internal sealed class NotifyAreaIcon : ITrayStatus, IDisposable
         IntPtr menu = CreatePopupMenu();
         try
         {
-            AppendMenu(menu, MF_STRING, CommandSettings, "설정");
+            AppendMenu(menu, MF_STRING, CommandSettings, UiText.Current.Settings);
             AppendMenu(menu, MF_SEPARATOR, 0, null);
-            AppendMenu(menu, MF_STRING, CommandExit, "종료");
+            AppendMenu(menu, MF_STRING, CommandExit, UiText.Current.Exit);
             // 메뉴 바깥을 누르면 닫히게 하려면 메뉴를 띄우기 전에 주인 창이 앞에 와야 한다 (Shell_NotifyIcon 문서)
             SetForegroundWindow(_window);
             int command = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, x, y, _window, 0);

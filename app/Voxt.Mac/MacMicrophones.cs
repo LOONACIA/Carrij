@@ -7,9 +7,7 @@ namespace Voxt.Mac;
 public sealed unsafe partial class MacMicrophones : IMicrophones
 {
     private const string Audio = "/System/Library/Frameworks/CoreAudio.framework/CoreAudio";
-    private const string Foundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
     private const uint SystemObject = 1;
-    private const uint Utf8 = 0x08000100;
 
     [StructLayout(LayoutKind.Sequential)]
     private readonly struct Address(ReadOnlySpan<byte> selector, ReadOnlySpan<byte> scope)
@@ -79,23 +77,12 @@ public sealed unsafe partial class MacMicrophones : IMicrophones
     {
         nint str = Read<nint>(id, selector);
         if (str == 0) return null;
-        try
-        {
-            var buffer = new byte[checked((int)CFStringGetLength(str) * 3 + 1)];
-            fixed (byte* p = buffer)
-                return CFStringGetCString(str, p, buffer.Length, Utf8) != 0 ? Marshal.PtrToStringUTF8((nint)p) : null;
-        }
-        finally { CFRelease(str); }
+        try { return MacNative.ReadString(str); }
+        finally { MacNative.CFRelease(str); }
     }
 
     [LibraryImport(Audio)]
     private static partial int AudioObjectGetPropertyDataSize(uint id, in Address address, uint length, nint qualifier, out uint size);
     [LibraryImport(Audio)]
     private static partial int AudioObjectGetPropertyData(uint id, in Address address, uint length, nint qualifier, ref uint size, void* data);
-    [LibraryImport(Foundation)]
-    private static partial nint CFStringGetLength(nint str);
-    [LibraryImport(Foundation)]
-    private static partial byte CFStringGetCString(nint str, byte* buffer, nint size, uint encoding);
-    [LibraryImport(Foundation)]
-    private static partial void CFRelease(nint value);
 }

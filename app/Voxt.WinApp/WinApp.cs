@@ -30,7 +30,13 @@ public sealed class WinApp : Application
 
     private static string IconPath => Path.Combine(AppContext.BaseDirectory, "voxt.ico");
 
-    public override void Initialize() => UiTheme.Apply(this);
+    private StartupSettings _startup = null!;
+
+    public override void Initialize()
+    {
+        _startup = StartupSettings.Load(_paths, () => System.Globalization.CultureInfo.CurrentUICulture.Name, isMac: false);
+        UiTheme.Apply(this);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -60,15 +66,24 @@ public sealed class WinApp : Application
         var platform = new VoxtPlatform(_paths, dispatcher, _overlay, _tray,
             new AudioRecorder(), _microphones, _paster, new JobObjectLauncher(), new DnsSdBrowser(),
             (m, a) => new KeyboardHook(m, a), KeyboardHook.IsPhysicallyDown, typeof(WinApp).Assembly.GetName().Version,
-            Firewall: new WindowsFirewall());
-        _vox = new VoxtApp(platform);
+            RestartApp: Environment.ProcessPath is null ? null : Restart, Firewall: new WindowsFirewall());
+        _vox = new VoxtApp(platform, _startup);
         _autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt.exe"));
 
         _vox.Start();
         RegisterSystemEvents();
 
-        // 방금 실행 파일을 연 사람이 보는 창이라 포커스를 가져가도 된다. 모델 받는 진행이 맨 위에 보인다
-        if (_vox.IsFirstRun) ShowSettings();
+        // 방금 실행 파일을 연 사람이 보는 창이라 포커스를 가져가도 된다. 모델 받는 진행이 맨 위에 보인다.
+        // 설정 창에서 "지금 다시 시작"을 눌러 다시 띄운 것이면 그 창을 다시 연다 (macOS와 같게)
+        if (_vox.IsFirstRun || desktop.Args is ["--wait-for-exit", ..]) ShowSettings();
+    }
+
+    private void Restart()
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!,
+            ["--wait-for-exit", Environment.ProcessId.ToString()]) { UseShellExecute = false };
+        using var next = System.Diagnostics.Process.Start(start);
+        if (next is not null) _desktop?.Shutdown();
     }
 
     private void RegisterSystemEvents()

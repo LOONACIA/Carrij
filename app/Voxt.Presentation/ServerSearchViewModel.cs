@@ -21,7 +21,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
 
     public ObservableCollection<ServerItem> Items { get; } = [];
     [ObservableProperty] private string _emptyText = "";
-    [ObservableProperty] private string _searchButtonText = "찾기";
+    [ObservableProperty] private string _searchButtonText = UiText.Current.Find;
     [ObservableProperty] private bool _canSearch = true;
     [ObservableProperty] private Hint _searchHint = Hint.Empty;
     [ObservableProperty] private string _manualAddress = "";
@@ -64,7 +64,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
     }
 
     internal Hint LocalServerHint(DiscoveredServer server) => new(
-        $"{dictation.Conventions.ThisDeviceTopic} 이미 voxt 서버로 쓰이고 있습니다 (‘{server.Name}’). 같은 모델을 한 번 더 올리지 않으려면 서버 목록에서 이 서버에 연결하세요.");
+        UiText.Current.AlreadyHosting(server.Name));
 
     internal void Stop()
     {
@@ -128,23 +128,23 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         catch (Exception ex)
         {
             Log.Warn($"서버 찾기 오류: {ex.Message}");
-            _searchError = "서버를 찾지 못했습니다 (네트워크 오류). 아래에 주소를 직접 입력해 보세요.";
+            _searchError = UiText.Current.SearchNetworkError;
         }
         if (cts.IsCancellationRequested) return; // 접었거나 다시 찾기 시작함
         _searching = false;
         _searched = true;
         RenderServerList();
         // 누른 단추의 결과이므로 스크린리더에 알린다
-        SearchHint = new Hint(_searchError is not null ? "찾기 오류" : _found.Count > 0 ? $"{_found.Count}대 찾음" : "찾지 못함",
+        SearchHint = new Hint(_searchError is not null ? UiText.Current.SearchError : _found.Count > 0 ? UiText.Current.Found(_found.Count) : UiText.Current.NotFound,
             _searchError is not null ? HintTone.Error : HintTone.Normal);
     }
 
     private void UpdateSearchHint()
     {
-        SearchButtonText = _searching ? "찾는 중…" : _searched ? "다시 찾기" : "찾기";
+        SearchButtonText = _searching ? UiText.Current.Searching : _searched ? UiText.Current.FindAgain : UiText.Current.Find;
         CanSearch = !_searching;
-        SearchHint = new Hint(_searching ? (_found.Count > 0 ? $"{_found.Count}대 · 찾는 중…" : "")
-            : _found.Count > 0 ? $"{_found.Count}대" : "", HintTone.Normal, announce: false);
+        SearchHint = new Hint(_searching ? (_found.Count > 0 ? UiText.Current.SearchProgress(_found.Count) : "")
+            : _found.Count > 0 ? UiText.Current.SearchCount(_found.Count) : "", HintTone.Normal, announce: false);
     }
 
     internal void RenderServerList()
@@ -156,15 +156,15 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         if (dictation.IsRemote && !_found.Values.Any(IsCurrent) && ServerDiscovery.ParseAddress(settings.Server.Url!) is { } currentUri)
         {
             var s = settings.Server;
-            var name = string.IsNullOrWhiteSpace(s.Name) ? "원격 서버" : s.Name;
+            var name = string.IsNullOrWhiteSpace(s.Name) ? UiText.Current.RemoteServer : s.Name;
             Items.Add(Item(true, currentUri, name, s.Id, $"{ServerViewModel.HostOf(s.Url!)} · {serverCard.ConnectionText()}"));
         }
         if (_found.Count == 0)
         {
-            EmptyText = _searching ? "같은 네트워크에서 voxt 서버를 찾고 있습니다."
+            EmptyText = _searching ? UiText.Current.Looking
                 : _searchError is not null ? _searchError
-                : _searched ? $"찾은 서버가 없습니다. 서버가 켜져 있고 {dictation.Conventions.WithThisDevice} 같은 공유기에 연결돼 있는지 확인하세요."
-                : "'찾기'를 누르면 같은 네트워크에서 voxt 서버를 찾습니다.";
+                : _searched ? UiText.Current.NoResults
+                : UiText.Current.FindHelp;
             return;
         }
         EmptyText = "";
@@ -190,7 +190,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         bool revoked = current && dictation.IsRevoked;
         bool confirming = current && !revoked && _confirmDisconnect;
         return new(name, description,
-            !current ? "연결" : revoked ? "다시 페어링" : confirming ? "정말 끊기" : "연결 끊기",
+            !current ? UiText.Current.Connect : revoked ? UiText.Current.Repair : confirming ? UiText.Current.ConfirmDisconnect : UiText.Current.Disconnect,
             confirming,
             new RelayCommand(() =>
             {
@@ -215,18 +215,18 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
             return;
         }
         _confirmDisconnect = false;
-        var name = string.IsNullOrWhiteSpace(settings.Server.Name) ? "원격 서버" : settings.Server.Name;
+        var name = string.IsNullOrWhiteSpace(settings.Server.Name) ? UiText.Current.RemoteServer : settings.Server.Name;
         var outcome = await dictation.DisconnectAsync(CancellationToken.None);
         serverCard.WantRemote = true; // 서버 찾기를 펼친 채로 두어 다른 서버를 고르거나 다시 연결할 수 있게
         serverCard.ServerNotice = outcome switch
         {
-            UnpairOutcome.Removed => $"{name}와 연결을 끊었습니다 · 서버를 골라 페어링하면 다시 연결됩니다",
-            UnpairOutcome.Outdated => $"{dictation.Conventions.ThisDevice}에서 {name}의 연결을 지웠습니다 · 예전 서버라 서버 목록에는 남아 있습니다 (Mac에서 pair --remove)",
-            _ => $"{name}에 닿지 못해 {dictation.Conventions.ThisDevice}에서만 연결을 지웠습니다 · 서버 목록에서 지우려면 Mac에서 pair --remove",
+            UnpairOutcome.Removed => UiText.Current.Unpaired(name),
+            UnpairOutcome.Outdated => UiText.Current.UnpairedOld(name),
+            _ => UiText.Current.UnpairedOffline(name),
         };
         refreshModelLock();
         RenderServerList();
-        SearchHint = new Hint("연결을 끊었습니다", HintTone.Normal);
+        SearchHint = new Hint(UiText.Current.Disconnected, HintTone.Normal);
     }
 
     private bool IsCurrent(DiscoveredServer server)
@@ -248,7 +248,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
     /// </summary>
     internal async void BeginRemote()
     {
-        if (settings.Server.Remembered is { } r && await TryReconnectAsync(null, r.Name ?? "이전 서버")) return;
+        if (settings.Server.Remembered is { } r && await TryReconnectAsync(null, r.Name ?? UiText.Current.PreviousServer)) return;
         if (!_searching) await SearchServersAsync();
     }
 
@@ -275,7 +275,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         }
         _reconnectCts?.Cancel();
         var cts = _reconnectCts = new CancellationTokenSource();
-        SearchHint = new Hint($"{name}에 다시 연결하는 중…", HintTone.Normal);
+        SearchHint = new Hint(UiText.Current.Reconnecting(name), HintTone.Normal);
         bool hadToken = settings.Server.Remembered is not null;
         bool ok;
         try
@@ -295,7 +295,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         }
         // 기억이 지워졌으면 서버가 이 PC의 연결을 끊은 것: 페어링으로 넘어간다
         SearchHint = new Hint(hadToken && settings.Server.Remembered is null
-            ? $"서버에서 {dictation.Conventions.ThisDevice}의 연결이 해제돼 다시 페어링해야 합니다" : "", HintTone.Normal);
+            ? UiText.Current.NeedPairing : "", HintTone.Normal);
         return false;
     }
 
@@ -306,7 +306,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         if (uri is null)
         {
             serverCard.RequestFocus(FocusTarget.ManualAddress);
-            SearchHint = new Hint("주소 형식이 잘못됐습니다", HintTone.Error);
+            SearchHint = new Hint(UiText.Current.BadAddress, HintTone.Error);
             return;
         }
         // 찾기에 보인 서버면 그 정보로 (Windows PC가 공유하는 서버는 Mac 명령 대신 코드 안내). 모르면 둘 다 안내한다

@@ -77,7 +77,7 @@ public sealed class Updater
         {
             // 네트워크가 없을 때 흔하다: 알림 없이 다음 확인을 기다린다
             Log.Warn($"업데이트 확인 실패: {ex.Message}");
-            Error = "업데이트를 확인하지 못했습니다";
+            Error = UiText.Current.UpdateCheckFailed;
             Set(UpdatePhase.Failed);
         }
     }
@@ -102,7 +102,7 @@ public sealed class Updater
         catch (Exception ex)
         {
             Log.Warn($"업데이트 받기 실패: {ex.Message}");
-            Error = "새 버전을 받지 못했습니다";
+            Error = UiText.Current.UpdateDownloadFailed;
             Set(UpdatePhase.Failed);
         }
     }

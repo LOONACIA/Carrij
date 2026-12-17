@@ -35,7 +35,7 @@ public sealed partial class MacKeyboardHook(HotkeyStateMachine machine, Action<H
             ObjectDisposedException.ThrowIf(_disposed, this);
             // 키 입력이 하나도 오지 않는 훅을 조용히 켜 두지 않는다 (권한은 앱을 다시 실행해야 반영된다)
             if (!MacPermissions.EnsureKeyboard()) throw MacPermissions.KeyboardDenied();
-            if (_thread != null) throw new InvalidOperationException("단축키 훅이 이미 시작됐습니다.");
+            if (_thread != null) throw new InvalidOperationException(UiText.Current.HookStarted);
             _thread = new Thread(Run) { IsBackground = true, Name = "voxt-keyboard-hook" };
             _thread.Start();
         }
@@ -84,7 +84,7 @@ public sealed partial class MacKeyboardHook(HotkeyStateMachine machine, Action<H
             tap = CGEventTapCreate(1, 0, 0, mask, Marshal.GetFunctionPointerForDelegate(callback), 0);
             if (tap == 0) throw MacPermissions.KeyboardDenied();
             source = CFMachPortCreateRunLoopSource(0, tap, 0);
-            if (source == 0) throw new InvalidOperationException("단축키 훅을 설치하지 못했습니다.");
+            if (source == 0) throw new InvalidOperationException(UiText.Current.HookInstallFailed);
             CFRunLoopAddSource(loop, source, DefaultMode);
             lock (_gate) _tap = tap;
             _ready.SetResult();

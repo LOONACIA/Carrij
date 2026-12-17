@@ -13,8 +13,8 @@ public sealed partial class MacProcessLauncher : IServerProcessLauncher
     {
         exe = Path.GetFullPath(exe, Path.GetFullPath(workingDirectory));
         if (access(exe, 1) != 0) // X_OK
-            throw new Win32Exception(Marshal.GetLastPInvokeError(), $"프로세스를 시작하지 못했습니다: {exe}");
-        if (!File.Exists(exe)) throw new Win32Exception(13, $"실행 파일이 아닙니다: {exe}");
+            throw new Win32Exception(Marshal.GetLastPInvokeError(), UiText.Current.ProcessFailed(exe));
+        if (!File.Exists(exe)) throw new Win32Exception(13, UiText.Current.NotExecutable(exe));
 
         using var notify = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "voxt-watch"))
@@ -31,7 +31,7 @@ public sealed partial class MacProcessLauncher : IServerProcessLauncher
         foreach (var arg in args) start.ArgumentList.Add(arg);
         foreach (var pair in extraEnvironment) start.Environment[pair.Key] = pair.Value;
 
-        var watcher = Process.Start(start) ?? throw new InvalidOperationException("서버를 실행하지 못했습니다.");
+        var watcher = Process.Start(start) ?? throw new InvalidOperationException(UiText.Current.CannotLaunch);
         int group = 0;
         try
         {
@@ -39,7 +39,7 @@ public sealed partial class MacProcessLauncher : IServerProcessLauncher
             using var reader = new BinaryReader(notify);
             group = reader.ReadInt32();
             if (group <= 0)
-                throw new Win32Exception(-group, $"프로세스를 시작하지 못했습니다: {exe} (errno {-group})");
+                throw new Win32Exception(-group, UiText.Current.ProcessErrno(exe, -group));
 
             var errorsRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             watcher.OutputDataReceived += (_, e) => { if (e.Data is { } line) onStdout(line); };

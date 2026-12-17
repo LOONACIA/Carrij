@@ -20,8 +20,7 @@ public sealed partial class MicTick(bool isLong) : ObservableObject
 }
 
 public sealed class MicrophoneViewModel(SettingsService settings, DictationService dictation,
-    IMicrophones microphones, IAudioRecorderFactory factory, IUiDispatcher dispatcher, TimeProvider time,
-    PlatformConventions? conventions = null)
+    IMicrophones microphones, IAudioRecorderFactory factory, IUiDispatcher dispatcher, TimeProvider time)
     : ObservableObject, IDisposable
 {
     private MicrophoneSettings Chosen => settings.Current.Microphone;
@@ -68,14 +67,14 @@ public sealed class MicrophoneViewModel(SettingsService settings, DictationServi
             // 기본 장치 이름은 표시용
         }
         Options.Clear();
-        var label = (conventions ?? PlatformConventions.Windows).DefaultMicrophone;
-        Options.Add(new(defaultName is null ? label : $"{label} (지금: {defaultName})", null));
+        var label = UiText.Current.DefaultMicrophone;
+        Options.Add(new(defaultName is null ? label : UiText.Current.CurrentMic(label, defaultName), null));
         foreach (var device in _activeMics) Options.Add(new(device.Name, device));
         var chosen = Chosen;
         if (chosen.Id is not null && AudioDeviceResolver.Resolve(chosen, _activeMics) is null)
         {
             var name = chosen.Name ?? chosen.Id;
-            Options.Add(new($"{name} (연결 안 됨)", new AudioDevice(chosen.Id, name)));
+            Options.Add(new(UiText.Current.DisconnectedMic(name), new AudioDevice(chosen.Id, name)));
         }
         SelectMicrophone();
         if (!IsTesting) ShowMicStatus();
@@ -95,7 +94,7 @@ public sealed class MicrophoneViewModel(SettingsService settings, DictationServi
     {
         var chosen = Chosen;
         bool fallback = chosen.Id is not null && AudioDeviceResolver.Resolve(chosen, _activeMics) is null;
-        ShowMicHint(fallback ? $"고른 마이크({chosen.Name ?? "알 수 없는 장치"})가 연결돼 있지 않아 기본 마이크로 녹음합니다" : "",
+        ShowMicHint(fallback ? UiText.Current.MicFallback(chosen.Name ?? UiText.Current.UnknownDevice) : "",
             warning: fallback);
     }
 
@@ -132,7 +131,7 @@ public sealed class MicrophoneViewModel(SettingsService settings, DictationServi
         }
     }
 
-    public string TestButtonText => IsTesting ? "중지" : "테스트";
+    public string TestButtonText => IsTesting ? UiText.Current.Stop : UiText.Current.Test;
 
     private void NotifyTestState()
     {
@@ -168,8 +167,8 @@ public sealed class MicrophoneViewModel(SettingsService settings, DictationServi
         }
         _micTest = recorder;
         ShowMicHint(recorder.FellBackToDefault
-            ? $"고른 마이크가 없어 기본 마이크({recorder.DeviceName})로 테스트 중 · 30초 뒤 자동으로 꺼집니다"
-            : $"{recorder.DeviceName}에 대고 말해 보세요 · 30초 뒤 자동으로 꺼집니다", warning: recorder.FellBackToDefault);
+            ? UiText.Current.TestFallback(recorder.DeviceName)
+            : UiText.Current.TestMic(recorder.DeviceName), warning: recorder.FellBackToDefault);
         _micTestTimeout = time.CreateTimer(_ => dispatcher.Post(() =>
         {
             if (_micTest == recorder) StopMicTest();

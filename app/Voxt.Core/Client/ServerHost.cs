@@ -37,7 +37,6 @@ public sealed partial class ServerHost : IDisposable
     private readonly ServerSettings _settings;
     private readonly TranscriptionClient _client;
     private readonly IServerProcessLauncher _launcher;
-    private readonly PlatformConventions _conventions;
     private readonly ServerDiscovery _discovery;
     private readonly Queue<DateTime> _restarts = new();
     private readonly Lock _gate = new();
@@ -45,13 +44,11 @@ public sealed partial class ServerHost : IDisposable
     private IServerProcess? _child;
     private string? _lastServerError;
 
-    public ServerHost(ServerSettings settings, TranscriptionClient client, IServerProcessLauncher launcher, ServerDiscovery discovery,
-        PlatformConventions? conventions = null)
+    public ServerHost(ServerSettings settings, TranscriptionClient client, IServerProcessLauncher launcher, ServerDiscovery discovery)
     {
         _settings = settings;
         _client = client;
         _launcher = launcher;
-        _conventions = conventions ?? PlatformConventions.Windows;
         _discovery = discovery;
     }
 
@@ -67,7 +64,7 @@ public sealed partial class ServerHost : IDisposable
     /// <summary>페어링한 원격 서버를 새 주소에서 찾았을 때 (설정에 저장하라고). 스레드 풀에서 불린다.</summary>
     public event Action<string>? ExternalAddressChanged;
 
-    public ServerStatus Status { get; private set; } = new(ServerState.Starting, "서버 시작 중");
+    public ServerStatus Status { get; private set; } = new(ServerState.Starting, UiText.Current.ServerStarting);
 
     public ServerEndpoint? Endpoint { get; private set; }
 
@@ -102,7 +99,7 @@ public sealed partial class ServerHost : IDisposable
         if (string.IsNullOrWhiteSpace(_settings.Url) && !_settings.RunLocal)
         {
             Endpoint = null;
-            SetStatus(ct, new ServerStatus(ServerState.Off, "받아쓸 곳을 고르지 않음"));
+            SetStatus(ct, new ServerStatus(ServerState.Off, UiText.Current.NoServer));
             return;
         }
         try
@@ -119,7 +116,7 @@ public sealed partial class ServerHost : IDisposable
                 if (_restarts.Count >= _settings.MaxAutoRestarts)
                 {
                     SetStatus(ct, new ServerStatus(ServerState.Error,
-                        $"서버가 반복해서 종료돼 자동 재시작을 멈췄습니다. {_lastServerError}".Trim()));
+                        UiText.Current.RestartLimit(_lastServerError).Trim()));
                     return;
                 }
                 _restarts.Enqueue(now);
@@ -133,7 +130,7 @@ public sealed partial class ServerHost : IDisposable
         catch (Exception ex)
         {
             Log.Error("서버 관리 오류", ex);
-            SetStatus(ct, new ServerStatus(ServerState.Error, $"서버 관리 오류: {ex.Message}"));
+            SetStatus(ct, new ServerStatus(ServerState.Error, UiText.Current.ServerManagementError(ex.Message)));
         }
     }
 
@@ -144,7 +141,7 @@ public sealed partial class ServerHost : IDisposable
         if (exe is null)
         {
             SetStatus(ct, new ServerStatus(ServerState.Error,
-                $"서버 실행 파일({ServerExeName})을 찾을 수 없습니다. {_conventions.ServerFolder}가 있는지 확인하세요."));
+                UiText.Current.MissingServer(ServerExeName)));
             return false;
         }
         var dir = Path.GetDirectoryName(exe)!;
@@ -157,7 +154,7 @@ public sealed partial class ServerHost : IDisposable
         if (_settings.Share) args.AddRange(["--remote", "--hosted", "--port", SharePort.ToString()]);
         var env = new Dictionary<string, string> { ["VOXT_TOKEN"] = token };
 
-        SetStatus(ct, new ServerStatus(ServerState.Starting, "서버 시작 중"));
+        SetStatus(ct, new ServerStatus(ServerState.Starting, UiText.Current.ServerStarting));
         Log.Info($"서버 실행: {exe} {string.Join(' ', args)}");
         _lastServerError = null;
         IServerProcess child;
@@ -186,7 +183,7 @@ public sealed partial class ServerHost : IDisposable
         }
         catch (Exception ex)
         {
-            SetStatus(ct, new ServerStatus(ServerState.Error, $"서버를 실행하지 못했습니다: {ex.Message}"));
+            SetStatus(ct, new ServerStatus(ServerState.Error, UiText.Current.LaunchFailed(ex.Message)));
             return false;
         }
         lock (_gate)
@@ -205,14 +202,14 @@ public sealed partial class ServerHost : IDisposable
             ct.ThrowIfCancellationRequested();
             if (first != portTcs.Task)
             {
-                var reason = first == child.Exited ? $"서버가 시작 중에 종료됐습니다. {_lastServerError}" : "서버가 포트를 알리지 않았습니다.";
+                var reason = first == child.Exited ? UiText.Current.StartupExit(_lastServerError) : UiText.Current.NoPort;
                 SetStatus(ct, new ServerStatus(ServerState.Error, reason.Trim()));
                 return first == child.Exited;
             }
 
             var endpoint = new ServerEndpoint(new Uri($"http://127.0.0.1:{portTcs.Task.Result}/"), token);
             Endpoint = endpoint;
-            SetStatus(ct, new ServerStatus(ServerState.Loading, "모델 로딩 중"));
+            SetStatus(ct, new ServerStatus(ServerState.Loading, UiText.Current.ModelLoading));
 
             while (true)
             {
@@ -229,13 +226,13 @@ public sealed partial class ServerHost : IDisposable
                 }
                 if (health.Status == "ready")
                 {
-                    SetStatus(ct, new ServerStatus(ServerState.Ready, "준비됨", health.Model, health.Device));
+                    SetStatus(ct, new ServerStatus(ServerState.Ready, UiText.Current.Ready, health.Model, health.Device));
                     break;
                 }
                 if (health.Status == "error")
                 {
                     // 같은 설정으로 다시 시작해도 실패하므로 자동 재시작하지 않는다
-                    SetStatus(ct, new ServerStatus(ServerState.Error, $"모델 로딩 실패: {health.Error}"));
+                    SetStatus(ct, new ServerStatus(ServerState.Error, UiText.Current.LoadFailed(health.Error)));
                     await child.Exited.WaitAsync(ct);
                     return false;
                 }
@@ -243,18 +240,18 @@ public sealed partial class ServerHost : IDisposable
                 {
                     // 첫 실행: 모델 파일을 받는 중 (설계 §6.7 /health의 download)
                     var downloading = new ServerStatus(ServerState.Loading,
-                        $"모델 받는 중 ({d.Done / 1e9:0.0}/{d.Total / 1e9:0.0}GB, {100.0 * d.Done / d.Total:0}%)", Downloading: true);
+                        UiText.Current.ModelDownloading(d.Done / 1e9, d.Total / 1e9, 100.0 * d.Done / d.Total), Downloading: true);
                     if (downloading != Status) SetStatus(ct, downloading);
                 }
-                else if (Status.Message != "모델 로딩 중")
-                    SetStatus(ct, new ServerStatus(ServerState.Loading, "모델 로딩 중"));
+                else if (Status.State != ServerState.Loading || Status.Downloading)
+                    SetStatus(ct, new ServerStatus(ServerState.Loading, UiText.Current.ModelLoading));
                 await Task.Delay(500, ct);
             }
 
             int code = await child.Exited.WaitAsync(ct);
             Endpoint = null;
             Log.Warn($"서버가 종료됨 (코드 {code})");
-            SetStatus(ct, new ServerStatus(ServerState.Error, $"서버가 종료됐습니다 (코드 {code}). {_lastServerError}".Trim()));
+            SetStatus(ct, new ServerStatus(ServerState.Error, UiText.Current.ServerExited(code, _lastServerError).Trim()));
             return true;
         }
         finally
@@ -283,17 +280,17 @@ public sealed partial class ServerHost : IDisposable
         }
         catch (UriFormatException)
         {
-            SetStatus(ct, new ServerStatus(ServerState.Error, $"서버 주소 형식이 잘못됐습니다: {_settings.Url}"));
+            SetStatus(ct, new ServerStatus(ServerState.Error, UiText.Current.InvalidServerUrl(_settings.Url)));
             return false;
         }
         // 첫 응답 전에는 이전 서버(로컬이나 옛 주소)의 "준비됨"이 남지 않게 한다 (그사이 녹음하면 확인 안 된 서버로 간다)
-        SetStatus(ct, new ServerStatus(ServerState.Starting, "원격 서버에 연결하는 중"));
+        SetStatus(ct, new ServerStatus(ServerState.Starting, UiText.Current.RemoteConnecting));
         var endpoint = new ServerEndpoint(baseUri, _settings.Token);
         Endpoint = endpoint;
         int failures = 0;
         var lastDiscovery = DateTime.MinValue;
         // 조사가 이름의 받침에 따라 달라지지 않게 "서버(이름)" 꼴로 쓴다
-        string label = string.IsNullOrWhiteSpace(_settings.Name) ? "원격 서버" : $"서버({_settings.Name})";
+        string label = string.IsNullOrWhiteSpace(_settings.Name) ? UiText.Current.RemoteServer : UiText.Current.NamedServer(_settings.Name);
         while (!ct.IsCancellationRequested)
         {
             try
@@ -301,11 +298,11 @@ public sealed partial class ServerHost : IDisposable
                 var health = await _client.GetHealthAsync(endpoint, ct);
                 var status = health.Status switch
                 {
-                    "ready" => new ServerStatus(ServerState.Ready, "준비됨 (원격 서버)", health.Model, health.Device),
-                    "error" => new ServerStatus(ServerState.Error, $"원격 서버 모델 로딩 실패: {health.Error}"),
+                    "ready" => new ServerStatus(ServerState.Ready, UiText.Current.RemoteReady, health.Model, health.Device),
+                    "error" => new ServerStatus(ServerState.Error, UiText.Current.RemoteLoadFailed(health.Error)),
                     _ => new ServerStatus(ServerState.Loading, health.Download is { Total: > 0 } d
-                        ? $"원격 서버 모델 받는 중 ({d.Done / 1e9:0.0}/{d.Total / 1e9:0.0}GB)"
-                        : "원격 서버 모델 로딩 중"),
+                        ? UiText.Current.RemoteDownload(d.Done / 1e9, d.Total / 1e9)
+                        : UiText.Current.RemoteLoading),
                 } with { Version = health.Version, UpdateMode = health.Update };
                 if (status != Status) SetStatus(ct, status);
                 failures = 0;
@@ -313,13 +310,13 @@ public sealed partial class ServerHost : IDisposable
             catch (ServerRejectedException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized && !ct.IsCancellationRequested)
             {
                 var status = new ServerStatus(ServerState.Error, string.IsNullOrEmpty(_settings.Id)
-                    ? $"{label}가 토큰을 받지 않습니다: {ex.Message}"
-                    : $"{label}와의 연결이 해제됐습니다. 설정 창의 '음성 인식 서버'에서 다시 페어링해 주세요.") { Revoked = true };
+                    ? UiText.Current.TokenRejected(label, ex.Message)
+                    : UiText.Current.ConnectionRevoked(label)) { Revoked = true };
                 if (status != Status) SetStatus(ct, status);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                var status = new ServerStatus(ServerState.Error, $"{label}에 연결할 수 없습니다: {TranscriptionClient.DescribeError(ex)}");
+                var status = new ServerStatus(ServerState.Error, UiText.Current.ConnectionFailed(label, TranscriptionClient.DescribeError(ex)));
                 if (status != Status) SetStatus(ct, status);
                 failures++;
                 if (failures >= 2 && !string.IsNullOrEmpty(_settings.Id) && DateTime.UtcNow - lastDiscovery > RediscoverInterval)
@@ -398,7 +395,7 @@ public sealed partial class ServerHost : IDisposable
     /// <summary>이 PC에 받은 모델을 지운다 (<c>voxt-server model-delete</c>). 쓰는 중인 모델은 부르는 쪽이 막는다.</summary>
     public static async Task<bool> DeleteLocalModelAsync(ServerSettings settings, string model)
     {
-        var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException("서버 실행 파일을 찾지 못했습니다.");
+        var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException(UiText.Current.ServerMissing);
         using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
         {
             ArgumentList = { "model-delete", model },
@@ -412,7 +409,7 @@ public sealed partial class ServerHost : IDisposable
         var output = p.StandardOutput.ReadToEndAsync();
         var error = await p.StandardError.ReadToEndAsync();
         await p.WaitForExitAsync();
-        if (p.ExitCode != 0) throw new IOException(string.IsNullOrWhiteSpace(error) ? $"지우지 못했습니다 (코드 {p.ExitCode})" : error.Trim());
+        if (p.ExitCode != 0) throw new IOException(string.IsNullOrWhiteSpace(error) ? UiText.Current.DeleteExit(p.ExitCode) : error.Trim());
         Log.Info($"이 PC의 받은 모델을 지움: {model} {(await output).Trim()}");
         return true;
     }
@@ -458,7 +455,7 @@ public sealed partial class ServerHost : IDisposable
 
     private static async Task<string> RunServerCommandAsync(ServerSettings settings, string[] args, CancellationToken ct)
     {
-        var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException("서버 실행 파일을 찾지 못했습니다.");
+        var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException(UiText.Current.ServerMissing);
         var info = new System.Diagnostics.ProcessStartInfo(exe)
         {
             RedirectStandardOutput = true,
@@ -476,7 +473,7 @@ public sealed partial class ServerHost : IDisposable
         var error = await p.StandardError.ReadToEndAsync(timeout.Token);
         await p.WaitForExitAsync(timeout.Token);
         if (p.ExitCode != 0)
-            throw new IOException(string.IsNullOrWhiteSpace(error) ? $"서버 명령이 실패했습니다 (코드 {p.ExitCode})" : error.Trim());
+            throw new IOException(string.IsNullOrWhiteSpace(error) ? UiText.Current.CommandFailed(p.ExitCode) : error.Trim());
         return await output;
     }
 

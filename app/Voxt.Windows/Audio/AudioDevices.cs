@@ -60,7 +60,7 @@ internal static class AudioDevices
             fellBack = true;
         }
         if (!enumerator.TryGetDefaultAudioEndpoint(DataFlow.Capture, Role.Console, out var fallback) || fallback is null)
-            throw new RecorderException("마이크를 찾을 수 없습니다. Windows 소리 설정에서 입력 장치를 확인하세요.");
+            throw new RecorderException(UiText.Current.NoInput);
         return fallback;
     }
 }

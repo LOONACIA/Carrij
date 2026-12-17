@@ -30,17 +30,19 @@ public sealed partial class PairingViewModel(ServerViewModel server, DictationSe
     {
         _pairCts?.Cancel();
         _pairTarget = (baseUri, name);
-        PairTitle = $"{name}와 연결";
+        PairTitle = UiText.Current.PairTitle(name);
         PairPanelVisible = true;
         ShowPairHint("");
         CommandVisible = hostedByApp != true;
-        CodeLead = hostedByApp == true ? $"{name}의 voxt 설정 창 → '같은 네트워크에 공유' → 'PC 연결'이 보여 주는 숫자 6자리:" : "";
+        CodeLead = hostedByApp == true ? UiText.Current.PairLead(name) : "";
         CommandCaption = hostedByApp is null
-            ? "Mac 서버면 Mac 터미널에 이 명령을 붙여 넣어도 저절로 연결됩니다."
-            : "Mac 터미널에 이 명령을 붙여 넣으면 저절로 연결됩니다.";
-        (PairScriptBefore, PairScriptAfter) = hostedByApp is null
-            ? ("서버 컴퓨터가 보여 주는 숫자 6자리를 입력하세요. Windows PC면 voxt 설정 창 → '같은 네트워크에 공유' → 'PC 연결', Mac이면", "에 나옵니다:")
-            : ("또는 Mac에서", "가 보여 주는 숫자 6자리:");
+            ? UiText.Current.MaybeMac
+            : UiText.Current.MacCommand;
+        // 명령은 고정폭 글꼴로 표시한다. 앞뒤 문구의 순서는 번역에서 정한다.
+        var instruction = hostedByApp is null ? UiText.Current.PairInstructions("\0") : UiText.Current.MacInstructions("\0");
+        var parts = instruction.Split('\0');
+        PairScriptBefore = parts[0];
+        PairScriptAfter = parts[1];
         // 코드 대신 붙여 넣을 짧은 명령: 같은 비밀값을 이 서버에 계속 보내 본다 (찾기에 안 보이는 주소여도).
         // 앱이 공유하는 서버에는 명령을 붙여 넣을 터미널이 없으므로 코드만
         if (hostedByApp != true) server.Invite.Show(preview ?? dictation.StartInvite(baseUri, name), server.Invite.InvitePanelVisible);
@@ -87,7 +89,7 @@ public sealed partial class PairingViewModel(ServerViewModel server, DictationSe
         _pairCts?.Cancel();
         var cts = _pairCts = new CancellationTokenSource();
         IsPairing = true;
-        ShowPairHint("페어링하는 중…");
+        ShowPairHint(UiText.Current.Pairing);
         try
         {
             var result = await dictation.PairAsync(target.BaseUri, code, cts.Token);

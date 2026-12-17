@@ -29,7 +29,7 @@ public sealed class SettingsViewModel : IDisposable
             platform.Shell, app.Platform.Paths, app.Platform.Overlay, app.Platform.Dispatcher,
             () => app.Hook, app.RetryHook, app.Platform.Microphones, platform.RecorderFactory, platform.ApplyUpdate,
             () => _ = app.Updater.CheckAsync(), app.Platform.AppVersion?.ToString(3) ?? "?", platform.Clipboard,
-            conventions: app.Platform.Conventions, missingPermissions: app.MissingHotkeyPermissions);
+            conventions: app.Platform.Conventions, missingPermissions: app.MissingHotkeyPermissions, restartApp: app.Platform.RestartApp);
 
     public SettingsViewModel(SettingsService settings, DictationService dictation, Updater? updater,
         IAutostart autostart, IShell shell, IAppPaths paths, IOverlay overlay, IUiDispatcher dispatcher,
@@ -37,14 +37,15 @@ public sealed class SettingsViewModel : IDisposable
         IMicrophones microphones, IAudioRecorderFactory recorderFactory,
         Action applyUpdate, Action checkUpdate, string fallbackVersion, IClipboard clipboard,
         Func<ServerSettings, string?, Task<Client.LocalModelStatus?>>? query = null, TimeProvider? time = null,
-        PlatformConventions? conventions = null, Func<IReadOnlyList<HotkeyPermission>>? missingPermissions = null)
+        PlatformConventions? conventions = null, Func<IReadOnlyList<HotkeyPermission>>? missingPermissions = null,
+        Action? restartApp = null)
     {
         _dictation = dictation;
         _updater = updater;
         _settings = settings;
         _dispatcher = dispatcher;
         Hotkey = new(dictation, hook, retryHook, dispatcher, conventions: conventions, missingPermissions: missingPermissions, shell: shell);
-        Microphone = new(settings, dictation, microphones, recorderFactory, dispatcher, TimeProvider.System, conventions);
+        Microphone = new(settings, dictation, microphones, recorderFactory, dispatcher, TimeProvider.System);
         Server = new(settings, dictation, RefreshModelLock, dispatcher, clipboard, time ?? TimeProvider.System, query);
         Transcription = new(settings, dictation, dispatcher, Server, RefreshModelLock);
         InstalledModels = new(settings, dictation);
@@ -52,8 +53,8 @@ public sealed class SettingsViewModel : IDisposable
         Update = new(updater, applyUpdate, checkUpdate, fallbackVersion);
         Share = new(settings, dictation, dispatcher, time ?? TimeProvider.System, () => Server.WantRemote);
         ServerUpdate = new(dictation, clipboard, dispatcher, time ?? TimeProvider.System, updater?.CurrentVersion ?? fallbackVersion);
-        Behavior = new(settings, dictation, autostart, overlay, dispatcher, conventions);
-        Advanced = new(dictation, shell, paths);
+        Behavior = new(settings, dictation, autostart, overlay, dispatcher);
+        Advanced = new(dictation, shell, paths, settings, restartApp);
         Update.Refresh();
         settings.Changed += OnSettingsChanged;
         dictation.ServerStatusChanged += RefreshModelLock;

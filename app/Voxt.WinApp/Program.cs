@@ -32,6 +32,16 @@ public static class Program
             })
             .Run();
 
+        if (args is ["--wait-for-exit", var id] && int.TryParse(id, out int pid) && pid > 0)
+        {
+            try
+            {
+                using var previous = System.Diagnostics.Process.GetProcessById(pid);
+                previous.WaitForExit(TimeSpan.FromSeconds(30));
+            }
+            catch (ArgumentException) { } // 이미 끝났다
+        }
+
         using var instance = new Mutex(true, SingleInstanceName, out bool created);
         if (!created)
         {
@@ -43,7 +53,8 @@ public static class Program
             }
             catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
             {
-                NativeMethods.MessageBox(0, "voxt가 이미 실행 중입니다. 트레이 아이콘을 확인하세요.", "voxt", NativeMethods.MB_ICONINFORMATION);
+                StartupSettings.Load(new WindowsAppPaths(), () => System.Globalization.CultureInfo.CurrentUICulture.Name, isMac: false);
+                NativeMethods.MessageBox(0, UiText.Current.AlreadyRunning, "voxt", NativeMethods.MB_ICONINFORMATION);
             }
             return 0;
         }

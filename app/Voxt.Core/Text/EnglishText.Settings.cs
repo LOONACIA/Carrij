@@ -1,0 +1,53 @@
+namespace Voxt;
+
+public sealed partial class EnglishText
+{
+    public override string InvalidRoot => "The root must be an object.";
+    public override string SettingsCreateFailed(string? error) => $"Couldn't create the settings file: {error}";
+    public override string SettingsInvalid(string? error) => $"Invalid settings file. Using defaults: {error}";
+    public override string SettingsFormat(string? error) => $"Invalid settings file: {error}";
+    public override string SettingsWriteFailed(string? error) => $"Couldn't save settings: {error}";
+    public override string UnsupportedFormat(string? format) => $"Unsupported microphone format: {format}";
+    public override string ServerRestartBlocked => "Can't restart the server";
+    public override string FinishRecording => "Finish recording first";
+    public override string AutostartOff => "Automatic startup off";
+    public override string AutostartFailed => "Couldn't change automatic startup";
+    public override string AutostartRead(string? error) => $"Couldn't check automatic startup: {error}";
+    public override string OtherPath => "Another copy of voxt starts at login. Turn this on to use this copy instead.";
+    public override string DisabledStartup => "Disabled in Task Manager. Turn this on to enable it again.";
+    public override string Minutes(double value) => $"{value:0} min";
+    public override string Seconds(double value) => $"{value:0.0} sec";
+    public override string Off => "Off";
+    public override string ShortSeconds(double value) => $"{value:0.#} sec";
+    public override string RestoreHelp => "Restore what you copied before dictating";
+    public override string RestorePaused => "Turn on automatic pasting to resume restoring the clipboard";
+    public override string NeedsPaste => "Turn on automatic pasting to use this";
+    public override string PasteRequired => "Requires automatic pasting";
+    public override string RestoreRequired => "Requires clipboard restoration";
+    public override string IncreaseDelay => "Increase this if the previous clipboard contents get pasted";
+    public override string ShortHelp => "In Auto mode, use the language below for shorter clips";
+    public override string AutoOnly => "Only used when language is set to Auto";
+    public override string ShortDisabled => "Short clips are turned off";
+    public override string ShortBelowMin => "The threshold is below the minimum recording length";
+    public override string ErrorName(string? message) => $"Error: {message}";
+    public override string WarningName(string? message) => $"Warning: {message}";
+    public override string Expand(string? header) => $"Expand {header}";
+    public override string RangeOnly => "Use the range to change this value.";
+    public override string DefaultMicrophone => IsMac ? "System default microphone" : "Windows default microphone";
+    public override string AutostartEnabled => IsMac ? "Start at login enabled" : "Start with Windows enabled";
+    public override string AutostartHeader => IsMac ? "Start at login" : "Start with Windows";
+    public override string AutostartDescription => IsMac ? "Keep voxt ready in the menu bar when you log in" : "Keep voxt ready in the system tray when you sign in";
+    public override string ThisDevice => IsMac ? "This Mac" : "This PC";
+    public override string UnknownDevice => "Unknown device";
+    public override string DisplayLanguage => "Display language";
+    public override string SystemLanguage => "System";
+    public override string KoreanNative => "한국어";
+    public override string RestartHint => "Restart voxt to apply this change";
+    public override string RestartNow => "Restart now";
+    public override string RestartBlocked => "Can't restart voxt";
+    public override string RestartFailed(string? error) => $"Couldn't restart voxt: {error}";
+    public override string ModelName(string? model) => $"Model: {model}";
+    public override string PairInstructions(string? command) => $"Enter the six digits shown on the server. On Windows, open voxt settings → Share on this network → Pair PC. On a Mac, run{command}in Terminal:";
+    public override string MacInstructions(string? command) => $"Or run{command}on the Mac and enter the six digits:";
+    public override string ShareInstructions(string? name, int count) => $"On the other PC, select Remote server → Find → {name} in voxt{(count > 0 ? $" · Paired PCs: {count}" : "")}";
+}

@@ -114,5 +114,5 @@ internal sealed class StepperAutomationPeer(Stepper owner) : RangeBaseAutomation
 
     string IValueProvider.Value => ((Stepper)Owner).Text;
 
-    void IValueProvider.SetValue(string? value) => throw new InvalidOperationException("값은 범위로만 바꿀 수 있습니다.");
+    void IValueProvider.SetValue(string? value) => throw new InvalidOperationException(UiText.Current.RangeOnly);
 }

@@ -33,7 +33,8 @@ public static class Program
             }
             catch (IOException)
             {
-                Console.Error.WriteLine("voxt가 이미 실행 중입니다. 메뉴 막대의 voxt 아이콘을 확인하세요.");
+                StartupSettings.Load(paths, MacLanguage.Preferred, isMac: true);
+                Console.Error.WriteLine(UiText.Current.AlreadyRunningMac);
                 return 1;
             }
         }

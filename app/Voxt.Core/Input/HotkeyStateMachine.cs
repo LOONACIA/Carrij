@@ -152,7 +152,7 @@ public sealed class HotkeyStateMachine
                 {
                     // Ctrl+Win+D 같은 Windows 단축키: 녹음만 취소하고 키는 그대로 통과
                     _phase = HotkeyPhase.Idle;
-                    return new KeyResult(false, HotkeyAction.Cancel, Reason: "다른 키를 눌러 취소됨");
+                    return new KeyResult(false, HotkeyAction.Cancel, Reason: UiText.Current.OtherKey);
                 }
                 if (!isDown && _comboKeys.Contains(vk) && !ComboHeld())
                 {
@@ -190,7 +190,7 @@ public sealed class HotkeyStateMachine
             {
                 _phase = HotkeyPhase.Idle;
                 _swallowingEsc = true;
-                return new KeyResult(true, HotkeyAction.Cancel, Reason: "Esc로 취소됨");
+                return new KeyResult(true, HotkeyAction.Cancel, Reason: UiText.Current.EscCancel);
             }
             // 소비한 Esc의 자동 반복
             if (_swallowingEsc) return new KeyResult(true, HotkeyAction.None);
