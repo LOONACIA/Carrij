@@ -83,7 +83,7 @@
                         </DockPanel>
                     </Button>
 
-                    <Button x:Name="RemoteButton" AutomationProperties.Name="다른 컴퓨터의 서버"
+                    <Button x:Name="RemoteButton" AutomationProperties.Name="voxt 서버에 연결"
                             Command="{Binding ChooseRemoteCommand}" Classes="Choice" Margin="0,10,0,0">
                         <DockPanel>
                             <Border DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="10"
@@ -94,7 +94,7 @@
                                       Width="12" Height="12" Margin="12,0,0,0" VerticalAlignment="Center"
                                       Foreground="{DynamicResource TextMuted}" />
                             <StackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="다른 컴퓨터의 서버" FontSize="14.5" FontWeight="SemiBold" />
+                                <TextBlock Text="voxt 서버에 연결" FontSize="14.5" FontWeight="SemiBold" />
                                 <TextBlock Classes="Caption" Text="{Binding RemoteDescription}" />
                             </StackPanel>
                         </DockPanel>

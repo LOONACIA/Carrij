@@ -124,6 +124,20 @@ public sealed class ServerDiscovery(IServerBrowser browser)
         return [.. results.Values.OrderBy(s => s.Name, StringComparer.CurrentCulture)];
     }
 
+    /// <summary>이 컴퓨터에서 도는(LAN에 알린) voxt 서버를 찾는다. 찾으면 바로 끝낸다.</summary>
+    public async Task<DiscoveredServer?> FindLocalAsync(TimeSpan timeout, CancellationToken ct)
+    {
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        DiscoveredServer? hit = null;
+        await BrowseAsync(timeout, server =>
+        {
+            if (!server.IsLocal) return;
+            hit ??= server;
+            cts.Cancel();
+        }, cts.Token);
+        return hit;
+    }
+
     /// <summary>서버 ID로 찾는다. 찾으면 바로 끝낸다.</summary>
     public async Task<DiscoveredServer?> FindByIdAsync(string id, TimeSpan timeout, CancellationToken ct)
     {

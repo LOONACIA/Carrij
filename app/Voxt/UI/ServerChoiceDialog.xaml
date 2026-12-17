@@ -87,9 +87,9 @@
                     <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" Style="{StaticResource Glyph}" FontSize="12" Margin="12,0,0,0"
                                VerticalAlignment="Center" Foreground="{DynamicResource InkFaint}" />
                     <StackPanel>
-                        <TextBlock Text="다른 컴퓨터의 서버" FontSize="14.5" FontWeight="SemiBold" />
+                        <TextBlock Text="voxt 서버에 연결" FontSize="14.5" FontWeight="SemiBold" />
                         <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,3,0,0"
-                                   Text="같은 네트워크의 voxt 서버(예: Mac)에 연결하거나 새로 설치합니다. 이 PC에는 받지 않습니다." />
+                                   Text="이 PC나 같은 네트워크에서 도는 voxt 서버에 연결하거나, 서버를 새로 설치합니다. 모델은 그 서버가 돌립니다." />
                     </StackPanel>
                 </DockPanel>
             </Button>

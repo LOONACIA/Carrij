@@ -6,7 +6,7 @@ namespace Voxt.UI;
 
 /// <summary>
 /// "어디서 받아쓸까요?": 처음 실행에 이 PC에 모델이 없으면 설정 창 위에 띄운다 (설계 §7.2).
-/// 이 PC(다음 단계에서 받을 모델을 고름) / 다른 컴퓨터의 서버(찾기·명령으로 연결) 중 하나를 고르거나 "나중에"로 닫는다.
+/// 이 PC(다음 단계에서 받을 모델을 고름) / voxt 서버에 연결(찾기·명령으로 연결) 중 하나를 고르거나 "나중에"로 닫는다.
 /// </summary>
 internal partial class ServerChoiceDialog : Window
 {

@@ -17,6 +17,7 @@ public sealed class VoxtApp : IDisposable
 {
     private readonly TranscriptionClient _client;
     private readonly ServerHost _server;
+    private readonly ServerDiscovery _discovery;
     private readonly HotkeyStateMachine _machine;
     private readonly string? _settingsError;
     private ITimer? _updateTimer;
@@ -51,7 +52,7 @@ public sealed class VoxtApp : IDisposable
 
         _settingsError = settingsError;
         _client = new TranscriptionClient();
-        var discovery = new ServerDiscovery(Platform.ServerBrowser);
+        var discovery = _discovery = new ServerDiscovery(Platform.ServerBrowser);
         _server = new ServerHost(settings.Server, _client, Platform.ServerLauncher, discovery, platform.Conventions);
         Settings = new SettingsService(settings, paths.SettingsFile, TimeSpan.FromMilliseconds(400), Platform.Dispatcher, Platform.Time);
         Settings.SaveFailed += error =>
@@ -72,13 +73,21 @@ public sealed class VoxtApp : IDisposable
         _server.StatusChanged += status => Platform.Dispatcher.Post(() => Dictation.OnServerStatus(status));
         _server.ExternalAddressChanged += url => Platform.Dispatcher.Post(() => Dictation.OnExternalAddressChanged(url));
         // 처음 실행에 이 PC에 모델이 없으면 받기 전에 묻는다: 원격 서버를 쓸 사람이 모르는 사이 수 GB를 받지 않게 (설계 §7.2).
-        // 서버를 띄우지 않고 설정 창에서 "이 PC에 받기 / 다른 컴퓨터의 서버"를 고르게 한다
+        // 서버를 띄우지 않고 설정 창에서 "이 PC에 받기 / voxt 서버에 연결"를 고르게 한다
         if (IsFirstRun && string.IsNullOrWhiteSpace(settings.Server.Url))
         {
             var model = Task.Run(() => ServerHost.QueryLocalModelAsync(settings.Server)).GetAwaiter().GetResult();
             if (model is { Ready: false })
             {
                 Log.Info($"처음 실행: 이 PC에 모델 {model.Model}이 없어 받을지 묻습니다 ({model.DownloadBytes / 1e9:0.00}GB)");
+                Settings.Set(["server", "runLocal"], false, s => s.Server.RunLocal = false);
+            }
+            // 모델이 있어도 이 컴퓨터가 이미 voxt 서버면(서버와 모델 폴더를 같이 쓴다) 모델을 한 번 더 올리기 전에 묻는다.
+            // 묻는 창에 "이미 서버로 쓰이고 있습니다" 안내가 뜬다
+            else if (model is { Ready: true }
+                     && Task.Run(() => _discovery.FindLocalAsync(TimeSpan.FromSeconds(3), CancellationToken.None)).GetAwaiter().GetResult() is { } local)
+            {
+                Log.Info($"처음 실행: 이 컴퓨터가 이미 voxt 서버({local.Name})라 이 PC에서 돌릴지 묻습니다");
                 Settings.Set(["server", "runLocal"], false, s => s.Server.RunLocal = false);
             }
         }

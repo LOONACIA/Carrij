@@ -14,6 +14,9 @@
   <!-- 메뉴 막대 앱: Dock과 앱 전환기에 나오지 않는다 -->
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <!-- 같은 네트워크의 voxt 서버 찾기(mDNS). 없으면 macOS가 번들 앱의 Bonjour 찾기를 막는다 -->
+  <key>NSLocalNetworkUsageDescription</key><string>같은 네트워크에서 voxt 서버를 찾고 연결합니다.</string>
+  <key>NSBonjourServices</key><array><string>_voxt._tcp</string></array>
   <key>NSMicrophoneUsageDescription</key><string>단축키를 누르고 말하는 동안 녹음해 받아씁니다. 녹음은 받아쓰기에만 쓰고 저장하지 않습니다.</string>
 </dict>
 </plist>
