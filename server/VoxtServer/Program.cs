@@ -4,6 +4,7 @@ using VoxtServer.Advertise;
 using VoxtServer.Asr;
 using VoxtServer.Http;
 using VoxtServer.Pairing;
+using VoxtServer.Update;
 
 // voxt 추론 서버: Cohere Transcribe 2.0(ONNX)으로 음성을 받아쓰는 OpenAI 호환 HTTP 서버 (설계 §6.7, §7.1).
 // stdout 첫 줄로 `VOXT_LISTENING port=<포트>`를 알린다. 로그는 stderr.
@@ -77,18 +78,29 @@ if (state is not null && (fake || ModelStore.Find(opt.Model) is not null))
 }
 IAsrEngine engine = switchable ?? Create(opt.Model);
 
+// 원격 서버의 업데이트 (설계 §6.7 POST /v1/update): 폴더를 바꾼 뒤 75로 끝나면 launchd(KeepAlive)가 새 서버를 띄운다
+using var updateHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+var updater = state is not null ? ServerUpdater.ForThisProcess(updateHttp) : null;
+bool restartForUpdate = false;
+Action? stop = null;
+
 Microsoft.AspNetCore.Builder.WebApplication app;
 int port;
 try
 {
     (app, port) = await ServerApp.StartAsync(engine, new HttpOptions(opt.Host, opt.Port, opt.NoAuth ? null : token, opt.MaxBodyMb * 1024L * 1024, state, name,
-        switchable is null ? null : new ModelStore(modelsRoot)));
+        switchable is null ? null : new ModelStore(modelsRoot), updater, () =>
+        {
+            restartForUpdate = true;
+            stop?.Invoke();
+        }));
 }
 catch (Exception e) when (e is IOException or StateFileException or FormatException or UnauthorizedAccessException)
 {
     Console.Error.WriteLine($"서버를 시작하지 못했습니다: {e.Message}");
     return 1;
 }
+stop = () => app.Lifetime.StopApplication();
 Console.Out.WriteLine($"VOXT_LISTENING port={port}");
 Console.Out.Flush();
 Log.Info($"voxt 서버 {ServerApp.Version}: {opt.Host}:{port}, 모델 {startModel}");
@@ -132,6 +144,11 @@ finally
 {
     lock (advertiseGate) advertiser?.Dispose();
 }
+if (restartForUpdate)
+{
+    Log.Info("새 버전으로 다시 시작합니다 (launchd가 띄움)");
+    return 75;
+}
 return 0;
 
 /// <summary>명령줄 옵션. 예전 Python 서버의 옵션을 그대로 받는다 (--dtype는 받기만 한다).</summary>
@@ -159,7 +176,8 @@ internal sealed record ServerOptions
           --no-auth                   토큰 확인을 끈다 (수동 테스트용)
           --version
 
-        환경 변수: VOXT_TOKEN(실행별 토큰, --remote가 아니면 필요), HF_ENDPOINT(Hugging Face 미러)
+        환경 변수: VOXT_TOKEN(실행별 토큰, --remote가 아니면 필요), HF_ENDPOINT(Hugging Face 미러),
+                   VOXT_UPDATE_BASE(원격 서버 업데이트를 받을 곳. 시험용, 기본은 GitHub 최신 릴리스)
         """;
 
     public string Model { get; init; } = "2.0";

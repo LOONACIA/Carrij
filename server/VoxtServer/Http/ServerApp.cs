@@ -15,13 +15,16 @@ using Microsoft.Extensions.Logging;
 using VoxtServer.Asr;
 using VoxtServer.Audio;
 using VoxtServer.Pairing;
+using VoxtServer.Update;
 
 namespace VoxtServer.Http;
 
 /// <summary>서버 설정 중 HTTP에 필요한 것.</summary>
 /// <param name="Models">원격 모드에서 받은 모델 목록·지우기(<c>/v1/models</c>)에 쓴다.</param>
+/// <param name="Updater">원격 모드에서 스스로 업데이트할 수 있으면 (<c>POST /v1/update</c>). 없으면 501.</param>
+/// <param name="RequestRestart">업데이트로 폴더를 바꾼 뒤 서버를 끝내 launchd가 새 서버를 띄우게 한다.</param>
 internal sealed record HttpOptions(string Host, int Port, string? Token, long MaxBody, StateDir? State = null, string? ServerName = null,
-    ModelStore? Models = null);
+    ModelStore? Models = null, ServerUpdater? Updater = null, Action? RequestRestart = null);
 
 /// <summary>
 /// HTTP API (설계 §6.7). OpenAI 호환 <c>POST /v1/audio/transcriptions</c>, <c>GET /health</c>, 원격 모드의 <c>POST /v1/pair</c>.
@@ -80,6 +83,7 @@ internal static class ServerApp
     {
         var state = options.State;
         string? serverId = state?.ServerId();
+        int transcribing = 0; // 받아쓰는 중인 요청 수: 업데이트는 이것이 0일 때 서버를 끝낸다
         byte[]? expected = options.Token is null ? null : Encoding.ASCII.GetBytes($"Bearer {options.Token}");
 
         bool Authorized(string auth)
@@ -198,6 +202,66 @@ internal static class ServerApp
                 state.RemoveDeviceById(deviceId);
                 Log.Info($"기기가 연결을 끊었습니다: {deviceId}");
                 await Json(ctx, 200, new JsonObject { ["device_id"] = deviceId, ["removed"] = true });
+            });
+        }
+
+        // 원격 서버 업데이트 (설계 §6.7): 정해 둔 곳(최신 릴리스)에서 받아 폴더째 바꾸고 끝나면 launchd가 새 서버를 띄운다.
+        // 토큰이 있어야 한다 (위의 확인). 옛 서버에는 없다: 앱은 404면 Mac에서 실행할 명령을 복사하게 한다
+        if (state is not null)
+        {
+            app.MapPost("/v1/update", async (HttpContext ctx) =>
+            {
+                if (options.Updater is not { } updater)
+                {
+                    await Error(ctx, 501, "이 서버는 앱에서 업데이트할 수 없습니다 (Mac에 서비스로 설치한 서버만). 서버 컴퓨터에서 설치 명령을 다시 실행하세요.",
+                        "update_unsupported");
+                    return;
+                }
+                if (Volatile.Read(ref transcribing) > 0)
+                {
+                    await Error(ctx, 409, "받아쓰는 중입니다. 잠시 뒤 다시 하세요.", "busy");
+                    return;
+                }
+                if (!updater.TryBegin())
+                {
+                    await Error(ctx, 409, "이미 업데이트하는 중입니다.", "update_in_progress");
+                    return;
+                }
+                try
+                {
+                    Log.Info($"업데이트 요청: 최신 릴리스를 받습니다 (지금 {Version})");
+                    // 앱이 기다리다 끊어도 받던 것은 끝낸다 (중간에 멈추면 .new만 남고 설치 폴더는 그대로지만, 다시 받아야 한다)
+                    var outcome = await updater.UpdateAsync(Version, CancellationToken.None);
+                    if (outcome is UpdateOutcome.Updated u)
+                    {
+                        Log.Info($"업데이트: {u.From} → {u.To}. 응답 뒤 끝내면 launchd가 새 서버를 띄웁니다");
+                        ctx.Response.OnCompleted(() =>
+                        {
+                            _ = Task.Run(async () =>
+                            {
+                                // 받아쓰던 요청은 끝내고 내려간다 (길어도 30초)
+                                for (int i = 0; i < 300 && Volatile.Read(ref transcribing) > 0; i++) await Task.Delay(100);
+                                options.RequestRestart?.Invoke();
+                            });
+                            return Task.CompletedTask;
+                        });
+                        await Json(ctx, 202, new JsonObject { ["status"] = "updating", ["from"] = u.From, ["to"] = u.To });
+                    }
+                    else if (outcome is UpdateOutcome.Current c)
+                    {
+                        Log.Info($"업데이트: 최신 릴리스({c.Latest})가 지금보다 새것이 아닙니다");
+                        await Json(ctx, 200, new JsonObject { ["status"] = "current", ["version"] = Version, ["latest"] = c.Latest });
+                    }
+                }
+                catch (UpdateFailedException e)
+                {
+                    Log.Error($"업데이트 실패: {e.Message}", e.InnerException);
+                    await Error(ctx, 502, e.Message, "update_failed");
+                }
+                finally
+                {
+                    updater.End();
+                }
             });
         }
 
@@ -350,6 +414,7 @@ internal static class ServerApp
             }
             double duration = audio.Length / 16000.0;
             Transcription result;
+            Interlocked.Increment(ref transcribing);
             try
             {
                 result = audio.Length < MinSamples
@@ -365,6 +430,10 @@ internal static class ServerApp
             {
                 Log.Info($"요청 {requestId}: 오디오 {duration:0.0}초, 앱이 기다리지 않아 받아쓰기를 멈춤");
                 return;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref transcribing);
             }
             // 받아쓴 내용은 로그에 남기지 않는다
             Log.Info($"요청 {requestId}: 오디오 {duration:0.0}초, 처리 {result.ProcessingS:0.00}초, language={language}, mode={mode}, {result.Text.Length}자");

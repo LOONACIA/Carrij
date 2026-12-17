@@ -14,6 +14,8 @@ fi
 
 # VOXT_TOKEN은 선택: 있으면 페어링한 기기 토큰과 함께 이 토큰도 받는다 (curl 확인용, 이전 설정 호환)
 if [ -n "${VOXT_TOKEN:-}" ]; then export VOXT_TOKEN; fi
+# VOXT_UPDATE_BASE는 시험용: 앱의 "서버 업데이트"가 받을 곳 (기본은 GitHub 최신 릴리스, 설계 §6.7)
+if [ -n "${VOXT_UPDATE_BASE:-}" ]; then export VOXT_UPDATE_BASE; fi
 
 # --remote: mDNS로 LAN에 알리고 페어링한 기기를 받는다. 서버 ID·기기 목록은 ~/.config/voxt/ (설계 §6.7)
 # 모델은 처음 실행할 때 ~/.cache/voxt/models/로 받는다 (약 1.7GB)
