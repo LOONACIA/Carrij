@@ -1,0 +1,60 @@
+<Window x:Class="Voxt.Ui.OverlayWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="voxt"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        IsHitTestVisible="False"
+        CanResize="False"
+        SizeToContent="WidthAndHeight"
+        UseLayoutRounding="True">
+    <!--
+        종이 쪽지: 아이보리 종이에 잉크, 빨강은 타자기 리본 (설정 창과 같은 색, UI/Paper.cs).
+        자주 보는 상태는 글자 없이 그림으로: 녹음은 숨 쉬는 빨간 점과 음량 눈금, 변환은 잉크로 써 내려가는 줄, 붙여넣음은 빨간 펜 체크.
+        보이는 요소 사이 간격은 코드(Respace)가 맞춘다.
+    -->
+    <Border BoxShadow="0 3 14 #4D000000"
+            CornerRadius="3"
+            Background="#FFFBF8F1"
+            BorderBrush="#FFDDD2BE"
+            BorderThickness="1"
+            Padding="14,9,14,9"
+            MinHeight="40"
+            HorizontalAlignment="Center"
+            Margin="10">
+        <!-- 가운데 정렬: Windows의 최소 창 너비보다 내용이 좁아도 쪽지는 내용 크기만큼만 (창 나머지는 투명) -->
+        <StackPanel x:Name="Row" Orientation="Horizontal">
+            <Ellipse x:Name="Dot" Width="9" Height="9" VerticalAlignment="Center" Fill="#FFC83A32" />
+
+            <!-- 변환 중: 잉크 줄이 단어처럼 하나씩 그어진다 (코드에서 만들고 움직인다) -->
+            <StackPanel x:Name="Writing" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="False" />
+
+            <!-- 붙여넣음: 빨간 펜으로 체크를 긋는다 -->
+            <Path x:Name="Check" Data="M 1,9 L 6.5,14.5 L 19,1" Width="20" Height="16" VerticalAlignment="Center"
+                  Stroke="#FFC83A32" StrokeThickness="2.6" StrokeLineCap="Round" StrokeJoin="Round"
+                  StrokeDashArray="10,10" StrokeDashOffset="10" IsVisible="False" />
+
+            <TextBlock x:Name="Message"
+                       Foreground="#FF2A251F"
+                       FontFamily="{StaticResource Serif}"
+                       FontSize="15"
+                       VerticalAlignment="Center"
+                       MaxWidth="560"
+                       TextTrimming="CharacterEllipsis" />
+            <!-- 음량: 자의 눈금. 코드에서 만들고 소리만큼 빨간 잉크로 칠한다 -->
+            <StackPanel x:Name="LevelTicks" Orientation="Horizontal" Height="12" VerticalAlignment="Center" />
+            <TextBlock x:Name="Detail"
+                       Foreground="#FF6B6153"
+                       FontFamily="{StaticResource Typewriter}"
+                       FontSize="12.5"
+                       FontWeight="Bold"
+                       Padding="0,1,0,0"
+                       VerticalAlignment="Center" />
+        </StackPanel>
+    </Border>
+</Window>

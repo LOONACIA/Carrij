@@ -4,6 +4,7 @@
 // --os 생략 시 현재 운영체제. 장면을 생략하면 전부 그린다.
 // controls 공용 컨트롤, local 이 PC, remote 원격, pending 연결 전, status 서버 상태,
 // choose 첫 실행, update 업데이트, combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리.
+// overlay 오버레이는 테마 구분 없이 overlay-<상태>.png
 // <장면>[-<단계>]-<Light|Dark>.png 및 a11y[-controls|-models|-servers|-pair].txt
 #:project ../app/Voxt.Ui/Voxt.Ui.csproj
 #:package Avalonia.Headless@12.2.2
@@ -37,7 +38,7 @@ using Voxt.Input;
 using Voxt.Output;
 using Voxt.Server;
 
-string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "combo", "caption", "a11y"];
+string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "combo", "caption", "a11y", "overlay"];
 var options = args.ToList();
 int index = options.IndexOf("--os");
 if (index >= 0)
@@ -65,6 +66,11 @@ foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
 foreach (var name in options.Count == 1 ? all : options.Skip(1))
 {
     if (name == "caption" && UiPlatform.IsMac || name == "a11y" && theme == ThemeVariant.Dark) continue;
+    if (name == "overlay")
+    {
+        if (theme == ThemeVariant.Light) Overlay();
+        continue;
+    }
     if (name != "controls")
     {
         RunScene(name, theme);
@@ -88,6 +94,38 @@ foreach (var name in options.Count == 1 ? all : options.Skip(1))
         Dump(ControlAutomationPeer.CreatePeerForElement(window)!, writer, 0);
     }
     window.Close();
+}
+
+void Overlay()
+{
+    var window = new OverlayWindow { Background = Brush.Parse("#D8D8D8") };
+    using var overlay = new OverlayPresenter(window, new PreviewPorts(output));
+    (string Name, Action Show)[] states =
+    [
+        ("recording", () => { overlay.ShowStatus(OverlayKind.Recording, ""); overlay.SetLevel(0.6f); }),
+        ("working", () => overlay.ShowStatus(OverlayKind.Working, "")),
+        ("pasted", () => overlay.ShowStatus(OverlayKind.Success, "")),
+        ("copied", () => overlay.ShowStatus(OverlayKind.Info, "관리자 권한 창이라 클립보드에 복사함 (Ctrl+V로 붙여넣기)")),
+        ("warning", () => overlay.ShowStatus(OverlayKind.Warning, "기본 마이크로 녹음", "고른 마이크가 연결돼 있지 않음")),
+        ("error", () => overlay.ShowStatus(OverlayKind.Error, "받아쓰기 실패", "서버에 연결할 수 없음 · 다시 말해 주세요")),
+    ];
+    try
+    {
+        foreach (var (name, show) in states)
+        {
+            show();
+            Settle();
+            Thread.Sleep(900);
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Settle();
+            using var image = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("그릴 수 없습니다.");
+            image.Save(Path.Combine(output, $"overlay-{name}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+    }
+    finally
+    {
+        window.Close();
+    }
 }
 
 void RunScene(string scene, ThemeVariant theme)
