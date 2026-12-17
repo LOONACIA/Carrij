@@ -314,7 +314,7 @@ Mac 서버를 사용자 서비스로 (sudo 없이, 2026-12-16):
 macOS 앱 준비: 플랫폼 관례와 Mac 키 코드 (2026-12-17):
 - [x] macOS: `Voxt.Core.Tests` 131개. 별칭·표준 이름으로 적은 단축키가 Windows·macOS 관례에서 같은 키와 같은 저장 이름 (별칭을 빼면 실패), Mac 키 코드 표가 서로 다른 이름 있는 키로 바뀜 (겹치게 하면 실패)
 - [x] macOS: Windows 관례의 단축키 표시·검사 문구 20가지 입력을 바꾸기 전 코드와 비교해 같음, Mac 키 코드 표 105줄이 SDK `Events.h` 값과 같음
-- [ ] Windows: `dotnet test app`, 미리보기 픽셀 비교(문구가 바뀌지 않았으므로 같아야 함)
+- [x] Windows: `dotnet test app`, 미리보기 픽셀 비교(문구가 바뀌지 않았으므로 같아야 함). `4612024`에서 돌림: 다른 것은 첫 실행 창의 "voxt 서버에 연결" 문구(`94837bb`)와 원래 찍을 때마다 다른 장면뿐
 
 
 Mac 앱: Avalonia 공용 화면과 macOS 구현 (2026-12-17, 설계 §4.2):
@@ -328,7 +328,7 @@ Mac 앱: Avalonia 공용 화면과 macOS 구현 (2026-12-17, 설계 §4.2):
 - [ ] 직접(같은 Mac): 좌우 Command·Control·Option·Shift 단축키, 탭·길게 누름·Esc·다른 키, Option+Caps Lock, 트리거 키가 다른 앱에 새지 않음, 단축키 입력(설정 창), 잠자기 뒤 훅이 다시 켜짐, voxt가 보낸 ⌘V가 단축키로 처리되지 않음
 - [ ] 직접(같은 Mac): TextEdit에 ⌘V로 한 번만 붙음, 원래 클립보드(한글·이모지·이미지·파일) 되돌리기, 보안 입력 중에는 복사만
   - [x] 2026-12-17: 한 번 붙음, 이미지 되돌림, Safari 비밀번호 칸은 복사만(원격 입력으로). 이 Mac 키보드로는 비밀번호 칸에서 단축키가 시작되지 않음(보안 입력, 설계대로)
-- [ ] Windows: `dotnet test app`, 미리보기 픽셀 비교(새 단계 `remote-local-server`·`choose-dialog-local-server`만 새로 생기고 나머지는 같아야 함). 새 단계는 눈으로
+- [x] Windows: `dotnet test app`, 미리보기 픽셀 비교(새 단계 `remote-local-server`·`choose-dialog-local-server`만 새로 생기고 나머지는 같아야 함). 새 단계는 눈으로 ("이 PC는 이미 voxt 서버로 쓰이고 있습니다" 안내, 고르기는 막히지 않음)
 - [ ] 직접(Windows·Mac): 원격 서버로 쓰는 컴퓨터에서 앱의 "이 PC/이 Mac"을 고르면 안내가 뜨고, 고르는 것은 막히지 않음
 
 Mac 앱 실행 파일과 번들 (2026-12-17, 설계 §4.2 "macOS 앱"):
@@ -349,7 +349,7 @@ Mac 앱 실행 파일과 번들 (2026-12-17, 설계 §4.2 "macOS 앱"):
 
 Windows 구현 분리: `Voxt.Windows` (2026-12-17, 설계 §4.2 "코드 구조"):
 - [x] macOS: `Voxt.Windows`·`Voxt.Tests`·WPF 미리보기 컴파일 (경고 0), `Voxt.Core.Tests` 132개, `Voxt.Windows`에 WPF·WinForms 없음
-- [ ] Windows: `dotnet test app` (서버 통합 포함), 미리보기 픽셀 비교 (화면은 바뀌지 않았으므로 같아야 함)
+- [x] Windows: `dotnet test app` (서버 통합 포함), 미리보기 픽셀 비교 (화면은 바뀌지 않았으므로 같아야 함)
 - [ ] 직접(Windows): 받아쓰기 붙여넣기와 원래 클립보드 되돌리기(텍스트·이미지·파일), 붙여 넣은 글이 Win+V 기록에 남지 않음, 설정 창 "명령 복사"가 복사되고 Win+V 기록에는 남음
 
 Avalonia Windows 앱 `voxt-next` (2026-12-17, 설계 §4.2 "Avalonia Windows 앱"). 통과하면 WPF 앱을 지운다:
@@ -364,7 +364,7 @@ Avalonia Windows 앱 `voxt-next` (2026-12-17, 설계 §4.2 "Avalonia Windows 앱
 
 WPF 앱을 지우고 Avalonia Windows 앱을 `voxt`로 (2026-12-17, 설계 §4.2 "Windows 앱"):
 - [x] macOS: 솔루션의 Windows 프로젝트(`Voxt.WinApp`·`Voxt.Windows`·`Voxt.Tests`) 컴파일 경고 0, `Voxt.Core.Tests`, Mac 앱 빌드, `preview-ui.cs`
-- [x] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Fonts/OFL-MaruBuri.txt`, `Icons/LICENSE-FluentSystemIcons.txt`)
+- [x] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Fonts/OFL-MaruBuri.txt`, `Icons/LICENSE-FluentSystemIcons.txt`). `9ad5f3d`에서 설치 파일까지 만듦, 묶음에 WPF 어셈블리 없음
 - [ ] Windows: WPF 버전(이전 릴리스)을 설치해 둔 PC에서 새 설치 파일로 업데이트 → 설정·페어링·자동 실행이 그대로, 트레이 아이콘·설정 창이 새 화면
 
 Mac 실기 확인 (2026-12-17, 이 Mac, 가짜 모델로 앱이 띄운 서버, macOS 27.3):
