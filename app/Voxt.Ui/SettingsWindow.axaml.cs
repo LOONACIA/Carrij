@@ -5,7 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Voxt.Presentation;
-using Voxt.Server;
+using Voxt.Client;
 
 namespace Voxt.Ui;
 

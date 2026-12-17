@@ -4,7 +4,7 @@ using System.Text;
 using Microsoft.Win32.SafeHandles;
 using Voxt.Native;
 
-namespace Voxt.Server;
+namespace Voxt.Client;
 
 /// <summary>
 /// Job Object에 묶인 자식 프로세스. CREATE_SUSPENDED로 만들어 Job에 넣은 뒤 재개하므로,

@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Voxt.Server;
+namespace Voxt.Client;
 
 /// <summary>
 /// 연결할 서버를 설정에 쓴다 (설계 §6.7). 원격 서버에서 "이 PC"로 바꿀 때 원격 서버의 주소·토큰을 지우지 않고

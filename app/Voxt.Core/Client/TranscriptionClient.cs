@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text.Json;
 
-namespace Voxt.Server;
+namespace Voxt.Client;
 
 public sealed record ServerEndpoint(Uri BaseUri, string? Token);
 

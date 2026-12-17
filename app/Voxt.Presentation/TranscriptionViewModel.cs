@@ -1,5 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
-using Voxt.Server;
+using Voxt.Client;
 
 namespace Voxt.Presentation;
 

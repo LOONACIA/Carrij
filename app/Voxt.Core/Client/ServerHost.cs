@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
-namespace Voxt.Server;
+namespace Voxt.Client;
 
 /// <summary>Off: 원격 서버도 이 PC도 고르지 않아 서버가 없다 (처음 실행에 모델 받기를 미뤘거나 "그만 받기").</summary>
 public enum ServerState { Starting, Loading, Ready, Error, Off }

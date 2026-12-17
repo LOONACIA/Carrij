@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Runtime.InteropServices;
-using Voxt.Server;
+using Voxt.Client;
 
 namespace Voxt.Platform;
 

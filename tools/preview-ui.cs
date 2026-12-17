@@ -37,7 +37,7 @@ using Voxt;
 using Voxt.Audio;
 using Voxt.Input;
 using Voxt.Output;
-using Voxt.Server;
+using Voxt.Client;
 
 string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "server-update", "share", "combo", "caption", "a11y", "overlay", "permission", "permission-override"];
 var options = args.ToList();

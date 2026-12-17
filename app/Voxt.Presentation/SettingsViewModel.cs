@@ -36,7 +36,7 @@ public sealed class SettingsViewModel : IDisposable
         Func<IHotkeySource?> hook, Func<string?> retryHook,
         IMicrophones microphones, IAudioRecorderFactory recorderFactory,
         Action applyUpdate, Action checkUpdate, string fallbackVersion, IClipboard clipboard,
-        Func<ServerSettings, string?, Task<Server.LocalModelStatus?>>? query = null, TimeProvider? time = null,
+        Func<ServerSettings, string?, Task<Client.LocalModelStatus?>>? query = null, TimeProvider? time = null,
         PlatformConventions? conventions = null, Func<IReadOnlyList<HotkeyPermission>>? missingPermissions = null)
     {
         _dictation = dictation;

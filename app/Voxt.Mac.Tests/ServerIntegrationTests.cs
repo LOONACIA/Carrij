@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Voxt.Audio;
-using Voxt.Server;
+using Voxt.Client;
 
 namespace Voxt.Mac.Tests;
 

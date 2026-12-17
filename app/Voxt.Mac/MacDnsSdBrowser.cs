@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Runtime.InteropServices;
-using Voxt.Server;
+using Voxt.Client;
 
 namespace Voxt.Mac;
 

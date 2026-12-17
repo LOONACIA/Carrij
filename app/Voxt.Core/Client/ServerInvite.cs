@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace Voxt.Server;
+namespace Voxt.Client;
 
 /// <summary>
 /// 명령으로 연결하기 (설계 §6.7): 일회용 비밀값을 만들어 Mac에 붙여 넣을 명령에 넣고, 서버가 그 값으로 페어링을 열면

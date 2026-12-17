@@ -1,7 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Voxt.Server;
+using Voxt.Client;
 
 namespace Voxt.Presentation;
 

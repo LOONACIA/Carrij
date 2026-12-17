@@ -1,4 +1,4 @@
-namespace Voxt.Server;
+namespace Voxt.Client;
 
 /// <summary>서버와 앱의 버전 견주기 (설계 §6.7 원격 서버 업데이트). 빌드 정보(+커밋)와 시험판 꼬리표(-rc)는 보지 않는다.</summary>
 public static class ServerVersion

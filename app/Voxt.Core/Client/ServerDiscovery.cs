@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
-namespace Voxt.Server;
+namespace Voxt.Client;
 
 /// <summary>mDNS로 찾은 voxt 원격 서버.</summary>
 public sealed record DiscoveredServer(string Instance, string Name, string? Id, IPAddress Address, int Port,

@@ -3,7 +3,7 @@ using Voxt.Audio;
 using Voxt.Input;
 using Voxt.Output;
 using Voxt.Presentation;
-using Voxt.Server;
+using Voxt.Client;
 
 namespace Voxt.Tests;
 

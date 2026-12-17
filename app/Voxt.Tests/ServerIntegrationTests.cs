@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Voxt.Audio;
 using Voxt.Platform;
-using Voxt.Server;
+using Voxt.Client;
 using Xunit.Abstractions;
 
 namespace Voxt.Tests;

@@ -1,5 +1,5 @@
 using System.Net;
-using Voxt.Server;
+using Voxt.Client;
 
 namespace Voxt.Tests;
 
