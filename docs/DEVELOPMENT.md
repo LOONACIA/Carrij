@@ -60,6 +60,8 @@ dotnet test tests/Voxt.Mac.Tests    # macOS 구현: 서버 프로세스 트리 �
   dotnet run --project server/Voxt.Server -- --model fake --no-auth     # 받아쓰기만 (토큰 없이)
   dotnet run --project server/Voxt.Server -- --model fake --remote      # 페어링·기기 토큰 (포트 8765, mDNS로 알림)
   dotnet run --project server/Voxt.Server -- pair                       # 다른 터미널에서: 페어링 코드
+  dotnet run --project server/Voxt.Server -- --model fake --remote --hosted   # Windows 앱이 공유하는 서버처럼 (TXT host=app, 업데이트 요청은 알리기만)
+  dotnet run --project server/Voxt.Server -- pair --open --json         # 기다리지 않고 코드만 열기 (앱의 "PC 연결"과 같음)
   ```
 
   받은 오디오의 길이·언어·방식을 문장으로 돌려준다. 앱이 띄우는 이 PC 서버를 가짜로 하려면 `settings.json`의 `server.model`을 `"fake"`로
