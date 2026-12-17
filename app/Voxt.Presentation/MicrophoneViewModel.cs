@@ -20,7 +20,8 @@ public sealed partial class MicTick(bool isLong) : ObservableObject
 }
 
 public sealed class MicrophoneViewModel(SettingsService settings, DictationService dictation,
-    IMicrophones microphones, IAudioRecorderFactory factory, IUiDispatcher dispatcher, TimeProvider time)
+    IMicrophones microphones, IAudioRecorderFactory factory, IUiDispatcher dispatcher, TimeProvider time,
+    PlatformConventions? conventions = null)
     : ObservableObject, IDisposable
 {
     private MicrophoneSettings Chosen => settings.Current.Microphone;
@@ -67,7 +68,8 @@ public sealed class MicrophoneViewModel(SettingsService settings, DictationServi
             // 기본 장치 이름은 표시용
         }
         Options.Clear();
-        Options.Add(new(defaultName is null ? "Windows 기본 마이크" : $"Windows 기본 마이크 (지금: {defaultName})", null));
+        var label = (conventions ?? PlatformConventions.Windows).DefaultMicrophone;
+        Options.Add(new(defaultName is null ? label : $"{label} (지금: {defaultName})", null));
         foreach (var device in _activeMics) Options.Add(new(device.Name, device));
         var chosen = Chosen;
         if (chosen.Id is not null && AudioDeviceResolver.Resolve(chosen, _activeMics) is null)

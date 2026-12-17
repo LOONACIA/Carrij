@@ -1,0 +1,54 @@
+namespace Voxt;
+
+/// <summary>설정의 표준 키 이름과 별개로, 운영체제마다 다른 표시와 단축키 제한.</summary>
+public sealed class PlatformConventions
+{
+    public static PlatformConventions Windows { get; } = new(
+        "Windows", "Ctrl", "Win", "Alt",
+        ["Alt+Tab", "Alt+F4", "Win+L", "Ctrl+Alt+Delete", "Win+Space"],
+        new() { ["Alt+Shift"] = "Alt+Shift는 Windows의 입력 언어 전환 단축키와 겹칩니다." },
+        "Windows 기본 마이크", "Windows 시작 시 자동 실행 켬", "voxt.exe 옆의 server 폴더");
+
+    public static PlatformConventions MacOS { get; } = new(
+        "macOS", "Control", "Command", "Option",
+        ["Win+Tab", "Win+Space", "Ctrl+Space", "Ctrl+Win+Q", "Win+Shift+3", "Win+Shift+4", "Win+Shift+5"],
+        new(), "시스템 기본 마이크", "로그인할 때 자동 실행 켬", "voxt 앱 안의 server 폴더");
+
+    public string OsName { get; }
+    public string Ctrl { get; }
+    public string Win { get; }
+    public string Alt { get; }
+    public string Shift => "Shift";
+    public string DefaultMicrophone { get; }
+    public string AutostartEnabled { get; }
+    public string ServerFolder { get; }
+    private readonly HashSet<string> _reserved;
+    private readonly Dictionary<string, string> _modifierConflicts;
+
+    private PlatformConventions(string osName, string ctrl, string win, string alt,
+        string[] reserved, Dictionary<string, string> modifierConflicts,
+        string defaultMicrophone, string autostartEnabled, string serverFolder)
+    {
+        OsName = osName;
+        Ctrl = ctrl;
+        Win = win;
+        Alt = alt;
+        _reserved = new(reserved, StringComparer.OrdinalIgnoreCase);
+        _modifierConflicts = modifierConflicts;
+        DefaultMicrophone = defaultMicrophone;
+        AutostartEnabled = autostartEnabled;
+        ServerFolder = serverFolder;
+    }
+
+    internal bool IsReserved(string combo) => _reserved.Contains(combo);
+    internal string? ModifierConflict(string combo) => _modifierConflicts.GetValueOrDefault(combo);
+
+    internal string ModifierName(string name) => name switch
+    {
+        "Ctrl" => Ctrl,
+        "Win" => Win,
+        "Alt" => Alt,
+        "Shift" => Shift,
+        _ => name,
+    };
+}

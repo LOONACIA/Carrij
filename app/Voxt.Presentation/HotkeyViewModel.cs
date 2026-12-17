@@ -15,6 +15,7 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
     private const string HoldTapHint = "누른 채 말하고 떼면 끝 · 짧게 눌렀다 떼면 다시 누를 때까지 받아쓰기";
     private const string NoHookHint = "단축키가 등록되지 않아 받아쓸 수 없습니다 · '다시 등록'을 눌러 보세요";
 
+    private readonly PlatformConventions _conventions;
     private readonly DictationService _controller;
     private readonly Func<IHotkeySource?> _hook;
     private readonly Func<string?> _retryHook;
@@ -39,8 +40,10 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
     /// <param name="hook">지금의 키보드 훅. 등록에 실패했으면 null.</param>
     /// <param name="retryHook">훅을 다시 건다. 성공하면 null, 실패하면 이유.</param>
     public HotkeyViewModel(DictationService controller, Func<IHotkeySource?> hook, Func<string?> retryHook,
-        IUiDispatcher dispatcher, TimeProvider? time = null)
+        IUiDispatcher dispatcher, TimeProvider? time = null,
+        PlatformConventions? conventions = null)
     {
+        _conventions = conventions ?? PlatformConventions.Windows;
         _controller = controller;
         _hook = hook;
         _retryHook = retryHook;
@@ -127,12 +130,12 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
         }
         IsCapturing = true;
         ShowKeys([]);
-        ShowHotkeyHint("보조키 두 개(Ctrl+Win 등)나 보조키+키 하나(Alt+Caps Lock 등)를 누르고 떼세요 · Esc 취소", transient: false);
+        ShowHotkeyHint($"보조키 두 개({_conventions.Ctrl}+{_conventions.Win} 등)나 보조키+키 하나({_conventions.Alt}+Caps Lock 등)를 누르고 떼세요 · Esc 취소", transient: false);
         _captureTimeout.Start();
         hook.BeginCapture(
             keys => _dispatcher.Post(() =>
             {
-                if (IsCapturing) ShowKeys([.. Hotkey.NamesFor(keys).Select(Hotkey.DisplayName)], live: true);
+                if (IsCapturing) ShowKeys([.. Hotkey.NamesFor(keys).Select(name => Hotkey.DisplayName(name, _conventions))], live: true);
             }),
             keys => _dispatcher.Post(() => OnCaptureDone(keys)));
     }
@@ -154,7 +157,7 @@ public sealed partial class HotkeyViewModel : ObservableObject, IDisposable
         }
         else
         {
-            ShowHotkeyHint($"{string.Join(" + ", names.Select(Hotkey.DisplayName))}: {error}", error: true);
+            ShowHotkeyHint($"{string.Join(" + ", names.Select(name => Hotkey.DisplayName(name, _conventions)))}: {error}", error: true);
         }
     }
 

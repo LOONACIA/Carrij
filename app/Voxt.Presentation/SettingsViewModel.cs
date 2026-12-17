@@ -25,27 +25,29 @@ public sealed class SettingsViewModel : IDisposable
         new(app.Settings, app.Dictation, app.Updater, platform.Autostart,
             platform.Shell, app.Platform.Paths, app.Platform.Overlay, app.Platform.Dispatcher,
             () => app.Hook, app.RetryHook, app.Platform.Microphones, platform.RecorderFactory, platform.ApplyUpdate,
-            () => _ = app.Updater.CheckAsync(), app.Platform.AppVersion?.ToString(3) ?? "?", platform.Clipboard);
+            () => _ = app.Updater.CheckAsync(), app.Platform.AppVersion?.ToString(3) ?? "?", platform.Clipboard,
+            conventions: app.Platform.Conventions);
 
     public SettingsViewModel(SettingsService settings, DictationService dictation, Updater? updater,
         IAutostart autostart, IShell shell, IAppPaths paths, IOverlay overlay, IUiDispatcher dispatcher,
         Func<IHotkeySource?> hook, Func<string?> retryHook,
         IMicrophones microphones, IAudioRecorderFactory recorderFactory,
         Action applyUpdate, Action checkUpdate, string fallbackVersion, IClipboard clipboard,
-        Func<ServerSettings, string?, Task<Server.LocalModelStatus?>>? query = null, TimeProvider? time = null)
+        Func<ServerSettings, string?, Task<Server.LocalModelStatus?>>? query = null, TimeProvider? time = null,
+        PlatformConventions? conventions = null)
     {
         _dictation = dictation;
         _updater = updater;
         _settings = settings;
         _dispatcher = dispatcher;
-        Hotkey = new(dictation, hook, retryHook, dispatcher);
-        Microphone = new(settings, dictation, microphones, recorderFactory, dispatcher, TimeProvider.System);
+        Hotkey = new(dictation, hook, retryHook, dispatcher, conventions: conventions);
+        Microphone = new(settings, dictation, microphones, recorderFactory, dispatcher, TimeProvider.System, conventions);
         Server = new(settings, dictation, RefreshModelLock, dispatcher, clipboard, time ?? TimeProvider.System, query);
         Transcription = new(settings, dictation, dispatcher, Server, RefreshModelLock);
         InstalledModels = new(settings, dictation);
         InstalledModels.Deleted += OnModelDeleted;
         Update = new(updater, applyUpdate, checkUpdate, fallbackVersion);
-        Behavior = new(settings, dictation, autostart, overlay, dispatcher);
+        Behavior = new(settings, dictation, autostart, overlay, dispatcher, conventions);
         Advanced = new(dictation, shell, paths);
         Update.Refresh();
         settings.Changed += OnSettingsChanged;

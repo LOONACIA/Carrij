@@ -25,6 +25,7 @@ public sealed class DictationService : IDisposable
     private readonly IOverlay _overlay;
     private readonly ITrayStatus _tray;
     private readonly IUiDispatcher _dispatcher;
+    private readonly PlatformConventions _conventions;
     private readonly TimeProvider _time;
     private readonly ITimer _tick;
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(200);
@@ -39,7 +40,8 @@ public sealed class DictationService : IDisposable
 
     public DictationService(SettingsService settingsService, HotkeyStateMachine machine, Hotkey hotkey, ServerHost server,
         ServerDiscovery discovery, TranscriptionClient client, IAudioRecorder recorder, IMicrophones microphones, ITextOutput output,
-        IOverlay overlay, ITrayStatus tray, IUiDispatcher dispatcher, TimeProvider? time = null)
+        IOverlay overlay, ITrayStatus tray, IUiDispatcher dispatcher, TimeProvider? time = null,
+        PlatformConventions? conventions = null)
     {
         _settingsService = settingsService;
         _settings = settingsService.Current;
@@ -55,6 +57,7 @@ public sealed class DictationService : IDisposable
         _tray = tray;
         _dispatcher = dispatcher;
 
+        _conventions = conventions ?? PlatformConventions.Windows;
         _time = time ?? TimeProvider.System;
         _tick = _time.CreateTimer(_ => _dispatcher.Post(OnTick), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _recorder.Level += level => _dispatcher.Post(() => { if (_recording) _overlay.SetLevel(level); });
@@ -508,18 +511,18 @@ public sealed class DictationService : IDisposable
     {
         var value = new JsonObject { ["id"] = device?.Id, ["name"] = device?.Name };
         _settingsService.Set(["microphone"], value, s => s.Microphone = new MicrophoneSettings { Id = device?.Id, Name = device?.Name });
-        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"마이크: {device?.Name ?? "Windows 기본 마이크"}", autoHide: TimeSpan.FromSeconds(1.5));
+        if (announce) _overlay.ShowStatus(OverlayKind.Info, $"마이크: {device?.Name ?? _conventions.DefaultMicrophone}", autoHide: TimeSpan.FromSeconds(1.5));
     }
 
     /// <summary>단축키를 바꾼다. 녹음 중이거나 쓸 수 없는 조합이면 false와 이유.</summary>
     public bool TrySetHotkey(IReadOnlyList<string> names, out string? error)
     {
-        error = Hotkey.ValidateForSettings(names);
+        error = Hotkey.ValidateForSettings(names, _conventions);
         if (error is not null) return false;
         Hotkey hotkey;
         try
         {
-            hotkey = Hotkey.Parse(names);
+            hotkey = Hotkey.Parse(names, _conventions);
         }
         catch (FormatException ex)
         {
@@ -532,6 +535,7 @@ public sealed class DictationService : IDisposable
             return false;
         }
         _hotkey = hotkey;
+        names = names.Select(Hotkey.StandardName).ToArray();
         var list = new JsonArray([.. names.Select(n => (JsonNode?)JsonValue.Create(n))]);
         _settingsService.Set(["hotkey"], list, s => s.Hotkey = [.. names]);
         Log.Info($"단축키 변경: {hotkey.Display}");

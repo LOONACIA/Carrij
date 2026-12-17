@@ -3,7 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace Voxt.Presentation;
 
 public sealed partial class BehaviorViewModel(SettingsService settings, DictationService dictation,
-    IAutostart autostart, IOverlay overlay, IUiDispatcher dispatcher) : ObservableObject
+    IAutostart autostart, IOverlay overlay, IUiDispatcher dispatcher,
+    PlatformConventions? conventions = null) : ObservableObject
 {
     private AppSettings Settings => settings.Current;
 
@@ -30,7 +31,7 @@ public sealed partial class BehaviorViewModel(SettingsService settings, Dictatio
             if (enable) autostart.Enable();
             else autostart.Disable();
             Log.Info(enable ? $"자동 실행 켬: {autostart.Command}" : "자동 실행 끔");
-            overlay.ShowStatus(OverlayKind.Info, enable ? "Windows 시작 시 자동 실행 켬" : "자동 실행 끔",
+            overlay.ShowStatus(OverlayKind.Info, enable ? (conventions ?? PlatformConventions.Windows).AutostartEnabled : "자동 실행 끔",
                 autoHide: TimeSpan.FromSeconds(1.5));
         }
         catch (Exception ex)

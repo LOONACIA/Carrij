@@ -42,11 +42,14 @@ public sealed class Hotkey
         ["PageUp"] = "Page Up", ["PageDown"] = "Page Down", ["PrintScreen"] = "Print Screen",
     };
 
-    /// <summary>Windows가 쓰는 단축키라 voxt가 가로채면 안 되는 조합 (보조키 정렬 순서 + 키).</summary>
-    private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Alt+Tab", "Alt+F4", "Win+L", "Ctrl+Alt+Delete", "Win+Space",
+        ["Cmd"] = "Win", ["Command"] = "Win",
+        ["LCmd"] = "LWin", ["RCmd"] = "RWin", ["LCommand"] = "LWin", ["RCommand"] = "RWin",
+        ["Option"] = "Alt", ["Opt"] = "Alt", ["LOption"] = "LAlt", ["ROption"] = "RAlt",
     };
+
+    internal static string StandardName(string name) => Aliases.GetValueOrDefault(name.Trim(), name);
 
     private static Dictionary<int, string> BuildKeyNames()
     {
@@ -96,13 +99,13 @@ public sealed class Hotkey
     /// 키 이름: Ctrl, Win, Alt, Shift(좌우 구분은 L/R 접두사), F1~F24, A~Z, 0~9, CapsLock·Space·Tab 등(<see cref="KeyNames"/>),
     /// 또는 0x로 시작하는 가상 키 코드.
     /// </summary>
-    public static Hotkey Parse(IReadOnlyList<string> keys)
+    public static Hotkey Parse(IReadOnlyList<string> keys, PlatformConventions? conventions = null)
     {
         if (keys.Count == 0) throw new FormatException("단축키가 비어 있습니다.");
         var groups = new List<int[]>();
         foreach (var raw in keys)
         {
-            var name = raw.Trim();
+            var name = StandardName(raw.Trim());
             if (Names.TryGetValue(name, out var vks))
                 groups.Add(vks);
             else if (KeyCodes.TryGetValue(name, out int code))
@@ -113,7 +116,7 @@ public sealed class Hotkey
             else
                 throw new FormatException($"알 수 없는 키 이름: {raw}");
         }
-        return new Hotkey([.. groups], string.Join("+", keys.Select(k => DisplayName(k.Trim()))));
+        return new Hotkey([.. groups], string.Join("+", keys.Select(k => DisplayName(k.Trim(), conventions))));
     }
 
     /// <summary>설정 창에서 입력한 가상 키들을 키 이름으로 바꾼다. 좌우 보조키는 구분하지 않는다 (예: 오른쪽 Ctrl → Ctrl).</summary>
@@ -136,8 +139,15 @@ public sealed class Hotkey
     }
 
     /// <summary>키 이름을 화면 표시용으로 (CapsLock → Caps Lock, 0x14 → Caps Lock).</summary>
-    public static string DisplayName(string name)
+    public static string DisplayName(string name, PlatformConventions? conventions = null)
     {
+        name = StandardName(name);
+        // Windows에서는 기존 설정에 적힌 보조키의 철자와 대소문자를 보존한다.
+        if (conventions is not null && conventions != PlatformConventions.Windows && Names.TryGetValue(name, out var group))
+        {
+            var side = group.Length == 1 ? name[..1].ToUpperInvariant() : "";
+            return side + conventions.ModifierName(NamesFor(group)[0]);
+        }
         if (name.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
             && int.TryParse(name[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out int vk)
             && KeyNames.TryGetValue(vk, out var known))
@@ -149,37 +159,54 @@ public sealed class Hotkey
 
     /// <summary>
     /// 설정 창에서 쓸 수 있는 조합인지.
-    /// - 보조키(Ctrl·Win·Alt·Shift)만: 두 개 이상 (Alt+Shift는 입력 언어 전환이라 제외)
-    /// - 보조키 + 일반 키 하나: Ctrl·Win·Alt 중 하나 이상과 함께 (Shift만이면 대문자 입력이 막힘). 일반 키는 가로챈다
-    /// - F13~F24: 단독으로도 (앱이 쓰지 않는 키)
-    /// Esc(녹음 취소 키)와 Windows가 쓰는 단축키(Alt+Tab, Win+L 등)는 받지 않는다.
+    /// 보조키 두 개 이상, 보조키와 일반 키 하나, 또는 F13~F24 단독을 허용한다.
     /// </summary>
     /// <returns>쓸 수 없으면 그 이유, 쓸 수 있으면 null.</returns>
-    public static string? ValidateForSettings(IReadOnlyList<string> names)
+    public static string? ValidateForSettings(IReadOnlyList<string> names, PlatformConventions? conventions = null)
     {
+        var c = conventions ?? PlatformConventions.Windows;
+        // Windows의 기존 입력은 대소문자·좌우 구분까지 종전과 같은 규칙으로 검사한다.
+        if (c != PlatformConventions.Windows || names.Any(n => Aliases.ContainsKey(n.Trim())))
+            names = NormalizeForValidation(names);
+
         var modifiers = names.Where(n => n is "Ctrl" or "Win" or "Alt" or "Shift").ToList();
         var others = names.Except(modifiers).ToList();
         if (others.Count > 1)
             return "보조키가 아닌 키는 하나만 쓸 수 있습니다.";
         if (others.Count == 0)
         {
-            if (modifiers.Count < 2) return "보조키를 두 개 이상 함께 누르거나, 보조키와 다른 키 하나를 함께 눌러 주세요 (예: Ctrl+Win, Alt+Caps Lock).";
-            if (modifiers.Count == 2 && modifiers.Contains("Alt") && modifiers.Contains("Shift"))
-                return "Alt+Shift는 Windows의 입력 언어 전환 단축키와 겹칩니다.";
-            return null;
+            if (modifiers.Count < 2)
+                return $"보조키를 두 개 이상 함께 누르거나, 보조키와 다른 키 하나를 함께 눌러 주세요 (예: {c.Ctrl}+{c.Win}, {c.Alt}+Caps Lock).";
+            return c.ModifierConflict(string.Join("+", modifiers.Order(StringComparer.Ordinal)));
         }
         var key = others[0];
         if (string.Equals(key, "Esc", StringComparison.OrdinalIgnoreCase))
             return "Esc는 녹음 취소 키라 쓸 수 없습니다.";
-        string combo = string.Join("+", modifiers.Append(key));
-        if (Reserved.Contains(combo))
-            return $"{string.Join("+", modifiers.Append(DisplayName(key)))}는 Windows가 쓰는 단축키라 쓸 수 없습니다.";
+        if (c.IsReserved(string.Join("+", modifiers.Append(key))))
+        {
+            var display = string.Join("+", modifiers.Select(c.ModifierName).Append(DisplayName(key, c)));
+            return $"{display}는 {c.OsName}가 쓰는 단축키라 쓸 수 없습니다.";
+        }
         if (IsF13To24(key)) return null;
         if (!modifiers.Any(m => m is "Ctrl" or "Win" or "Alt"))
             return modifiers.Count == 0
-                ? "이 키는 Ctrl·Win·Alt 중 하나 이상과 함께 눌러 주세요 (단독으로는 F13~F24만 쓸 수 있습니다)."
-                : "Shift만 붙이면 대문자 입력이 막힙니다. Ctrl·Win·Alt 중 하나 이상과 함께 눌러 주세요.";
+                ? $"이 키는 {c.Ctrl}·{c.Win}·{c.Alt} 중 하나 이상과 함께 눌러 주세요 (단독으로는 F13~F24만 쓸 수 있습니다)."
+                : $"{c.Shift}만 붙이면 대문자 입력이 막힙니다. {c.Ctrl}·{c.Win}·{c.Alt} 중 하나 이상과 함께 눌러 주세요.";
         return null;
+    }
+
+    private static List<string> NormalizeForValidation(IReadOnlyList<string> names)
+    {
+        var modifierKeys = new List<int>();
+        var others = new List<string>();
+        foreach (var name in names)
+        {
+            if (Names.TryGetValue(StandardName(name.Trim()), out var group))
+                modifierKeys.Add(group[0]);
+            else
+                others.Add(name.Trim());
+        }
+        return [.. NamesFor(modifierKeys), .. others];
     }
 
     private static bool IsF13To24(string name) =>

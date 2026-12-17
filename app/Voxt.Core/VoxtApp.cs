@@ -9,7 +9,8 @@ public sealed record VoxtPlatform(
     IAudioRecorder Recorder, IMicrophones Microphones, ITextOutput Output,
     IServerProcessLauncher ServerLauncher, IServerBrowser ServerBrowser,
     Func<HotkeyStateMachine, Action<HotkeyAction, string?>, IHotkeySource> CreateHotkeySource,
-    Func<int, bool>? IsKeyPhysicallyDown, Version? AppVersion, TimeProvider? Time = null);
+    Func<int, bool>? IsKeyPhysicallyDown, Version? AppVersion, TimeProvider? Time = null,
+    PlatformConventions? Conventions = null);
 
 /// <summary>설정을 읽고 받아쓰기 서비스를 구성해 서버와 단축키, 업데이트 확인을 관리한다.</summary>
 public sealed class VoxtApp : IDisposable
@@ -39,26 +40,26 @@ public sealed class VoxtApp : IDisposable
         Hotkey hotkey;
         try
         {
-            hotkey = Hotkey.Parse(settings.Hotkey);
+            hotkey = Hotkey.Parse(settings.Hotkey, platform.Conventions);
         }
         catch (FormatException ex)
         {
             Log.Warn($"단축키 설정 오류, 기본값 사용: {ex.Message}");
             settingsError ??= $"단축키 설정 오류: {ex.Message}";
-            hotkey = Hotkey.Default;
+            hotkey = Hotkey.Parse(new AppSettings().Hotkey, platform.Conventions);
         }
 
         _settingsError = settingsError;
         _client = new TranscriptionClient();
         var discovery = new ServerDiscovery(Platform.ServerBrowser);
-        _server = new ServerHost(settings.Server, _client, Platform.ServerLauncher, discovery);
+        _server = new ServerHost(settings.Server, _client, Platform.ServerLauncher, discovery, platform.Conventions);
         Settings = new SettingsService(settings, paths.SettingsFile, TimeSpan.FromMilliseconds(400), Platform.Dispatcher, Platform.Time);
         Settings.SaveFailed += error =>
             Platform.Overlay.ShowStatus(OverlayKind.Warning, "설정을 저장하지 못함 (이번 실행에만 적용)", error, TimeSpan.FromSeconds(6));
         _machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs, Platform.IsKeyPhysicallyDown);
         Dictation = new DictationService(Settings, _machine, hotkey, _server, discovery, _client,
             Platform.Recorder, Platform.Microphones, Platform.Output, Platform.Overlay, Platform.Tray,
-            Platform.Dispatcher, Platform.Time);
+            Platform.Dispatcher, Platform.Time, platform.Conventions);
         Updater = new Updater(Platform.Dispatcher, Platform.AppVersion);
         Updater.Changed += OnUpdateChanged;
     }

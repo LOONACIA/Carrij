@@ -29,6 +29,7 @@ public sealed partial class ServerHost : IDisposable
     private readonly ServerSettings _settings;
     private readonly TranscriptionClient _client;
     private readonly IServerProcessLauncher _launcher;
+    private readonly PlatformConventions _conventions;
     private readonly ServerDiscovery _discovery;
     private readonly Queue<DateTime> _restarts = new();
     private readonly Lock _gate = new();
@@ -36,11 +37,13 @@ public sealed partial class ServerHost : IDisposable
     private IServerProcess? _child;
     private string? _lastServerError;
 
-    public ServerHost(ServerSettings settings, TranscriptionClient client, IServerProcessLauncher launcher, ServerDiscovery discovery)
+    public ServerHost(ServerSettings settings, TranscriptionClient client, IServerProcessLauncher launcher, ServerDiscovery discovery,
+        PlatformConventions? conventions = null)
     {
         _settings = settings;
         _client = client;
         _launcher = launcher;
+        _conventions = conventions ?? PlatformConventions.Windows;
         _discovery = discovery;
     }
 
@@ -127,7 +130,7 @@ public sealed partial class ServerHost : IDisposable
         if (exe is null)
         {
             SetStatus(ct, new ServerStatus(ServerState.Error,
-                $"서버 실행 파일({ServerExeName})을 찾을 수 없습니다. voxt.exe 옆의 server 폴더가 있는지 확인하세요."));
+                $"서버 실행 파일({ServerExeName})을 찾을 수 없습니다. {_conventions.ServerFolder}가 있는지 확인하세요."));
             return false;
         }
         var dir = Path.GetDirectoryName(exe)!;
@@ -325,7 +328,7 @@ public sealed partial class ServerHost : IDisposable
         StatusChanged?.Invoke(status);
     }
 
-    private const string ServerExeName = "voxt-server.exe";
+    private static readonly string ServerExeName = OperatingSystem.IsWindows() ? "voxt-server.exe" : "voxt-server";
 
     /// <summary>
     /// 설정의 server.directory(서버 실행 파일이 있는 폴더)에 있으면 그것, 아니면 voxt.exe 옆 server 폴더.
