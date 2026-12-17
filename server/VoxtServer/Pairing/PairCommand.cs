@@ -7,19 +7,21 @@ namespace VoxtServer.Pairing;
 internal static class PairCommand
 {
     public const string Usage = """
-        voxt-server pair [--state-dir 폴더] [--list | --remove 이름 | --accept 비밀값]
+        voxt-server pair [--state-dir 폴더] [--list | --remove 이름 | --accept 비밀값 | --open] [--json]
 
           (옵션 없음)       페어링 코드를 받는다. 5분 동안 유효하고, 연결되면 끝난다
           --accept 비밀값   PC의 voxt가 복사해 준 명령에 든 값으로 페어링을 연다. PC가 저절로 연결한다 (30분)
           --list            페어링한 기기 목록
           --remove 이름     이 기기의 연결을 끊는다 (이름 또는 ID)
+          --open            코드를 열고 기다리지 않고 끝난다 (voxt 앱이 설정 창에 코드를 보일 때)
+          --json            --open·--list의 결과를 JSON 한 줄로
           --state-dir 폴더  서버의 --state-dir과 같게
         """;
 
     public static int Run(string[] args)
     {
         string? stateDir = null, remove = null, accept = null;
-        bool list = false;
+        bool list = false, open = false, json = false;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -28,6 +30,8 @@ internal static class PairCommand
                 case "--remove" when i + 1 < args.Length: remove = args[++i]; break;
                 case "--accept" when i + 1 < args.Length: accept = args[++i]; break;
                 case "--list": list = true; break;
+                case "--open": open = true; break;
+                case "--json": json = true; break;
                 case "-h" or "--help":
                     Console.WriteLine(Usage);
                     return 0;
@@ -40,6 +44,8 @@ internal static class PairCommand
         try
         {
             if (accept is not null) return Accept(state, accept);
+            if (open) return Open(state, json);
+            if (list && json) return ListJson(state);
             return Run(state, list, remove);
         }
         catch (StateFileException e)
@@ -84,6 +90,26 @@ internal static class PairCommand
         Console.WriteLine("서버가 실행 중이어야 합니다. 그만두려면 Ctrl+C.");
         Console.WriteLine("다음부터는 코드 없이: PC 설정 창의 연결 화면에 보이는 명령(pair.sh --accept …)을 복사해 이 터미널에 붙여 넣으면 저절로 연결됩니다.");
         return Wait(state);
+    }
+
+    /// <summary>앱이 설정 창에 보일 코드: 열고 바로 끝난다. 연결은 앱이 기기 목록으로 본다.</summary>
+    private static int Open(StateDir state, bool json)
+    {
+        var code = state.OpenPairing();
+        var expires = DateTimeOffset.UtcNow + StateDir.CodeTtl;
+        Console.WriteLine(json
+            ? new System.Text.Json.Nodes.JsonObject { ["code"] = code, ["expires"] = expires.ToUnixTimeSeconds() }.ToJsonString()
+            : code);
+        return 0;
+    }
+
+    private static int ListJson(StateDir state)
+    {
+        var array = new System.Text.Json.Nodes.JsonArray();
+        foreach (var d in state.Devices())
+            array.Add(new System.Text.Json.Nodes.JsonObject { ["id"] = d.Id, ["name"] = d.Name, ["paired_at"] = d.PairedAt, ["last_seen"] = d.LastSeen });
+        Console.WriteLine(new System.Text.Json.Nodes.JsonObject { ["devices"] = array }.ToJsonString());
+        return 0;
     }
 
     private static int Accept(StateDir state, string secret)

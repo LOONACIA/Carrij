@@ -37,6 +37,20 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task An_app_hosted_server_only_relays_authorized_requests_to_its_app()
+    {
+        var state = new StateDir(Path.Combine(_root, "state"));
+        await using var s = await TestServer.StartAsync(token: null, state: state, hosted: true);
+        Assert.Equal(401, (await Post(s, null)).Status);
+
+        var token = (await s.PairAsync(state.OpenPairing())).Body.GetProperty("token").GetString();
+        var (status, body) = await Post(s, token);
+        Assert.Equal(202, status);
+        Assert.Equal("notified", body.GetProperty("status").GetString());
+        Assert.Equal("app", (await s.GetAsync("health", token)).Body.GetProperty("update").GetString());
+    }
+
+    [Fact]
     public async Task A_bad_or_not_newer_download_leaves_the_install_untouched()
     {
         var package = Package("new");

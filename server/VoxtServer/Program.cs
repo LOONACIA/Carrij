@@ -89,11 +89,11 @@ int port;
 try
 {
     (app, port) = await ServerApp.StartAsync(engine, new HttpOptions(opt.Host, opt.Port, opt.NoAuth ? null : token, opt.MaxBodyMb * 1024L * 1024, state, name,
-        switchable is null ? null : new ModelStore(modelsRoot), updater, () =>
+        switchable is null ? null : new ModelStore(modelsRoot), opt.Hosted ? null : updater, () =>
         {
             restartForUpdate = true;
             stop?.Invoke();
-        }));
+        }, opt.Hosted));
 }
 catch (Exception e) when (e is IOException or StateFileException or FormatException or UnauthorizedAccessException)
 {
@@ -116,7 +116,9 @@ void Advertise(string model)
         try
         {
             advertiser = Advertiser.Create(name!, state!.ServerId(), port, opt.Host,
-                new Dictionary<string, string> { ["v"] = ServerApp.Version, ["model"] = model });
+                opt.Hosted
+                    ? new Dictionary<string, string> { ["v"] = ServerApp.Version, ["model"] = model, ["host"] = "app" }
+                    : new Dictionary<string, string> { ["v"] = ServerApp.Version, ["model"] = model });
             advertiser?.Start();
         }
         catch (Exception e)
@@ -167,6 +169,8 @@ internal sealed record ServerOptions
           --threads N                 CPU 추론 스레드 수 (기본값: 코어 수, 최대 8)
           --remote                    원격 서버로 실행: mDNS로 LAN에 알리고 페어링한 기기의 토큰을 받는다
                                       (--host 기본값 0.0.0.0, --port 기본값 8765)
+          --hosted                    voxt 앱이 띄운 원격 서버 (Windows의 "같은 네트워크에 공유"). 업데이트 요청을
+                                      스스로 하지 않고 stdout으로 앱에 알린다 (VOXT_UPDATE_REQUESTED)
           --name 이름                 원격 서버 이름 (기본값: 컴퓨터 이름)
           --state-dir 폴더            원격 서버의 서버 ID·기기 목록 폴더
           --models-dir 폴더           모델 파일을 받아 둘 폴더
@@ -184,6 +188,7 @@ internal sealed record ServerOptions
     public string Device { get; init; } = "auto";
     public int Threads { get; init; } = Math.Clamp(Environment.ProcessorCount, 1, 8);
     public bool Remote { get; init; }
+    public bool Hosted { get; init; }
     public string? Name { get; init; }
     public string? StateDir { get; init; }
     public string? ModelsDir { get; init; }
@@ -227,6 +232,7 @@ internal sealed record ServerOptions
                 case "--dtype": Value(); break; // 예전 Python 서버의 옵션 (Mac 서비스 스크립트 호환). 정밀도는 장치에 따라 정해진다
                 case "--threads": o = o with { Threads = Math.Max(1, Int()) }; break;
                 case "--remote": o = o with { Remote = true }; break;
+                case "--hosted": o = o with { Hosted = true }; break;
                 case "--name": o = o with { Name = Value() }; break;
                 case "--state-dir": o = o with { StateDir = Value() }; break;
                 case "--models-dir": o = o with { ModelsDir = Value() }; break;

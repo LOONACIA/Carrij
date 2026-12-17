@@ -43,10 +43,11 @@ internal sealed class TestServer : IAsyncDisposable
     public HttpClient Http { get; }
 
     public static async Task<TestServer> StartAsync(string? token = Admin, StateDir? state = null, long maxBody = ServerApp.DefaultMaxBody,
-        RecordingEngine? engine = null)
+        RecordingEngine? engine = null, bool hosted = false)
     {
         engine ??= new RecordingEngine();
-        var (app, port) = await ServerApp.StartAsync(engine, new HttpOptions("127.0.0.1", 0, token, maxBody, state, state is null ? null : "맥미니"));
+        var (app, port) = await ServerApp.StartAsync(engine, new HttpOptions("127.0.0.1", 0, token, maxBody, state, state is null ? null : "맥미니",
+            Hosted: hosted));
         return new TestServer(app, port, engine);
     }
 

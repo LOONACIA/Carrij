@@ -23,8 +23,9 @@ namespace VoxtServer.Http;
 /// <param name="Models">원격 모드에서 받은 모델 목록·지우기(<c>/v1/models</c>)에 쓴다.</param>
 /// <param name="Updater">원격 모드에서 스스로 업데이트할 수 있으면 (<c>POST /v1/update</c>). 없으면 501.</param>
 /// <param name="RequestRestart">업데이트로 폴더를 바꾼 뒤 서버를 끝내 launchd가 새 서버를 띄우게 한다.</param>
+/// <param name="Hosted">voxt 앱이 띄운 서버 (공유). 업데이트 요청은 stdout으로 앱에 알리기만 한다.</param>
 internal sealed record HttpOptions(string Host, int Port, string? Token, long MaxBody, StateDir? State = null, string? ServerName = null,
-    ModelStore? Models = null, ServerUpdater? Updater = null, Action? RequestRestart = null);
+    ModelStore? Models = null, ServerUpdater? Updater = null, Action? RequestRestart = null, bool Hosted = false);
 
 /// <summary>
 /// HTTP API (설계 §6.7). OpenAI 호환 <c>POST /v1/audio/transcriptions</c>, <c>GET /health</c>, 원격 모드의 <c>POST /v1/pair</c>.
@@ -147,6 +148,8 @@ internal static class ServerApp
             {
                 body["server_id"] = serverId;
                 body["server_name"] = options.ServerName;
+                // 이 서버를 어떻게 업데이트하는지 (설계 §6.7): 스스로(launchd Mac), 띄운 앱의 업데이트로, 서버 컴퓨터에서 손으로
+                body["update"] = options.Updater is not null ? "self" : options.Hosted ? "app" : "manual";
             }
             return Json(ctx, 200, body);
         });
@@ -211,6 +214,22 @@ internal static class ServerApp
         {
             app.MapPost("/v1/update", async (HttpContext ctx) =>
             {
+                if (options.Hosted)
+                {
+                    // 앱이 띄운 서버: 그 PC의 앱에 알리기만 한다. 실제 업데이트는 그 PC에서 누를 때 (앱이 서버와 함께 바뀐다)
+                    var auth = ctx.Request.Headers.Authorization.ToString();
+                    var deviceId = auth.StartsWith("Bearer ", StringComparison.Ordinal) ? state.Verify(auth[7..]) : null;
+                    var device = deviceId is null ? null : state.Devices().FirstOrDefault(d => d.Id == deviceId)?.Name;
+                    var who = string.IsNullOrWhiteSpace(device) ? "다른 PC" : device.ReplaceLineEndings(" ");
+                    Log.Info($"업데이트 요청 ({who}): 이 서버를 띄운 앱에 알립니다");
+                    lock (Console.Out)
+                    {
+                        Console.Out.WriteLine($"VOXT_UPDATE_REQUESTED name={who}");
+                        Console.Out.Flush();
+                    }
+                    await Json(ctx, 202, new JsonObject { ["status"] = "notified", ["version"] = Version });
+                    return;
+                }
                 if (options.Updater is not { } updater)
                 {
                     await Error(ctx, 501, "이 서버는 앱에서 업데이트할 수 없습니다 (Mac에 서비스로 설치한 서버만). 서버 컴퓨터에서 설치 명령을 다시 실행하세요.",
