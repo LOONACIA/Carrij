@@ -57,10 +57,7 @@ AppBuilder.Configure<Application>().UseSkia()
     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
     .SetupWithoutStarting();
 var app = Application.Current!;
-app.Styles.Add(new FluentTheme());
-Paper.Apply(app.Resources);
-var uri = new Uri("avares://Voxt.Ui/PaperStyles.axaml");
-app.Styles.Add(new StyleInclude(uri) { Source = uri });
+UiTheme.Apply(app);
 
 foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
 foreach (var name in options.Count == 1 ? all : options.Skip(1))
