@@ -12,7 +12,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 rid=osx-$(uname -m | sed 's/x86_64/x64/')
 dotnet publish "$root/app/Voxt.MacApp" -c Release -r "$rid" --self-contained -p:VoxtSkipServer=true -o "$app/Contents/MacOS"
-dotnet publish "$root/server/VoxtServer" -c Release -r "$rid" --self-contained -o "$app/Contents/MacOS/server"
+dotnet publish "$root/server/Voxt.Server" -c Release -r "$rid" --self-contained -o "$app/Contents/MacOS/server"
 mv "$app/Contents/MacOS/Info.plist" "$app/Contents/Info.plist"
 codesign --force --deep --sign - "$app"
 echo "$app"

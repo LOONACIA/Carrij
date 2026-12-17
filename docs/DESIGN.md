@@ -61,7 +61,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ### 4.1 추론 서버
 
-`server/VoxtServer` (C#, ASP.NET Core Kestrel, ONNX Runtime). 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
+`server/Voxt.Server` (C#, ASP.NET Core Kestrel, ONNX Runtime). 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
 - 로컬 모드는 `127.0.0.1`에만 바인딩. 앱을 빌드하면 출력 폴더의 `server\voxt-server.exe`로 함께 빌드되고, 앱이 그것을 띄운다 (설정 `server.directory`로 다른 폴더를 줄 수 있음)
 - **포트와 신원 확인**: OS가 고른 빈 포트(port 0)에 바인딩하고, 정해진 형식의 첫 줄(예: `VOXT_LISTENING port=12345`)을 stdout에 출력해 UI에 포트를 알린다. 포트는 모델 로딩 전에 연다. UI는 실행마다 무작위 토큰을 환경 변수로 넘기고, 서버는 모든 요청에서 `Authorization: Bearer <토큰>`을 확인한다. 이전 실행의 서버를 새 서버로 오인하지 않게 하기 위함. 로그는 stderr(`시각 수준 voxt: 메시지`)
 - **엔드포인트**
@@ -211,7 +211,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ```
 voxt/
-├── server/     # 추론 서버: VoxtServer(C#), VoxtServer.Tests, deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
+├── server/     # 추론 서버: Voxt.Server(C#), Voxt.Server.Tests, deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
 ├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt.Ui(Avalonia 공용 화면), Voxt.Windows(Windows 구현), Voxt.WinApp(Windows 앱: 조립·트레이, Velopack 진입점), Voxt.Mac(macOS 구현), Voxt.MacApp(Mac 앱), 테스트(Voxt.Core.Tests, Voxt.Tests, Voxt.Mac.Tests)
 ├── tools/      # 화면 미리보기(preview-ui.cs), 릴리스 파일 만들기(release.ps1), Mac 앱 번들(mac-app.sh)
 ├── docs/

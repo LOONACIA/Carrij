@@ -1,11 +1,11 @@
 <Project>
   <!--
-    빌드할 때 추론 서버(server/VoxtServer)를 함께 빌드해 출력 폴더의 server\ 아래에 둔다.
+    빌드할 때 추론 서버(server/Voxt.Server)를 함께 빌드해 출력 폴더의 server\ 아래에 둔다.
     앱(ServerHost)은 실행 파일 옆 server\voxt-server.exe를 띄운다. 배포 zip도 같은 배치 (설계 §7.2).
     -o로 다른 폴더에 빌드해도 그 폴더의 server\로 간다.
   -->
   <PropertyGroup>
-    <VoxtServerProject>$(MSBuildThisFileDirectory)..\server\VoxtServer\VoxtServer.csproj</VoxtServerProject>
+    <VoxtServerProject>$(MSBuildThisFileDirectory)..\server\Voxt.Server\Voxt.Server.csproj</VoxtServerProject>
   </PropertyGroup>
 
   <Target Name="BuildVoxtServer" AfterTargets="Build" Condition="'$(VoxtSkipServer)' != 'true'">

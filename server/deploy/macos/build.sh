@@ -16,7 +16,7 @@ DOTNET="$(command -v dotnet || true)"
 
 # 돌고 있는 서버가 쓰는 파일을 덮어쓰지 않도록 옆 폴더에 빌드한 뒤 폴더째 바꾼다
 rm -rf "$OUT.new"
-"$DOTNET" publish "$REPO/server/VoxtServer" -c Release -r osx-arm64 --self-contained -o "$OUT.new" -nologo -v quiet
+"$DOTNET" publish "$REPO/server/Voxt.Server" -c Release -r osx-arm64 --self-contained -o "$OUT.new" -nologo -v quiet
 chmod +x "$OUT.new/voxt-server" "$OUT.new"/*.sh
 rm -rf "$OUT.old"
 [ ! -d "$OUT" ] || mv "$OUT" "$OUT.old"

@@ -345,3 +345,9 @@ Codex·Antigravity에 사용자 흐름을, 별도 리뷰어에 C# 서버 코드�
 - 문제: Windows 응답기는 그 이름의 주소를 찾기 답에 싣지 않고, 따로 물어도(`DnsServiceResolve`) 답하지 않았다. Windows 앱은 이름·포트만 받고 주소를 몰라 서버를 버렸다. Mac은 서버가 처음 알릴 때 받아 둔 것으로 찾아서 드러나지 않았다. Windows PC가 서버를 공유하면서 Windows끼리 찾다가 알았다.
 - 지금: PC의 호스트 이름(`<호스트 이름>.local`)으로 등록한다. 응답기가 그 이름의 A·AAAA를 함께 답해 노트북에서 찾았다. 서버 이름(인스턴스)과 서버 ID는 그대로라 페어링·찾기에 영향이 없다.
 
+### 서버 프로젝트 이름은 Voxt.Server, 앱의 서버 연결 코드는 Voxt.Client (2026-12-17)
+
+- 이전: 서버 프로젝트·네임스페이스는 `VoxtServer`, 앱(Voxt.Core·Voxt.Windows)에서 서버를 띄우고 붙는 코드는 `Voxt.Server` 네임스페이스였다.
+- 지금: 앱 프로젝트(`Voxt.Core`, `Voxt.WinApp` …)와 같은 점 표기로 서버는 `Voxt.Server`, 테스트는 `Voxt.Server.Tests`. 이름이 겹치지 않게 앱 쪽은 `Voxt.Client`(폴더도 `Client/`)로 바꿨다. 서버 쪽에서 보면 앱은 클라이언트다.
+- 실행 파일 이름 `voxt-server`, 릴리스 파일 이름, 설치 경로는 그대로다. 설치한 서버와 업데이트에 영향이 없다.
+

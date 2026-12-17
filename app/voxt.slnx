@@ -10,7 +10,7 @@
   <Project Path="Voxt.Windows/Voxt.Windows.csproj" />
   <Project Path="Voxt.WinApp/Voxt.WinApp.csproj" />
   <Folder Name="/server/">
-    <Project Path="../server/VoxtServer/VoxtServer.csproj" />
-    <Project Path="../server/VoxtServer.Tests/VoxtServer.Tests.csproj" />
+    <Project Path="../server/Voxt.Server/Voxt.Server.csproj" />
+    <Project Path="../server/Voxt.Server.Tests/Voxt.Server.Tests.csproj" />
   </Folder>
 </Solution>

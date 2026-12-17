@@ -35,7 +35,7 @@ PC의 voxt 설정 창(음성 인식 서버 → 원격 서버 → **명령 복사
      돌고 있는 서버의 파일을 덮어쓰지 않도록 옆 폴더에 빌드한 뒤 폴더째 바꾼다. 업데이트도 `git pull` 뒤 같은 명령
    - Windows에서 빌드해 옮길 때:
      ```sh
-     dotnet publish server/VoxtServer -c Release -r osx-arm64 --self-contained -o out/voxt-server-osx
+     dotnet publish server/Voxt.Server -c Release -r osx-arm64 --self-contained -o out/voxt-server-osx
      scp -r out/voxt-server-osx <mac>:voxt-server
      ```
      처음 한 번의 방법이다. 이미 `~/voxt-server`가 있으면 그 안에 폴더째 들어가므로, 업데이트는 Mac에서 `build.sh`로 하거나 Mac의 폴더를 먼저 지운다

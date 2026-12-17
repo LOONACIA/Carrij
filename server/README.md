@@ -1,6 +1,6 @@
 # voxt-server
 
-voxt의 음성 인식 서버. Cohere Transcribe 2 (`cohere-transcribe-2.0` / `2.0-nano`)의 ONNX 변환본을 ONNX Runtime으로 돌리는 C# 프로그램이다 (`VoxtServer/`, 설계 `docs/DESIGN.md` §4.1).
+voxt의 음성 인식 서버. Cohere Transcribe 2 (`cohere-transcribe-2.0` / `2.0-nano`)의 ONNX 변환본을 ONNX Runtime으로 돌리는 C# 프로그램이다 (`Voxt.Server/`, 설계 `docs/DESIGN.md` §4.1).
 평소에는 voxt 앱이 자식 프로세스로 실행하므로 직접 띄울 일은 없다. 앱을 빌드하면 출력 폴더의 `server\`에 함께 빌드된다.
 
 - 모델은 첫 실행 때 Hugging Face의 [onnx-community](https://huggingface.co/onnx-community/cohere-transcribe-2.0-ONNX) 변환본을 받는다 (2.0: CPU 약 2.3GB, GPU 약 1.7GB / nano: 약 0.5GB). 리비전과 해시를 고정해 확인하고, 끊기면 다음 실행 때 이어 받는다
@@ -11,7 +11,7 @@ voxt의 음성 인식 서버. Cohere Transcribe 2 (`cohere-transcribe-2.0` / `2.
 ## 직접 실행 (테스트용)
 
 ```powershell
-dotnet run --project server/VoxtServer -c Release -- --model nano --no-auth
+dotnet run --project server/Voxt.Server -c Release -- --model nano --no-auth
 # stdout 첫 줄: VOXT_LISTENING port=54321
 curl.exe -F file=@<녹음.wav> -F model=voxt http://127.0.0.1:54321/v1/audio/transcriptions
 ```
@@ -84,7 +84,7 @@ voxt-server pair
 ## 테스트
 
 ```powershell
-dotnet test server/VoxtServer.Tests
+dotnet test server/Voxt.Server.Tests
 ```
 
 모델 없이 실제 HTTP 서버를 띄워 인증(실행별 토큰, 기기 토큰), 페어링 코드(만료, 한 번만, 틀린 횟수), 상태 파일, 크기 제한, WAV 변환, mDNS 주소 고르기를 검사한다.

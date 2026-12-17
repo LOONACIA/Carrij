@@ -22,7 +22,7 @@ Set-Location $root
 
 function Get-CsprojVersion([string]$path) { ([xml](Get-Content $path -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
 $appVersion = Get-CsprojVersion 'app/Voxt.WinApp/Voxt.WinApp.csproj'
-$serverVersion = Get-CsprojVersion 'server/VoxtServer/VoxtServer.csproj'
+$serverVersion = Get-CsprojVersion 'server/Voxt.Server/Voxt.Server.csproj'
 if (-not $Version) { $Version = $appVersion }
 if ($appVersion -ne $Version -or $serverVersion -ne $Version) {
     throw "버전이 맞지 않습니다: 앱 $appVersion, 서버 $serverVersion, 릴리스 $Version. 두 csproj의 <Version>을 먼저 맞추세요"
@@ -43,10 +43,10 @@ function Invoke-Checked([string]$what, [scriptblock]$block) {
 
 # 1. Windows: 앱과 서버를 따로 publish해서 앱 옆 server\에 둔다 (빌드와 같은 배치, app/BundleServer.targets)
 Invoke-Checked '앱 publish (win-x64)' { dotnet publish app/Voxt.WinApp -c Release -r win-x64 --self-contained -p:VoxtSkipServer=true -o $win -nologo -v quiet }
-Invoke-Checked '서버 publish (win-x64)' { dotnet publish server/VoxtServer -c Release -r win-x64 --self-contained -o (Join-Path $win 'server') -nologo -v quiet }
+Invoke-Checked '서버 publish (win-x64)' { dotnet publish server/Voxt.Server -c Release -r win-x64 --self-contained -o (Join-Path $win 'server') -nologo -v quiet }
 
-# 2. Mac 서버 (launchd 스크립트 포함, VoxtServer.csproj)
-Invoke-Checked '서버 publish (osx-arm64)' { dotnet publish server/VoxtServer -c Release -r osx-arm64 --self-contained -o $mac -nologo -v quiet }
+# 2. Mac 서버 (launchd 스크립트 포함, Voxt.Server.csproj)
+Invoke-Checked '서버 publish (osx-arm64)' { dotnet publish server/Voxt.Server -c Release -r osx-arm64 --self-contained -o $mac -nologo -v quiet }
 
 # 개발용 파일은 뺀다: 링크용 .lib(ONNX Runtime 패키지가 넣는다, 수십 MB)와 디버그 기호 .pdb
 Get-ChildItem $win, $mac -Recurse -File -Include *.lib, *.pdb | Remove-Item
