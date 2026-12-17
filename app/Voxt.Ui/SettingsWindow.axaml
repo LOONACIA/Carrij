@@ -369,7 +369,7 @@
                                     <TextBlock Classes="MicroLabel" Text="마이크" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <ComboBox x:Name="MicCombo" AutomationProperties.Name="마이크"
+                                    <ui:PickBox x:Name="MicCombo" AutomationProperties.Name="마이크"
                                               ItemsSource="{Binding Microphone.Options}"
                                               SelectedItem="{Binding Microphone.SelectedOption, Mode=TwoWay}" />
                                     <ToggleButton x:Name="MicTestButton" Classes="RecordButton" Grid.Column="1"
@@ -410,10 +410,10 @@
                                             Description="{Binding Server.Description}"
                                             IsExpandable="{Binding Server.CanExpand}"
                                             IsExpanded="{Binding Server.IsExpanded, Mode=TwoWay}">
-                            <ComboBox x:Name="ServerKindCombo" SelectedIndex="{Binding Server.ServerKindIndex, Mode=TwoWay}" MinWidth="136">
+                            <ui:PickBox x:Name="ServerKindCombo" SelectedIndex="{Binding Server.ServerKindIndex, Mode=TwoWay}" MinWidth="136">
                                 <ComboBoxItem Content="{Binding Server.DeviceName}" />
                                 <ComboBoxItem Content="원격 서버" />
-                            </ComboBox>
+                            </ui:PickBox>
                             <ui:SettingExpander.Rows>
                                 <StackPanel>
                                     <!-- "이 PC/Mac" 선택 후 모델 다운로드 확인 -->

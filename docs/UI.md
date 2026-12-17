@@ -40,6 +40,7 @@
 - 색은 `DynamicResource`로 칠한다 (테마가 바뀌면 따라가게)
 - 창 이벤트(활성화, Esc)는 ViewModel 메서드로 넘기고 할 일은 ViewModel이 정한다 (`OnWindowActivated`, `HandleEscape`). 대화 상자도 같다 (`ServerChoiceViewModel`)
 - 패널에 자식을 넣던 목록(키캡, 음량 눈금, 서버 목록 등)은 `PlainItems`로: 스크린리더에 목록으로 읽히지 않고 Tab에 서지 않아 패널과 같다
+- 고르기 칸은 ComboBox 대신 `PickBox`로: 목록이 닫혀 있으면 휠로 고른 것이 바뀌지 않고 창이 스크롤된다 (ComboBox는 포커스가 있으면 휠로 항목을 바꿔, 설정 창을 스크롤하다 마이크가 모르게 바뀌었다)
 
 ## Avalonia 화면 (`app/Voxt.Ui`)
 
