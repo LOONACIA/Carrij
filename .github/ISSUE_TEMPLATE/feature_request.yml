@@ -1,0 +1,30 @@
+name: 기능 제안 / Feature request
+description: 새 기능이나 바꾸면 좋을 점 / Suggest a new feature or an improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: 한국어나 영어로 써 주세요. / Please write in Korean or English.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 어떤 불편이 있나요? / What problem are you trying to solve?
+      description: 언제, 무엇을 하려다 막히는지 / When it happens and what gets in the way
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 어떻게 되면 좋을까요? / What would you like to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 지금은 어떻게 하고 있나요? / What do you do today instead?
+      description: 대신 쓰는 방법이나 다른 앱 / Workarounds or other apps you use
+    validations:
+      required: false

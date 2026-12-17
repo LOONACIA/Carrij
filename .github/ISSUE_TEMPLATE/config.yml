@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: README
+    url: https://github.com/LOONACIA/voxt#readme
+    about: 설치·원격 모드·사용법 / Install, remote mode, and usage

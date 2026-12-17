@@ -1,0 +1,48 @@
+# v* 태그를 push하면 릴리스 파일을 만들어 초안(draft) 릴리스에 올린다. 공개는 GitHub에서 초안을 확인하고 직접 한다.
+# Pushing a v* tag builds the release files and uploads them to a draft release. Publish the draft on GitHub after checking it.
+#   1. 앱·서버 csproj의 <Version>을 올리고 커밋 / Bump <Version> in the app and server csproj files and commit
+#   2. git tag v0.2.0 && git push origin v0.2.0
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test
+        run: dotnet test -c Release
+
+      # 태그와 csproj 버전이 다르면 release.ps1이 멈춘다 / release.ps1 stops if the tag and csproj versions differ
+      - name: Build release files
+        shell: pwsh
+        run: ./tools/release.ps1 -Version ("${{ github.ref_name }}".TrimStart('v'))
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $files = Get-ChildItem out/release/dist -File | ForEach-Object FullName
+          gh release create $tag @files --draft --verify-tag --title "voxt $($tag.TrimStart('v'))" --generate-notes
