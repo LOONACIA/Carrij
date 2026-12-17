@@ -12,7 +12,7 @@ public sealed record VoxtPlatform(
     Func<int, bool>? IsKeyPhysicallyDown, Version? AppVersion, TimeProvider? Time = null,
     PlatformConventions? Conventions = null,
     Func<IReadOnlyList<HotkeyPermission>>? MissingHotkeyPermissions = null,
-    Func<bool>? HotkeyPermissionsStale = null, Action? RestartApp = null);
+    Func<bool>? HotkeyPermissionsStale = null, Action? RestartApp = null, IFirewall? Firewall = null);
 
 /// <summary>설정을 읽고 받아쓰기 서비스를 구성해 서버와 단축키, 업데이트 확인을 관리한다.</summary>
 public sealed class VoxtApp : IDisposable
@@ -73,7 +73,7 @@ public sealed class VoxtApp : IDisposable
         _machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs, Platform.IsKeyPhysicallyDown);
         Dictation = new DictationService(Settings, _machine, hotkey, _server, discovery, _client,
             Platform.Recorder, Platform.Microphones, Platform.Output, Platform.Overlay, Platform.Tray,
-            Platform.Dispatcher, Platform.Time, platform.Conventions);
+            Platform.Dispatcher, Platform.Time, platform.Conventions, platform.Firewall);
         Updater = new Updater(Platform.Dispatcher, Platform.AppVersion);
         Updater.Changed += OnUpdateChanged;
     }
@@ -85,6 +85,7 @@ public sealed class VoxtApp : IDisposable
 
         _server.StatusChanged += status => Platform.Dispatcher.Post(() => Dictation.OnServerStatus(status));
         _server.ExternalAddressChanged += url => Platform.Dispatcher.Post(() => Dictation.OnExternalAddressChanged(url));
+        _server.UpdateRequested += name => Platform.Dispatcher.Post(() => OnServerUpdateRequested(name));
         // 처음 실행에 이 PC에 모델이 없으면 받기 전에 묻는다: 원격 서버를 쓸 사람이 모르는 사이 수 GB를 받지 않게 (설계 §7.2).
         // 서버를 띄우지 않고 설정 창에서 "이 PC에 받기 / voxt 서버에 연결"를 고르게 한다
         if (IsFirstRun && string.IsNullOrWhiteSpace(settings.Server.Url))
@@ -174,6 +175,23 @@ public sealed class VoxtApp : IDisposable
     {
         Hook?.Reinstall();
         Platform.Dispatcher.Post(() => Dictation.OnResumeOrUnlock());
+    }
+
+    /// <summary>
+    /// 공유하는 서버에 다른 PC가 업데이트를 부탁했다: 알리기만 하고 새 버전을 확인한다 (설계 §6.7).
+    /// 실제 업데이트는 이 PC에서 누를 때 (이 PC를 쓰는 사람이 모르는 사이 앱이 다시 시작하지 않게).
+    /// </summary>
+    private async void OnServerUpdateRequested(string name)
+    {
+        Platform.Tray.ShowNotice($"{name}에서 서버 업데이트를 요청했습니다",
+            Updater.Phase == UpdatePhase.Unavailable
+                ? "설치 파일로 설치하지 않은 voxt라 여기서 업데이트할 수 없습니다."
+                : "눌러서 설정 창을 열고 '업데이트'를 누르면 voxt와 서버가 함께 새 버전으로 바뀝니다.");
+        if (Updater.Phase is UpdatePhase.Idle or UpdatePhase.UpToDate or UpdatePhase.Failed)
+        {
+            _notifiedVersion = null; // 확인해서 새 버전이 있으면 그 알림도 한 번 더
+            await Updater.CheckAsync();
+        }
     }
 
     private void OnUpdateChanged()

@@ -1,0 +1,229 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Voxt.Server;
+
+namespace Voxt.Presentation;
+
+public sealed record SharedDeviceItem(string Name, string Description, bool Confirming, IRelayCommand RemoveCommand)
+{
+    public string ButtonText => Confirming ? "정말 끊기" : "끊기";
+    public string AutomationName => $"{Name} 연결 끊기";
+}
+
+/// <summary>
+/// "같은 네트워크에 공유" (설계 §6.7 "Windows PC가 서버를 공유"): 이 PC의 서버를 다른 PC에도 나눠 주고,
+/// 다른 PC를 연결할 6자리 코드와 연결한 PC 목록을 보인다. 코드를 보이는 동안 3초마다 목록을 다시 읽어 새로 연결된 PC를 알린다.
+/// </summary>
+public sealed partial class ShareViewModel : ObservableObject, IDisposable
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
+
+    private readonly SettingsService _settings;
+    private readonly DictationService _dictation;
+    private readonly IUiDispatcher _dispatcher;
+    private readonly TimeProvider _time;
+    private readonly Func<bool> _wantRemote;
+    private ITimer? _poll;
+    private PairingCode? _code;
+    private HashSet<string>? _knownDevices;
+    private string? _confirmRemove;
+    private bool _changing;
+
+    public ShareViewModel(SettingsService settings, DictationService dictation, IUiDispatcher dispatcher, TimeProvider time, Func<bool> wantRemote)
+    {
+        _settings = settings;
+        _dictation = dictation;
+        _dispatcher = dispatcher;
+        _time = time;
+        _wantRemote = wantRemote;
+    }
+
+    private ServerSettings Server => _settings.Current.Server;
+    public static string ComputerName => Environment.MachineName;
+
+    [ObservableProperty] private bool _visible;
+    [ObservableProperty] private bool _rowEnabled;
+    [ObservableProperty] private string _description = "";
+    [ObservableProperty] private bool _isExpanded;
+    [ObservableProperty] private bool _canExpand;
+    [ObservableProperty] private string _codeText = "";
+    [ObservableProperty] private string _codeName = "";
+    [ObservableProperty] private bool _codeVisible;
+    [ObservableProperty] private string _codeDescription = "";
+    [ObservableProperty] private Hint _hint = Hint.Empty;
+    [ObservableProperty] private string _devicesDescription = "";
+    public ObservableCollection<SharedDeviceItem> Devices { get; } = [];
+
+    private bool _isOn;
+    /// <summary>켜고 끄기. 바꾸는 동안(관리자 확인) 체크는 실제 설정을 따라 되돌아갈 수 있다.</summary>
+    public bool IsOn
+    {
+        get => _isOn;
+        set
+        {
+            if (!SetProperty(ref _isOn, value) || _changing || value == Server.Share) return;
+            _ = ChangeAsync(value);
+        }
+    }
+
+    private async Task ChangeAsync(bool on)
+    {
+        _changing = true;
+        RowEnabled = false;
+        Hint = on ? new Hint("관리자 확인 창에서 '예'를 누르면 방화벽을 열고 공유합니다", HintTone.Normal) : Hint.Empty;
+        bool ok;
+        try
+        {
+            ok = await _dictation.SetShareAsync(on);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"공유를 바꾸지 못함: {ex.Message}");
+            ok = false;
+        }
+        _changing = false;
+        Hint = ok ? Hint.Empty
+            : on ? new Hint("방화벽을 열지 못해 공유하지 않았습니다 (관리자 확인을 취소함)", HintTone.Warning)
+            : Hint.Empty;
+        if (!ok || !on) StopCode();
+        Refresh();
+        if (ok && on)
+        {
+            IsExpanded = true;
+            await LoadDevicesAsync();
+        }
+    }
+
+    public void Refresh()
+    {
+        bool remote = _dictation.IsRemote || _wantRemote();
+        Visible = _dictation.CanShare;
+        // 원격 서버를 쓰거나 고르지 않았으면 나눠 줄 이 PC의 서버가 없다 (흐리게 하고 이유를 적는다)
+        bool local = !remote && Server.RunLocal;
+        RowEnabled = local && !_changing;
+        if (!_changing) SetProperty(ref _isOn, Server.Share, nameof(IsOn));
+        bool sharing = local && Server.Share;
+        CanExpand = sharing;
+        if (!sharing) IsExpanded = false;
+        Description = !local
+            ? $"{_dictation.Conventions.ThisDevice}에서 서버를 실행할 때만 공유할 수 있습니다"
+            : !Server.Share
+                ? $"같은 네트워크의 다른 PC도 {_dictation.Conventions.ThisDevice}의 서버로 받아씁니다. 켤 때 방화벽 때문에 관리자 확인을 한 번 묻습니다"
+                : $"다른 PC의 voxt에서 '원격 서버 → 찾기'에서 '{ComputerName}' 서버를 고르세요{(Devices.Count > 0 ? $" · 연결한 PC {Devices.Count}대" : "")}";
+    }
+
+    partial void OnIsExpandedChanged(bool value)
+    {
+        if (value) _ = LoadDevicesAsync();
+        else StopCode();
+    }
+
+    /// <summary>"PC 연결": 코드를 열고 5분 동안 보인다.</summary>
+    [RelayCommand]
+    private async Task ShowCodeAsync()
+    {
+        try
+        {
+            _code = await ServerHost.OpenPairingAsync(Server);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"연결 코드를 열지 못함: {ex.Message}");
+            Hint = new Hint($"코드를 만들지 못했습니다: {ex.Message}", HintTone.Error);
+            return;
+        }
+        Hint = Hint.Empty;
+        _knownDevices = [.. Devices.Select(d => d.Name)];
+        var c = _code.Code;
+        CodeText = $"{c[..3]} {c[3..]}";
+        CodeName = $"연결 코드 {string.Join(' ', c.ToCharArray())}";
+        CodeVisible = true;
+        RenderCodeDescription();
+        _poll?.Dispose();
+        _poll = _time.CreateTimer(_ => _dispatcher.Post(() => _ = PollAsync()), null, PollInterval, PollInterval);
+    }
+
+    private void RenderCodeDescription()
+    {
+        if (_code is null) return;
+        var left = _code.Expires - _time.GetUtcNow();
+        CodeDescription = $"다른 PC에서 '원격 서버 → 찾기 → {ComputerName} → 연결'을 누르고 이 숫자를 입력하세요 · {Math.Max(0, (int)Math.Ceiling(left.TotalMinutes))}분 남음";
+    }
+
+    private async Task PollAsync()
+    {
+        if (_code is null) return;
+        if (_time.GetUtcNow() >= _code.Expires)
+        {
+            StopCode();
+            Hint = new Hint("코드가 만료됐습니다 · 'PC 연결'을 다시 누르세요", HintTone.Normal);
+            return;
+        }
+        RenderCodeDescription();
+        await LoadDevicesAsync();
+        var added = Devices.Select(d => d.Name).Where(n => _knownDevices?.Contains(n) == false).ToList();
+        if (added.Count > 0)
+        {
+            StopCode(); // 코드는 한 번만 쓰인다
+            Hint = new Hint($"연결됨: {string.Join(", ", added)}", HintTone.Normal);
+        }
+    }
+
+    private void StopCode()
+    {
+        _poll?.Dispose();
+        _poll = null;
+        _code = null;
+        CodeVisible = false;
+    }
+
+    private async Task LoadDevicesAsync()
+    {
+        IReadOnlyList<PairedDevice> devices;
+        try
+        {
+            devices = await ServerHost.ListPairedAsync(Server);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"연결한 PC 목록을 읽지 못함: {ex.Message}");
+            DevicesDescription = "연결한 PC를 확인하지 못했습니다";
+            return;
+        }
+        Devices.Clear();
+        foreach (var d in devices.OrderBy(d => d.Name, StringComparer.CurrentCulture))
+        {
+            bool confirming = _confirmRemove == d.Id;
+            Devices.Add(new SharedDeviceItem(d.Name,
+                d.LastSeen is { } seen ? $"마지막 사용 {seen.ToLocalTime():yyyy-MM-dd HH:mm}" : "아직 쓰지 않음",
+                confirming, new AsyncRelayCommand(() => RemoveAsync(d))));
+        }
+        DevicesDescription = devices.Count == 0 ? "아직 연결한 PC가 없습니다" : $"연결한 PC {devices.Count}대";
+        Refresh();
+    }
+
+    private async Task RemoveAsync(PairedDevice device)
+    {
+        if (_confirmRemove != device.Id)
+        {
+            _confirmRemove = device.Id; // 한 번 더 눌러야 끊는다
+            await LoadDevicesAsync();
+            return;
+        }
+        _confirmRemove = null;
+        try
+        {
+            await ServerHost.RemovePairedAsync(Server, device.Id);
+            Log.Info($"공유하는 서버에서 PC 연결을 끊음: {device.Name}");
+            Hint = new Hint($"{device.Name}의 연결을 끊었습니다", HintTone.Normal);
+        }
+        catch (Exception ex)
+        {
+            Hint = new Hint($"끊지 못했습니다: {ex.Message}", HintTone.Error);
+        }
+        await LoadDevicesAsync();
+    }
+
+    public void Dispose() => StopCode();
+}

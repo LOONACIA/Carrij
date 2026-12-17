@@ -10,6 +10,10 @@ public sealed record DiscoveredServer(string Instance, string Name, string? Id, 
     string? Model, string? Version)
 {
     public bool IsLocal { get; init; }
+
+    /// <summary>voxt 앱이 공유하는 서버 (TXT <c>host=app</c>, 설계 §6.7). 페어링 코드는 그 PC의 설정 창에 보인다.</summary>
+    public bool HostedByApp { get; init; }
+
     public Uri BaseUri => new($"http://{Address}:{Port}/");
 }
 
@@ -190,8 +194,13 @@ public sealed class ServerDiscovery(IServerBrowser browser)
         info.Properties.TryGetValue("id", out var id);
         info.Properties.TryGetValue("model", out var model);
         info.Properties.TryGetValue("v", out var version);
+        info.Properties.TryGetValue("host", out var host);
         return new DiscoveredServer(instance, InstanceLabel(instance), NullIfEmpty(id), address, info.Port,
-            NullIfEmpty(model), NullIfEmpty(version)) { IsLocal = IsLocalServer(info.Addresses, local ?? []) };
+            NullIfEmpty(model), NullIfEmpty(version))
+        {
+            IsLocal = IsLocalServer(info.Addresses, local ?? []),
+            HostedByApp = string.Equals(host, "app", StringComparison.Ordinal),
+        };
     }
 
     /// <summary>

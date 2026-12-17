@@ -9,11 +9,18 @@ public enum ServerState { Starting, Loading, Ready, Error, Off }
 /// <param name="Downloading">이 PC의 서버가 모델 파일을 받는 중 ("그만 받기"를 보일 때).</param>
 /// <param name="Revoked">원격 서버가 이 PC의 토큰을 받지 않는다 (서버에서 연결을 해제함): 다시 페어링해야 한다.</param>
 /// <param name="Version">원격 서버의 버전 (<c>/health</c>의 <c>version</c>). 이 PC의 서버나 버전을 보내지 않는 옛 서버면 null.</param>
+/// <param name="UpdateMode">원격 서버를 어떻게 업데이트하는지 (<c>/health</c>의 <c>update</c>). 옛 서버면 null.</param>
 public sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null, bool Downloading = false,
-    bool Revoked = false, string? Version = null);
+    bool Revoked = false, string? Version = null, string? UpdateMode = null);
 
 /// <summary>이 PC에 모델을 다 받아 두었는지와 더 받을 바이트 (<c>voxt-server model-status</c>).</summary>
 /// <param name="Installed">이 PC에 받아 둔(받다 만 것 포함) 모델과 크기. 옛 서버 실행 파일은 알려 주지 않아 빈 목록.</param>
+/// <summary>공유하는 서버에 다른 PC를 연결할 코드.</summary>
+public sealed record PairingCode(string Code, DateTimeOffset Expires);
+
+/// <summary>공유하는 서버에 페어링한 PC.</summary>
+public sealed record PairedDevice(string Id, string Name, DateTimeOffset? LastSeen);
+
 public sealed record LocalModelStatus(string Model, bool Ready, long DownloadBytes, IReadOnlyList<InstalledModel> Installed);
 
 /// <summary>
@@ -50,6 +57,12 @@ public sealed partial class ServerHost : IDisposable
 
     /// <summary>상태가 바뀔 때. 스레드 풀에서 불린다.</summary>
     public event Action<ServerStatus>? StatusChanged;
+
+    /// <summary>공유하는 서버에 다른 PC가 업데이트를 부탁했을 때 (그 PC의 이름). 스레드 풀에서 불린다.</summary>
+    public event Action<string>? UpdateRequested;
+
+    /// <summary>다른 PC에서 쓰는 원격 서버 포트 (공유할 때 고정, 방화벽 규칙도 이 포트).</summary>
+    public const int SharePort = ServerDiscovery.DefaultPort;
 
     /// <summary>페어링한 원격 서버를 새 주소에서 찾았을 때 (설정에 저장하라고). 스레드 풀에서 불린다.</summary>
     public event Action<string>? ExternalAddressChanged;
@@ -140,6 +153,8 @@ public sealed partial class ServerHost : IDisposable
         var portTcs = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var args = new List<string> { "--model", _settings.Model, "--device", _settings.Device };
         if (_settings.Threads is int threads) args.AddRange(["--threads", threads.ToString()]);
+        // 공유: 다른 PC가 찾고 페어링하는 원격 서버로. 이 PC는 실행별 토큰으로 그대로 붙는다 (설계 §6.7)
+        if (_settings.Share) args.AddRange(["--remote", "--hosted", "--port", SharePort.ToString()]);
         var env = new Dictionary<string, string> { ["VOXT_TOKEN"] = token };
 
         SetStatus(ct, new ServerStatus(ServerState.Starting, "서버 시작 중"));
@@ -153,6 +168,11 @@ public sealed partial class ServerHost : IDisposable
                 {
                     var m = ListeningLine().Match(line);
                     if (m.Success) portTcs.TrySetResult(int.Parse(m.Groups[1].Value));
+                    else if (UpdateRequestLine().Match(line) is { Success: true } u)
+                    {
+                        Log.Info($"다른 PC가 서버 업데이트를 요청함: {u.Groups[1].Value}");
+                        UpdateRequested?.Invoke(u.Groups[1].Value.Trim());
+                    }
                     else Log.Server(line);
                 },
                 onStderr: line =>
@@ -286,7 +306,7 @@ public sealed partial class ServerHost : IDisposable
                     _ => new ServerStatus(ServerState.Loading, health.Download is { Total: > 0 } d
                         ? $"원격 서버 모델 받는 중 ({d.Done / 1e9:0.0}/{d.Total / 1e9:0.0}GB)"
                         : "원격 서버 모델 로딩 중"),
-                } with { Version = health.Version };
+                } with { Version = health.Version, UpdateMode = health.Update };
                 if (status != Status) SetStatus(ct, status);
                 failures = 0;
             }
@@ -408,6 +428,60 @@ public sealed partial class ServerHost : IDisposable
         var bundled = Path.Combine(AppContext.BaseDirectory, "server", ServerExeName);
         return File.Exists(bundled) ? bundled : null;
     }
+
+    // ---------------- 공유하는 서버의 페어링 (서버 실행 파일의 pair 명령, 설계 §6.7) ----------------
+
+    /// <summary>다른 PC를 연결할 코드를 연다 (5분). 서버가 꺼져 있어도 상태 폴더에 쓴다.</summary>
+    public static async Task<PairingCode> OpenPairingAsync(ServerSettings settings, CancellationToken ct = default)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(await RunServerCommandAsync(settings, ["pair", "--open", "--json"], ct));
+        var root = doc.RootElement;
+        return new PairingCode(root.GetProperty("code").GetString()!, DateTimeOffset.FromUnixTimeSeconds(root.GetProperty("expires").GetInt64()));
+    }
+
+    /// <summary>이 PC의 서버에 페어링한 PC 목록.</summary>
+    public static async Task<IReadOnlyList<PairedDevice>> ListPairedAsync(ServerSettings settings, CancellationToken ct = default)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(await RunServerCommandAsync(settings, ["pair", "--list", "--json"], ct));
+        return [.. doc.RootElement.GetProperty("devices").EnumerateArray().Select(d => new PairedDevice(
+            d.GetProperty("id").GetString()!, d.GetProperty("name").GetString() ?? "?",
+            d.TryGetProperty("last_seen", out var seen) && seen.TryGetDouble(out var s) ? DateTimeOffset.FromUnixTimeMilliseconds((long)(s * 1000)) : null))];
+    }
+
+    /// <summary>이 PC의 서버에서 그 PC의 연결을 끊는다 (서버가 곧바로 그 토큰을 받지 않는다).</summary>
+    public static Task RemovePairedAsync(ServerSettings settings, string deviceId, CancellationToken ct = default) =>
+        RunServerCommandAsync(settings, ["pair", "--remove", deviceId], ct);
+
+    /// <summary>원격 서버로 띄울 때 처음 쓸 모델 (상태 폴더의 server.json, --model보다 앞선다).</summary>
+    public static Task SetSharedModelAsync(ServerSettings settings, string model, CancellationToken ct = default) =>
+        RunServerCommandAsync(settings, ["set-model", model], ct);
+
+    private static async Task<string> RunServerCommandAsync(ServerSettings settings, string[] args, CancellationToken ct)
+    {
+        var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException("서버 실행 파일을 찾지 못했습니다.");
+        var info = new System.Diagnostics.ProcessStartInfo(exe)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+        };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        using var p = System.Diagnostics.Process.Start(info)!;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        var output = p.StandardOutput.ReadToEndAsync(timeout.Token);
+        var error = await p.StandardError.ReadToEndAsync(timeout.Token);
+        await p.WaitForExitAsync(timeout.Token);
+        if (p.ExitCode != 0)
+            throw new IOException(string.IsNullOrWhiteSpace(error) ? $"서버 명령이 실패했습니다 (코드 {p.ExitCode})" : error.Trim());
+        return await output;
+    }
+
+    [GeneratedRegex(@"^VOXT_UPDATE_REQUESTED name=(.*)$")]
+    private static partial Regex UpdateRequestLine();
 
     [GeneratedRegex(@"^VOXT_LISTENING port=(\d+)\s*$")]
     private static partial Regex ListeningLine();

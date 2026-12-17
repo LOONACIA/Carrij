@@ -20,6 +20,7 @@ public sealed class SettingsViewModel : IDisposable
     public InstalledModelsViewModel InstalledModels { get; }
     public UpdateViewModel Update { get; }
     public ServerUpdateViewModel ServerUpdate { get; }
+    public ShareViewModel Share { get; }
     public BehaviorViewModel Behavior { get; }
     public AdvancedViewModel Advanced { get; }
 
@@ -49,6 +50,7 @@ public sealed class SettingsViewModel : IDisposable
         InstalledModels = new(settings, dictation);
         InstalledModels.Deleted += OnModelDeleted;
         Update = new(updater, applyUpdate, checkUpdate, fallbackVersion);
+        Share = new(settings, dictation, dispatcher, time ?? TimeProvider.System, () => Server.WantRemote);
         ServerUpdate = new(dictation, clipboard, dispatcher, time ?? TimeProvider.System, updater?.CurrentVersion ?? fallbackVersion);
         Behavior = new(settings, dictation, autostart, overlay, dispatcher, conventions);
         Advanced = new(dictation, shell, paths);
@@ -94,6 +96,7 @@ public sealed class SettingsViewModel : IDisposable
     {
         Transcription.Refresh();
         Server.Refresh();
+        Share.Refresh();
         ServerUpdate.Refresh();
     }
 
@@ -104,6 +107,7 @@ public sealed class SettingsViewModel : IDisposable
         _settings.Changed -= OnSettingsChanged;
         InstalledModels.Deleted -= OnModelDeleted;
         Server.Dispose();
+        Share.Dispose();
         Microphone.Dispose();
         Hotkey.Dispose();
     }

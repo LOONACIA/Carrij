@@ -11,7 +11,7 @@ namespace Voxt.Presentation;
 public sealed partial class ServerUpdateViewModel(DictationService dictation, IClipboard clipboard, IUiDispatcher dispatcher,
     TimeProvider time, string appVersion) : ObservableObject
 {
-    private enum Phase { Idle, Updating, NeedsCommand, Copied, Failed, Dismissed }
+    private enum Phase { Idle, Updating, NeedsCommand, Copied, Manual, Notified, Failed, Dismissed }
 
     /// <summary>다시 시작한 서버가 새 버전으로 붙기를 이만큼 기다린다.</summary>
     private static readonly TimeSpan ReconnectWait = TimeSpan.FromMinutes(3);
@@ -24,6 +24,7 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
     [ObservableProperty] private string _noticeText = "";
     [ObservableProperty] private string _buttonText = "";
     [ObservableProperty] private bool _buttonEnabled;
+    [ObservableProperty] private bool _buttonVisible = true;
 
     public void Refresh()
     {
@@ -33,6 +34,9 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
         if (!dictation.IsRemote) _phase = Phase.Idle;
         else if (_phase == Phase.Updating) { if (server is not null && !older) _phase = Phase.Idle; }
         else if (!older) _phase = Phase.Idle;
+        // 서버가 알려 준 방법 (설계 §6.7): 손으로 띄운 서버는 서버 컴퓨터에서, 앱이 공유하는 서버는 그 PC에 알리기만
+        var mode = dictation.RemoteServerUpdateMode;
+        if (_phase == Phase.Idle && mode == "manual") _phase = Phase.Manual;
 
         NoticeVisible = _phase == Phase.Updating || older && _phase != Phase.Dismissed;
         string versions = server is null ? "" : $" (서버 {ServerVersion.Display(server)} · 이 앱 {ServerVersion.Display(appVersion)})";
@@ -41,11 +45,14 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
             Phase.Updating => "서버를 업데이트하는 중 · 끝나면 다시 연결합니다",
             Phase.NeedsCommand => "앱에서 업데이트할 수 없는 서버입니다 · 명령을 복사해 Mac 터미널에서 실행하세요",
             Phase.Copied => "명령을 복사했습니다 · Mac 터미널에 붙여 넣으면 서버를 업데이트합니다",
+            Phase.Manual => $"서버에 새 버전이 있습니다{versions} · 서버 컴퓨터에서 업데이트하세요",
+            Phase.Notified => "서버 PC에 알렸습니다 · 그 PC에서 voxt를 업데이트하면 서버도 함께 바뀝니다",
             Phase.Failed => $"{_error} · 다시 눌러 보세요",
             _ => $"서버에 새 버전이 있습니다{versions}",
         };
-        ButtonText = _phase is Phase.NeedsCommand or Phase.Copied ? "명령 복사" : "서버 업데이트";
+        ButtonText = _phase is Phase.NeedsCommand or Phase.Copied ? "명령 복사" : mode == "app" ? "서버 PC에 알리기" : "서버 업데이트";
         ButtonEnabled = _phase != Phase.Updating;
+        ButtonVisible = _phase is not (Phase.Manual or Phase.Notified);
     }
 
     [RelayCommand]
@@ -68,6 +75,8 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
             {
                 ServerUpdateResult.Updating => Phase.Updating,
                 ServerUpdateResult.NeedsCommand => Phase.NeedsCommand,
+                ServerUpdateResult.Manual => Phase.Manual,
+                ServerUpdateResult.Notified => Phase.Notified,
                 // 최신 릴리스가 서버보다 새것이 아니다 (앱이 시험판이거나 릴리스 전): 더 할 것이 없어 알림을 닫는다
                 _ => Phase.Dismissed,
             };
@@ -95,7 +104,7 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
         dispatcher.Post(() =>
         {
             if (attempt != _attempt || _phase != Phase.Updating) return;
-            _phase = Fail("서버가 새 버전으로 다시 연결되지 않았습니다. Mac에서 서버가 켜져 있는지 확인하세요");
+            _phase = Fail("서버가 새 버전으로 다시 연결되지 않았습니다. 서버 컴퓨터에서 서버가 켜져 있는지 확인하세요");
             Refresh();
         });
     }

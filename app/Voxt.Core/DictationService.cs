@@ -26,6 +26,7 @@ public sealed class DictationService : IDisposable
     private readonly ITrayStatus _tray;
     private readonly IUiDispatcher _dispatcher;
     private readonly PlatformConventions _conventions;
+    private readonly IFirewall? _firewall;
     private readonly TimeProvider _time;
     private readonly ITimer _tick;
     private static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(200);
@@ -41,8 +42,9 @@ public sealed class DictationService : IDisposable
     public DictationService(SettingsService settingsService, HotkeyStateMachine machine, Hotkey hotkey, ServerHost server,
         ServerDiscovery discovery, TranscriptionClient client, IAudioRecorder recorder, IMicrophones microphones, ITextOutput output,
         IOverlay overlay, ITrayStatus tray, IUiDispatcher dispatcher, TimeProvider? time = null,
-        PlatformConventions? conventions = null)
+        PlatformConventions? conventions = null, IFirewall? firewall = null)
     {
+        _firewall = firewall;
         _settingsService = settingsService;
         _settings = settingsService.Current;
         _machine = machine;
@@ -333,6 +335,7 @@ public sealed class DictationService : IDisposable
 
     private ServerEndpoint? RemoteEndpoint()
     {
+        if (IsSharing) return _server.Endpoint; // 공유하는 이 PC의 서버도 모델은 서버가 정한다 (설계 §6.7)
         if (!IsRemote) return null;
         if (_server.Endpoint is { } current) return current;
         return ServerDiscovery.ParseAddress(_settings.Server.Url!) is { } uri ? new ServerEndpoint(uri, _settings.Server.Token) : null;
@@ -555,6 +558,13 @@ public sealed class DictationService : IDisposable
 
     public void OnServerStatus(ServerStatus status)
     {
+        // 공유하는 동안 다른 PC가 바꾼 모델을 이 PC의 설정에도 옮겨 적는다: 공유를 꺼도 같은 모델로 뜨게 (설계 §6.7)
+        if (IsSharing && status.State == ServerState.Ready && DisplayNames.ModelAlias(status.Model) is { } alias
+            && !string.Equals(alias, _settings.Server.Model, StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Info($"공유하는 서버의 모델이 바뀜: {_settings.Server.Model} → {alias}");
+            _settingsService.Set(["server", "model"], alias, s => s.Server.Model = alias);
+        }
         UpdateServerIndicators(status);
         ServerStatusChanged?.Invoke();
     }
@@ -631,6 +641,9 @@ public sealed class DictationService : IDisposable
     /// <summary>연결한 원격 서버의 버전 (<c>/health</c>). 이 PC의 서버거나, 연결이 안 됐거나, 버전을 보내지 않는 옛 서버면 null.</summary>
     public string? RemoteServerVersion => IsRemote ? _server.Status.Version : null;
 
+    /// <summary>원격 서버를 어떻게 업데이트하는지: self, app, manual. 모르면(옛 서버) null.</summary>
+    public string? RemoteServerUpdateMode => IsRemote ? _server.Status.UpdateMode : null;
+
     /// <summary>원격 서버가 스스로 최신 릴리스로 업데이트하게 한다 (설계 §6.7). 다시 시작해 준비되면 다시 알린다.</summary>
     public async Task<ServerUpdateResult> UpdateRemoteServerAsync(CancellationToken ct)
     {
@@ -669,6 +682,55 @@ public sealed class DictationService : IDisposable
     /// <summary>설정 창에서 한 일이 왜 안 됐는지 오버레이로 잠깐 알린다.</summary>
     public void ShowInfo(string title, string detail) =>
         _overlay.ShowStatus(OverlayKind.Info, title, detail, TimeSpan.FromSeconds(2.5));
+
+    // ---------------- 이 PC의 서버를 공유 (설계 §6.7 "Windows PC가 서버를 공유") ----------------
+
+    /// <summary>이 운영체제에서 공유할 수 있는지 (방화벽을 열 수 있어야 한다: 지금은 Windows만).</summary>
+    public bool CanShare => _firewall is not null;
+
+    /// <summary>이 PC의 서버를 같은 네트워크에 나눠 주는 중인지 (켜 두었고, 이 PC에서 서버를 띄우는 중).</summary>
+    public bool IsSharing => !IsRemote && _settings.Server.RunLocal && _settings.Server.Share;
+
+    /// <summary>
+    /// 공유를 켜거나 끈다: 방화벽(관리자 확인), 서버가 처음 쓸 모델을 맞추고 서버를 다시 띄운다.
+    /// 켜다가 관리자 확인을 취소하면 켜지 않고 false. 끌 때 방화벽 규칙을 지우지 못해도 공유는 끈다.
+    /// </summary>
+    public async Task<bool> SetShareAsync(bool on)
+    {
+        if (_firewall is null || on == _settings.Server.Share) return on == _settings.Server.Share;
+        if (ServerLockReason() is { } reason)
+        {
+            ShowInfo("공유를 바꾸지 못함", reason);
+            return false;
+        }
+        if (on)
+        {
+            if (!await _firewall.AllowAsync(ServerHost.SharePort))
+            {
+                Log.Info("공유: 방화벽을 열지 못해 켜지 않음");
+                return false;
+            }
+            try
+            {
+                // 원격 서버는 상태 폴더의 모델을 --model보다 앞에 쓴다: 예전에 공유하며 고른 모델 대신 지금 모델로
+                await ServerHost.SetSharedModelAsync(_settings.Server, _settings.Server.Model);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"공유: 처음 쓸 모델을 정하지 못함: {ex.Message}");
+            }
+        }
+        Log.Info($"이 PC의 서버 공유 {(on ? "켬" : "끔")}");
+        _settingsService.Set(["server", "share"], on, s => s.Server.Share = on);
+        _settingsService.Flush();
+        if (_settings.Server.RunLocal && !IsRemote)
+        {
+            _readyAnnounced = false;
+            _server.Restart();
+        }
+        if (!on && !await _firewall.RemoveAsync(ServerHost.SharePort)) Log.Info("공유: 방화벽 규칙은 남겨 둠 (관리자 확인 취소)");
+        return true;
+    }
 
     /// <summary>원격 서버를 쓰는지. 이때 모델은 서버 쪽 설정을 따른다.</summary>
     public bool IsRemote => !string.IsNullOrWhiteSpace(_settings.Server.Url);

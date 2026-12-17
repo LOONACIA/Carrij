@@ -175,7 +175,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
             if (server.Model is { } model) parts.Add(model);
             parts.Add(server.Address.ToString());
             if (current) parts.Add(serverCard.ConnectionText());
-            Items.Add(Item(current, server.BaseUri, server.Name, server.Id, string.Join(" · ", parts)));
+            Items.Add(Item(current, server.BaseUri, server.Name, server.Id, string.Join(" · ", parts), server.HostedByApp));
         }
     }
 
@@ -185,7 +185,7 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
     /// 서버 줄의 단추. 지금 쓰는 서버는 "연결 끊기"(한 번 더 눌러 확인), 서버가 이 PC의 연결을 해제했으면 "다시 페어링".
     /// 그 밖에는 "연결": 기억한 토큰으로 먼저 붙어 본다.
     /// </summary>
-    private ServerItem Item(bool current, Uri baseUri, string name, string? serverId, string description)
+    private ServerItem Item(bool current, Uri baseUri, string name, string? serverId, string description, bool hostedByApp = false)
     {
         bool revoked = current && dictation.IsRevoked;
         bool confirming = current && !revoked && _confirmDisconnect;
@@ -194,8 +194,8 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
             confirming,
             new RelayCommand(() =>
             {
-                if (!current) ConnectTo(baseUri, name, serverId);
-                else if (revoked) serverCard.Pairing.BeginPairing(baseUri, name);
+                if (!current) ConnectTo(baseUri, name, serverId, hostedByApp);
+                else if (revoked) serverCard.Pairing.BeginPairing(baseUri, name, hostedByApp: hostedByApp);
                 else Disconnect();
             }));
     }
@@ -253,10 +253,10 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
     }
 
     /// <summary>목록이나 주소 칸에서 "연결": 기억해 둔 그 서버면 토큰으로 먼저 붙고, 처음이거나 연결이 해제됐을 때만 페어링한다.</summary>
-    private async void ConnectTo(Uri baseUri, string name, string? serverId)
+    private async void ConnectTo(Uri baseUri, string name, string? serverId, bool hostedByApp = false)
     {
         if (Remembers(baseUri, serverId) && await TryReconnectAsync(baseUri, name)) return;
-        serverCard.Pairing.BeginPairing(baseUri, name);
+        serverCard.Pairing.BeginPairing(baseUri, name, hostedByApp: hostedByApp);
     }
 
     private bool Remembers(Uri baseUri, string? serverId)

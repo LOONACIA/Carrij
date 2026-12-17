@@ -16,18 +16,24 @@ public sealed partial class PairingViewModel(ServerViewModel server, DictationSe
     [ObservableProperty] private bool _isPairing;
     [ObservableProperty] private bool _codeFocused;
     [ObservableProperty] private Hint _pairHint = Hint.Empty;
+    /// <summary>Mac 서버처럼 터미널에 붙여 넣을 명령이 있는지. voxt 앱이 공유하는 서버는 그 PC의 설정 창에 코드가 보인다.</summary>
+    [ObservableProperty] private bool _commandVisible = true;
+    [ObservableProperty] private string _codeLead = "";
 
     internal void Stop() => _pairCts?.Cancel();
 
-    internal void BeginPairing(Uri baseUri, string name, ServerInvite? preview = null)
+    internal void BeginPairing(Uri baseUri, string name, ServerInvite? preview = null, bool hostedByApp = false)
     {
         _pairCts?.Cancel();
         _pairTarget = (baseUri, name);
         PairTitle = $"{name}와 연결";
         PairPanelVisible = true;
         ShowPairHint("");
-        // 코드 대신 붙여 넣을 짧은 명령: 같은 비밀값을 이 서버에 계속 보내 본다 (찾기에 안 보이는 주소여도)
-        server.Invite.Show(preview ?? dictation.StartInvite(baseUri, name), server.Invite.InvitePanelVisible);
+        CommandVisible = !hostedByApp;
+        CodeLead = hostedByApp ? $"{name}의 voxt 설정 창 → '같은 네트워크에 공유' → 'PC 연결'이 보여 주는 숫자 6자리:" : "";
+        // 코드 대신 붙여 넣을 짧은 명령: 같은 비밀값을 이 서버에 계속 보내 본다 (찾기에 안 보이는 주소여도).
+        // 앱이 공유하는 서버에는 명령을 붙여 넣을 터미널이 없으므로 코드만
+        if (!hostedByApp) server.Invite.Show(preview ?? dictation.StartInvite(baseUri, name), server.Invite.InvitePanelVisible);
         Code = "";
         server.RequestFocus(FocusTarget.PairPanel);
     }

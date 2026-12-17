@@ -74,7 +74,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
 
     private void OnModelChanged(string value)
     {
-        if (dictation.IsRemote)
+        if (dictation.IsRemote || dictation.IsSharing)
         {
             SetRemoteModel(value);
             return;
@@ -121,7 +121,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
         // 원격 서버면 모델은 서버 쪽 설정을 따르므로, 이 PC의 선택지 대신 서버가 실제로 쓰는 모델을 보여 준다
         // "원격 서버"를 골라 페어링을 기다리는 동안도 같다: 실제로는 아직 이 PC의 모델이 돌지만, 여기서 바꾸면
         // 원격 서버의 모델을 바꾸는 것처럼 보이고 곧 쓰지 않을 로컬 서버만 다시 시작하므로 고르지 못하게 한다
-        bool remote = dictation.IsRemote;
+        bool remote = dictation.IsRemote || dictation.IsSharing; // 공유하는 동안도 모델은 서버가 정한다
         bool pending = !remote && server.WantRemote;
         // 원격 서버의 모델: 서버가 쓰는 모델을 고른 채로 보이고, 바꾸면 서버에 보낸다 (그 서버를 쓰는 모든 PC에 적용)
         var alias = remote ? dictation.ServerModelAlias : null;
@@ -147,6 +147,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
             Description = _modelNotice
                 ?? (pending ? "원격 서버에 연결되면 그 서버의 모델을 씁니다"
                     : _remoteModelRequested is not null ? $"서버가 {_remoteModelRequested}을 준비하는 중입니다 (처음이면 받는 동안 받아쓸 수 없음)"
+                    : dictation.IsSharing ? "공유하는 동안은 이 서버를 쓰는 모든 PC에 적용됩니다. 바꾸면 모델을 받아 다시 불러옵니다"
                     : "이 서버를 쓰는 모든 PC에 적용됩니다. 바꾸면 서버가 모델을 받아 다시 불러옵니다");
         }
         else

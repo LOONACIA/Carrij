@@ -37,6 +37,15 @@ public class ServerDiscoveryTests
     }
 
     [Fact]
+    public void Only_a_server_marked_host_app_is_hosted_by_an_app()
+    {
+        ServiceInstance Info(Dictionary<string, string> txt) => new("h.local", [IPAddress.Parse("192.168.0.20")], 8765,
+            new(txt, StringComparer.OrdinalIgnoreCase));
+        Assert.True(ServerDiscovery.ToServer("DESKTOP._voxt._tcp.local", Info(new() { ["id"] = "cd", ["host"] = "app" }))!.HostedByApp);
+        Assert.False(ServerDiscovery.ToServer("맥미니._voxt._tcp.local", Info(new() { ["id"] = "ab" }))!.HostedByApp); // 옛 서버·Mac 서버
+    }
+
+    [Fact]
     public void Instance_without_address_is_skipped()
     {
         var info = new ServiceInstance("h", [], 8765, []);

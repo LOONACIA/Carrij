@@ -59,7 +59,8 @@ public sealed class WinApp : Application
         _paster = new ClipboardPaster();
         var platform = new VoxtPlatform(_paths, dispatcher, _overlay, _tray,
             new AudioRecorder(), _microphones, _paster, new JobObjectLauncher(), new DnsSdBrowser(),
-            (m, a) => new KeyboardHook(m, a), KeyboardHook.IsPhysicallyDown, typeof(WinApp).Assembly.GetName().Version);
+            (m, a) => new KeyboardHook(m, a), KeyboardHook.IsPhysicallyDown, typeof(WinApp).Assembly.GetName().Version,
+            Firewall: new WindowsFirewall());
         _vox = new VoxtApp(platform);
         _autostart = new Autostart(Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "voxt.exe"));
 

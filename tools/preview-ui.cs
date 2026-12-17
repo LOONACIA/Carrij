@@ -3,7 +3,7 @@
 //   dotnet run tools/preview-ui.cs -- <출력 폴더> [--os mac|windows] [장면...]
 // --os 생략 시 현재 운영체제. 장면을 생략하면 전부 그린다.
 // controls 공용 컨트롤, local 이 PC, remote 원격, pending 연결 전, status 서버 상태,
-// choose 첫 실행, update 업데이트, server-update 원격 서버 업데이트, combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리,
+// choose 첫 실행, update 업데이트, server-update 원격 서버 업데이트, share 이 PC의 서버 공유(Windows), combo 서버 목록, caption 제목 단추(Windows만), a11y 자동화 트리,
 // permission 단축키 권한 없음(macOS 27.3 안내). permission-override: 오버라이드만 남음(다시 여는 안내 없음).
 // overlay 오버레이는 테마 구분 없이 overlay-<상태>.png
 // <장면>[-<단계>]-<Light|Dark>.png 및 a11y[-controls|-models|-servers|-pair].txt
@@ -39,7 +39,7 @@ using Voxt.Input;
 using Voxt.Output;
 using Voxt.Server;
 
-string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "server-update", "combo", "caption", "a11y", "overlay", "permission", "permission-override"];
+string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "server-update", "share", "combo", "caption", "a11y", "overlay", "permission", "permission-override"];
 var options = args.ToList();
 int index = options.IndexOf("--os");
 if (index >= 0)
@@ -144,6 +144,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
     var ports = new PreviewPorts(directory);
     var settings = SettingsStore.Load(ports.SettingsFile, out _);
     if (scene == "choose") settings.Server.RunLocal = false;
+    if (scene == "share") settings.Server.Share = true;
     if (scene is "remote" or "server-update")
     {
         settings.Server.Url = "http://192.168.0.10:8765";
@@ -162,7 +163,8 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
     var version = typeof(SettingsWindow).Assembly.GetName().Version;
     var updater = new Updater(ports, version);
     using var controller = new DictationService(service, machine, hotkey, server, discovery, client,
-        ports.Create(true), ports, ports, ports, ports, ports, conventions: conventions);
+        ports.Create(true), ports, ports, ports, ports, ports, conventions: conventions,
+        firewall: UiPlatform.IsMac ? null : new PreviewFirewall());
     var vm = new SettingsViewModel(service, controller, updater, ports, ports, ports, ports, ports,
         () => null, () => "미리보기에서는 단축키를 등록하지 않습니다",
         ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions,
@@ -330,6 +332,29 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                     vm.ServerUpdate.Refresh();
                     Snap(step.ToLowerInvariant());
                 }
+                break;
+            }
+            case "share":
+            {
+                // 이 PC의 서버를 공유: 연결 코드를 보이는 중, 연결한 PC 두 대 (서버 실행 파일 없이 값을 채운다)
+                SetServerStatus(new ServerStatus(ServerState.Ready, "준비됨", "CohereLabs/cohere-transcribe-2.0", "cpu"));
+                var share = vm.Share;
+                share.IsExpanded = true;
+                Settle();
+                share.Devices.Clear();
+                share.Devices.Add(new SharedDeviceItem("노트북", "마지막 사용 2026-12-17 21:40", false, new CommunityToolkit.Mvvm.Input.RelayCommand(() => { })));
+                share.Devices.Add(new SharedDeviceItem("거실 PC", "아직 쓰지 않음", true, new CommunityToolkit.Mvvm.Input.RelayCommand(() => { })));
+                share.DevicesDescription = "연결한 PC 2대";
+                share.CodeText = "482 917";
+                share.CodeName = "연결 코드 4 8 2 9 1 7";
+                share.CodeDescription = "다른 PC에서 '원격 서버 → 찾기 → DESKTOP → 연결'을 누르고 이 숫자를 입력하세요 · 5분 남음";
+                share.CodeVisible = true;
+                Snap("code");
+                // 상대 PC: 앱이 공유하는 서버에 연결할 때는 명령 대신 코드만
+                settings.Server.Share = false;
+                vm.Server.ServerKindIndex = 1;
+                vm.Server.Pairing.BeginPairing(new Uri("http://192.168.0.20:8765/"), "DESKTOP", hostedByApp: true);
+                Snap("pair");
                 break;
             }
             case "caption":
@@ -559,4 +584,10 @@ sealed class PreviewPorts(string directory) : IAppPaths, IUiDispatcher, IAutosta
     public IServerProcess Start(string exe, IReadOnlyList<string> args, string workingDirectory,
         IReadOnlyDictionary<string, string> extraEnvironment, Action<string> onStdout, Action<string> onStderr) =>
         throw new NotSupportedException();
+}
+
+sealed class PreviewFirewall : IFirewall
+{
+    public Task<bool> AllowAsync(int port) => Task.FromResult(true);
+    public Task<bool> RemoveAsync(int port) => Task.FromResult(true);
 }

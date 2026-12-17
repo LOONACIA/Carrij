@@ -8,8 +8,10 @@ namespace Voxt.Server;
 public sealed record ServerEndpoint(Uri BaseUri, string? Token);
 
 /// <param name="Version">서버 버전 (예: "0.1.0+abc123"). 아주 옛 서버는 보내지 않는다.</param>
+/// <param name="Update">이 서버를 어떻게 업데이트하는지: self(Mac 서비스), app(앱이 공유하는 서버), manual. 옛 서버는 보내지 않는다.</param>
 public sealed record ServerHealth(string Status, string? Model, string? Device, string? Error,
-    string? ServerId = null, string? ServerName = null, DownloadProgress? Download = null, string? Version = null);
+    string? ServerId = null, string? ServerName = null, DownloadProgress? Download = null, string? Version = null,
+    string? Update = null);
 
 /// <summary>원격 서버 업데이트를 부탁한 결과 (설계 §6.7 <c>POST /v1/update</c>).</summary>
 public enum ServerUpdateResult
@@ -18,8 +20,12 @@ public enum ServerUpdateResult
     Updating,
     /// <summary>최신 릴리스가 서버보다 새것이 아니다.</summary>
     Current,
-    /// <summary>앱에서 업데이트할 수 없다 (옛 서버 404, launchd 서비스가 아닌 서버 501): Mac에서 명령으로.</summary>
+    /// <summary>옛 서버(404)라 앱에서 업데이트할 수 없다: Mac에서 설치 명령으로.</summary>
     NeedsCommand,
+    /// <summary>손으로 띄운 서버(501): 서버 컴퓨터에서 업데이트해야 한다.</summary>
+    Manual,
+    /// <summary>앱이 공유하는 서버: 그 PC의 앱에 알렸다. 업데이트는 그 PC에서 누를 때.</summary>
+    Notified,
 }
 
 /// <summary>서버가 첫 실행에 모델 파일을 받는 중일 때 (바이트). 옛 서버는 보내지 않는다.</summary>
@@ -83,7 +89,7 @@ public sealed class TranscriptionClient : IDisposable
                 && dl.TryGetProperty("done", out var done) && done.TryGetInt64(out var dv)
                 && dl.TryGetProperty("total", out var total) && total.TryGetInt64(out var tv)
                 ? new DownloadProgress(dv, tv) : null,
-            Str(root, "version"));
+            Str(root, "version"), Str(root, "update"));
     }
 
     /// <summary>
@@ -101,10 +107,12 @@ public sealed class TranscriptionClient : IDisposable
         cts.CancelAfter(TimeSpan.FromMinutes(10));
         using var response = await _http.SendAsync(request, cts.Token);
         var text = await response.Content.ReadAsStringAsync(cts.Token);
-        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed or HttpStatusCode.NotImplemented)
-            return ServerUpdateResult.NeedsCommand;
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return ServerUpdateResult.NeedsCommand;
+        if (response.StatusCode == HttpStatusCode.NotImplemented) return ServerUpdateResult.Manual;
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
-        return response.StatusCode == HttpStatusCode.Accepted ? ServerUpdateResult.Updating : ServerUpdateResult.Current;
+        if (response.StatusCode != HttpStatusCode.Accepted) return ServerUpdateResult.Current;
+        using var doc = JsonDocument.Parse(text);
+        return Str(doc.RootElement, "status") == "notified" ? ServerUpdateResult.Notified : ServerUpdateResult.Updating;
     }
 
     /// <summary>원격 서버에 페어링 코드를 보내 이 기기 전용 토큰을 받는다 (설계 §6.7).</summary>

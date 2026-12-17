@@ -86,6 +86,12 @@ public sealed class ServerSettings
     /// </summary>
     public RememberedServer? Remembered { get; set; }
 
+    /// <summary>
+    /// 이 PC에서 띄우는 서버를 같은 네트워크의 다른 PC에도 나눠 줄지 (설계 §6.7 "Windows PC가 서버를 공유").
+    /// 켜면 서버를 원격 서버(8765 포트, mDNS 알림, 페어링)로 띄운다. 원격 서버를 쓰는 동안은 뜻이 없다.
+    /// </summary>
+    public bool Share { get; set; }
+
     /// <summary>서버 실행 파일(voxt-server.exe)이 있는 폴더. 비우면 voxt.exe 옆 server 폴더.</summary>
     public string? Directory { get; set; }
 
