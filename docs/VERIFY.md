@@ -303,13 +303,15 @@ Mac 서버를 사용자 서비스로 (sudo 없이, 2026-12-16):
 - [x] Windows: 미리보기 모든 장면을 정리 전 캡처와 픽셀 비교. 53장은 같음. `pending` 6장만 달랐는데, 정리 전 코드로 같은 때 다시 찍으면 정리 후와 같음 (같은 네트워크에서 서버를 찾았는지와 매번 새로 만드는 토큰만 다름). `pending-invite`·`pending-pair`는 눈으로도 봄
 - [x] Windows: 미리보기 `a11y.txt`가 정리 전과 같음. 처음에는 키캡이 `Keycap { Text = Ctrl, ... }`으로, 음량 눈금 48개가 목록 항목으로 읽혀 `PlainItems`를 고침 (UI.md "코드")
 - [x] Windows: 서버 목록·페어링 코드 칸·받은 모델도 목록으로 읽히지 않음 (미리보기 `a11y`가 펼친 상태도 덤프하게 함). 고치기 전 `PlainItems`로 돌리면 네 곳 모두 `ServerItem { Name = … }` 같은 목록 항목으로 나옴. 코드 칸의 빈 글자 6개는 정리 전에도 같음
-- [ ] 직접: 실제 voxt로 받아쓰기, 설정 창의 칸을 하나씩 바꾸기(마이크 고르기·테스트, 단축키 바꾸기와 Esc, 모델·언어·방식, 세부 조정 − +, 자동 실행), 원격 서버 연결·끊기, 페어링 코드 칸에 "123 456" 붙여 넣기, 스크린리더 알림, "명령 복사"를 누르면 설치 명령 칸이 바로 열림
+- [x] 직접: 실제 voxt로 받아쓰기, 설정 창의 칸을 하나씩 바꾸기(마이크 고르기·테스트, 단축키 바꾸기와 Esc, 모델·언어·방식, 세부 조정 − +, 자동 실행), 원격 서버 연결·끊기, 페어링 코드 칸에 "123 456" 붙여 넣기, 스크린리더 알림, "명령 복사"를 누르면 설치 명령 칸이 바로 열림 (2026-12-17, Windows Avalonia 앱으로 확인)
 
 남은 Windows 코드 정리 (2026-12-17, 설계 §4.2 "코드 구조"):
 - [x] macOS: Core·Presentation 빌드, `Voxt.Core.Tests` 129개, Windows 프로젝트와 미리보기 컴파일, Core·Presentation에 Windows API 없음 (`DispatcherTimer` 포함)
 - [x] macOS: `OverlayPresenter`를 가짜 시간으로: 정한 시간 뒤 숨김, 그 전에 새 상태가 오면 숨기지 않음, HideNow 뒤 늦게 온 타이머가 다음 상태를 숨기지 않음 (커밋하지 않은 확인)
 - [x] Windows: `dotnet test app` (Core 129개, 서버 29개, 앱 6개 통과). 미리보기를 정리 전(`84698a9`)과 픽셀 비교: `choose-*`·`overlay-*`를 포함해 모두 같음. 다른 것은 매번 새로 만드는 토큰(`pending-invite`·`pending-pair`)과 `overlay-working`의 몇 픽셀뿐이고, `overlay-working`은 다시 찍으면 정리 전과 같아 잉크 줄 애니메이션을 찍는 순간 차이. 새 `remote-local`은 눈으로 봄. `a11y*.txt` 네 개도 같음(토큰만 다름)
 - [ ] 직접: 첫 실행 "어디서 받아쓸까요?"를 마우스·키보드로(이 PC → 모델, 뒤로, Esc, voxt 서버에 연결, 나중에), 설정 창 Esc(단축키 입력 중·서버 카드·닫기), 오버레이가 정한 시간 뒤 사라지고 녹음 중 눈금이 움직임, 새 버전 알림이 열린 설정 창에 바로 보임
+  - [x] 2026-12-17 (Windows, Avalonia 앱): 첫 실행 창을 마우스·키보드로(이 PC → 모델, 뒤로, Esc, voxt 서버에 연결, 나중에), 설정 창 Esc(단축키 입력 중·서버 카드·닫기), 오버레이가 정한 시간 뒤 사라지고 녹음 중 눈금이 움직임
+  - [ ] 새 버전 알림: 릴리스가 아직 없어 첫 릴리스 뒤에
 
 macOS 앱 준비: 플랫폼 관례와 Mac 키 코드 (2026-12-17):
 - [x] macOS: `Voxt.Core.Tests` 131개. 별칭·표준 이름으로 적은 단축키가 Windows·macOS 관례에서 같은 키와 같은 저장 이름 (별칭을 빼면 실패), Mac 키 코드 표가 서로 다른 이름 있는 키로 바뀜 (겹치게 하면 실패)
@@ -330,6 +332,7 @@ Mac 앱: Avalonia 공용 화면과 macOS 구현 (2026-12-17, 설계 §4.2):
   - [x] 2026-12-17: 한 번 붙음, 이미지 되돌림, Safari 비밀번호 칸은 복사만(원격 입력으로). 이 Mac 키보드로는 비밀번호 칸에서 단축키가 시작되지 않음(보안 입력, 설계대로)
 - [x] Windows: `dotnet test app`, 미리보기 픽셀 비교(새 단계 `remote-local-server`·`choose-dialog-local-server`만 새로 생기고 나머지는 같아야 함). 새 단계는 눈으로 ("이 PC는 이미 voxt 서버로 쓰이고 있습니다" 안내, 고르기는 막히지 않음)
 - [ ] 직접(Windows·Mac): 원격 서버로 쓰는 컴퓨터에서 앱의 "이 PC/이 Mac"을 고르면 안내가 뜨고, 고르는 것은 막히지 않음
+  - [x] 2026-12-17 (Windows): 이 PC에 가짜 원격 서버(`--model fake --remote --host 127.0.0.1`)를 띄우고 첫 실행 창·설정 창에서 "이 PC" → 안내가 뜨고 고를 수 있음
 
 Mac 앱 실행 파일과 번들 (2026-12-17, 설계 §4.2 "macOS 앱"):
 - [x] macOS: `tools/mac-app.sh`로 번들(경고 0, `app.voxt` ad-hoc 서명, Info.plist 검사 통과), 서버와 `voxt-watch` 포함
@@ -350,7 +353,7 @@ Mac 앱 실행 파일과 번들 (2026-12-17, 설계 §4.2 "macOS 앱"):
 Windows 구현 분리: `Voxt.Windows` (2026-12-17, 설계 §4.2 "코드 구조"):
 - [x] macOS: `Voxt.Windows`·`Voxt.Tests`·WPF 미리보기 컴파일 (경고 0), `Voxt.Core.Tests` 132개, `Voxt.Windows`에 WPF·WinForms 없음
 - [x] Windows: `dotnet test app` (서버 통합 포함), 미리보기 픽셀 비교 (화면은 바뀌지 않았으므로 같아야 함)
-- [ ] 직접(Windows): 받아쓰기 붙여넣기와 원래 클립보드 되돌리기(텍스트·이미지·파일), 붙여 넣은 글이 Win+V 기록에 남지 않음, 설정 창 "명령 복사"가 복사되고 Win+V 기록에는 남음
+- [x] 직접(Windows): 받아쓰기 붙여넣기와 원래 클립보드 되돌리기(텍스트·이미지·파일), 붙여 넣은 글이 Win+V 기록에 남지 않음, 설정 창 "명령 복사"가 복사되고 Win+V 기록에는 남음 (2026-12-17, Avalonia 앱)
 
 Avalonia Windows 앱 `voxt-next` (2026-12-17, 설계 §4.2 "Avalonia Windows 앱"). 통과하면 WPF 앱을 지운다:
 - [x] macOS: `Voxt.WinApp` 컴파일 (경고 0). 화면은 `preview-ui.cs --os windows`로 봄
@@ -365,7 +368,7 @@ Avalonia Windows 앱 `voxt-next` (2026-12-17, 설계 §4.2 "Avalonia Windows 앱
 WPF 앱을 지우고 Avalonia Windows 앱을 `voxt`로 (2026-12-17, 설계 §4.2 "Windows 앱"):
 - [x] macOS: 솔루션의 Windows 프로젝트(`Voxt.WinApp`·`Voxt.Windows`·`Voxt.Tests`) 컴파일 경고 0, `Voxt.Core.Tests`, Mac 앱 빌드, `preview-ui.cs`
 - [x] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Fonts/OFL-MaruBuri.txt`, `Icons/LICENSE-FluentSystemIcons.txt`). `9ad5f3d`에서 설치 파일까지 만듦, 묶음에 WPF 어셈블리 없음
-- [ ] Windows: WPF 버전(이전 릴리스)을 설치해 둔 PC에서 새 설치 파일로 업데이트 → 설정·페어링·자동 실행이 그대로, 트레이 아이콘·설정 창이 새 화면
+- 해당 없음: ~~Windows: WPF 버전(이전 릴리스)을 설치해 둔 PC에서 새 설치 파일로 업데이트~~. WPF 버전은 배포한 적이 없다 (사용자 판단, 2026-12-17)
 
 Mac 실기 확인 (2026-12-17, 이 Mac, 가짜 모델로 앱이 띄운 서버, macOS 27.3):
 - [x] 직접: 키보드 권한을 "시스템 및 앱 보호 기능 오버라이드"(모든 앱)와 "입력 모니터링"에 허용한 뒤 Mac 키보드로 TextEdit에 받아쓰기 — 오버레이·음량 눈금, 한 번 붙음, 원래 클립보드가 돌아옴, 탭으로 시작·끝, Esc 취소(TextEdit에 Esc가 안 감), 오버레이 클릭 통과, 전체 화면 앱 위에 보임, 메뉴 막대 → 설정
