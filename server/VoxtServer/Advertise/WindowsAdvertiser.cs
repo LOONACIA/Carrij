@@ -6,10 +6,12 @@ namespace VoxtServer.Advertise;
 
 /// <summary>
 /// Windows: 내장 mDNS 응답기에 <c>DnsServiceRegister</c>(Windows 10 이상)로 등록한다.
-/// 호스트 이름은 <c>voxt-&lt;서버 ID&gt;.local</c>로 따로 둔다. 30초마다 주소를 보고, 바뀌었으면(DHCP 갱신 등) 다시 등록한다.
+/// 호스트 이름은 이 PC의 이름(<c>&lt;호스트 이름&gt;.local</c>)이다. 따로 지은 이름(예: voxt-&lt;서버 ID&gt;.local)을 쓰면 Windows 응답기가
+/// 그 이름의 주소를 답에 싣지 않고 물어도 답하지 않아, Windows 앱이 서버를 찾지 못한다 (Mac은 처음 알릴 때 받아 둬서 찾았다).
+/// 30초마다 주소를 보고, 바뀌었으면(DHCP 갱신 등) 다시 등록한다.
 /// </summary>
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsAdvertiser(string name, string serverId, int port, string bindHost, IReadOnlyDictionary<string, string> txt)
+internal sealed class WindowsAdvertiser(string name, int port, string bindHost, IReadOnlyDictionary<string, string> txt)
     : Advertiser
 {
     private readonly Lock _gate = new();
@@ -47,7 +49,7 @@ internal sealed class WindowsAdvertiser(string name, string serverId, int port, 
                 Log.Warn("알릴 LAN 주소가 없어 mDNS 광고를 멈춥니다");
                 return;
             }
-            _current = Registration.Register($"{name}.{ServiceType}.local", $"voxt-{serverId}.local", address, port, txt);
+            _current = Registration.Register($"{name}.{ServiceType}.local", $"{Dns.GetHostName()}.local", address, port, txt);
             Log.Info($"mDNS 광고: {name}.{ServiceType}.local → {address}:{port}");
         }
     }

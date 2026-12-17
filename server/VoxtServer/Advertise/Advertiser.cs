@@ -21,7 +21,7 @@ internal abstract class Advertiser : IDisposable
         // 인스턴스 이름의 '.'은 DNS 레이블 구분자로 읽힌다
         name = name.Replace('.', '-');
         if (OperatingSystem.IsMacOS()) return new DnsSdAdvertiser(name, port, txt);
-        if (OperatingSystem.IsWindows()) return new WindowsAdvertiser(name, serverId, port, bindHost, txt);
+        if (OperatingSystem.IsWindows()) return new WindowsAdvertiser(name, port, bindHost, txt);
         Log.Warn("이 운영체제에서는 mDNS로 알리지 않습니다. 앱에서 서버 주소를 직접 입력하세요.");
         return null;
     }
