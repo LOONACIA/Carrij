@@ -24,6 +24,7 @@ curl.exe -F file=@<녹음.wav> -F model=voxt http://127.0.0.1:54321/v1/audio/tra
 | `--port` | `0` | 0이면 OS가 빈 포트를 고르고 stdout 첫 줄로 알린다 (`--remote`면 8765) |
 | `--host` | `127.0.0.1` | `--remote`면 `0.0.0.0` |
 | `--remote` | | 원격 서버: mDNS로 LAN에 알리고, 페어링한 기기의 토큰을 받는다 (`VOXT_TOKEN`은 선택) |
+| `--hosted` | | voxt 앱이 띄운 원격 서버 (Windows의 "같은 네트워크에 공유"). mDNS TXT에 `host=app`, 업데이트 요청은 stdout `VOXT_UPDATE_REQUESTED name=…`으로 앱에 알리기만 한다 |
 | `--name` | 컴퓨터 이름 | `--remote`에서 같은 네트워크에 보일 이름 |
 | `--state-dir` | Mac·Linux `~/.config/voxt`, Windows `%LOCALAPPDATA%\voxt\server` | 서버 ID·페어링한 기기 목록 |
 | `--models-dir` | 위 모델 위치 | 모델 파일을 받아 둘 폴더 |
@@ -50,8 +51,10 @@ voxt-server pair
 - 모델: PC의 설정 창 모델 칸이 `POST /v1/model`로 바꾼다 (고른 것은 상태 폴더의 `server.json`에 남아 다음 시작에 `--model`보다 앞선다). `voxt-server set-model <모델>`도 같다. 받은 모델 목록·지우기는 `GET /v1/models`, `DELETE /v1/models/{모델}`, 이 PC에서는 `voxt-server model-delete <모델>`
 - PC의 설정 창 "연결 끊기"는 `DELETE /v1/pair`로 그 PC의 페어링만 지운다
 - `pair --list`로 페어링한 기기 목록, `pair --remove <이름>`으로 연결 끊기 (서버 재시작 없이 반영)
+- `pair --open`은 코드를 열고 기다리지 않고 끝난다. `--json`을 붙이면 `--open`은 `{"code", "expires"}`, `--list`는 `{"devices": [...]}`를 한 줄로 (Windows 앱이 설정 창에 코드와 연결한 PC를 보일 때)
+- **Windows PC를 서버로**: 그 PC의 voxt 설정 창에서 "같은 네트워크에 공유"를 켠다. 앱이 띄우는 서버를 원격 서버로 열고 방화벽 규칙을 더한다(관리자 확인 한 번). 다른 PC는 그 설정 창의 "PC 연결" 코드로 연결한다
 - Linux에서는 mDNS로 알리지 않는다. PC에서 "주소 직접 입력"을 쓴다
-- Windows에서 다른 PC가 접속하려면 방화벽 규칙이 필요하다 (관리자 PowerShell, 개인 네트워크만):
+- Windows에서 손으로 띄운 서버에 다른 PC가 접속하려면 방화벽 규칙이 필요하다 (관리자 PowerShell, 개인 네트워크만. 앱의 공유는 이것을 대신 한다):
   `New-NetFirewallRule -DisplayName "voxt server" -Direction Inbound -Protocol TCP -LocalPort 8765 -Profile Private -Action Allow`
 - 페어링 대신 고정 토큰을 쓰려면 서버에 `VOXT_TOKEN`을 주고, 접속하는 쪽 `settings.json`에 적는다:
   ```json
@@ -67,7 +70,8 @@ voxt-server pair
 - `POST /v1/pair` (`--remote`만, 토큰 없이) `{"code": "123456", "device_name": "...", "previous_device_id": "..."}` → `{"token", "device_id", "server_id", "server_name"}`. 코드는 한 번만 쓰이고, 5번 틀리면 폐기
 - `GET /health` → `{"status": "loading" | "ready" | "error", "model", "device", "dtype", "load_s", "error", "version"}`
   - 모델 파일을 받는 중이면 `"download": {"done", "total"}` (바이트)
-  - `--remote`면 `server_id`, `server_name`도
+  - `--remote`면 `server_id`, `server_name`, `update`(`self`: launchd Mac 서버, `app`: 앱이 공유하는 서버, `manual`)도
+- `POST /v1/update` (`--remote`만): Mac 서비스는 최신 릴리스로 스스로 업데이트(202 `updating`), `--hosted`는 앱에 알리기만(202 `notified`), 그 밖은 501
 - `POST /v1/audio/transcriptions` (OpenAI 호환 multipart)
   - `file`: WAV (PCM 8·16·24·32비트, float). 다채널은 mono로, 16kHz가 아니면 다시 표본화
   - `model`: 호환용 (무시하고 로딩된 모델을 씀)
