@@ -80,7 +80,13 @@ pwsh tools/release.ps1
 
 앱과 서버 csproj의 `<Version>`이 같아야 한다 (다르면 멈춤. 새 버전이면 두 곳을 먼저 고친다). `out/release/dist`에 Windows 설치 파일(`voxt-app-win-Setup.exe`, Velopack), 설치 없이 쓰는 zip, 업데이트용 파일(`releases.win.json`, `*.nupkg`), Mac 서버 묶음과 한 줄 설치 스크립트가 생긴다. 무엇이 들어 있어야 하는지 확인하고, 빠지면 멈춘다. Velopack의 `vpk`는 `dotnet-tools.json`에 있어 스크립트가 복원한다.
 
-올리기는 손으로: `gh release create v<버전> out/release/dist/* --title "voxt <버전>"`. 앱의 업데이트 확인과 Mac 한 줄 설치가 "최신 릴리스"를 보므로, 시험용이면 `--prerelease`나 `--draft`로 올린다.
+올리기는 태그로: 앱(`Voxt.WinApp`·`Voxt.MacApp`)과 서버 csproj의 `<Version>`을 올려 커밋하고 `git tag v<버전> && git push origin v<버전>`. GitHub Actions의 Release 워크플로우(`.github/workflows/release.yml`, Windows)가 테스트 → `release.ps1 -Version <버전>` → **초안(draft)** 릴리스에 파일과 자동 노트를 올린다. GitHub에서 초안의 파일과 노트를 확인하고 "Publish release"를 누르면 공개된다. 앱의 업데이트 확인과 Mac 한 줄 설치는 공개된 "최신 릴리스"만 보므로, 초안인 동안은 사용자에게 나가지 않는다.
+
+손으로 올릴 때(워크플로우를 쓸 수 없을 때): `gh release create v<버전> out/release/dist/* --title "voxt <버전>" --draft`.
+
+## CI
+
+`main`에 push하거나 PR을 열면 `.github/workflows/ci.yml`이 Windows와 macOS에서 `dotnet build -p:VoxtAllPlatforms=true`(다른 운영체제 쪽 코드도 컴파일)와 `dotnet test`를 돌린다. 운영체제 전용 테스트는 그 운영체제에서만 돈다.
 
 설치 파일로 설치한 voxt는 `%LOCALAPPDATA%\voxt-app`에 있고, 데이터(`%LOCALAPPDATA%\voxt`)는 소스에서 빌드한 voxt와 같이 쓴다. 둘을 함께 실행할 수는 없다 (하나만 뜸).
 
