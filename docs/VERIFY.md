@@ -364,7 +364,7 @@ Avalonia Windows 앱 `voxt-next` (2026-12-17, 설계 §4.2 "Avalonia Windows 앱
 
 WPF 앱을 지우고 Avalonia Windows 앱을 `voxt`로 (2026-12-17, 설계 §4.2 "Windows 앱"):
 - [x] macOS: 솔루션의 Windows 프로젝트(`Voxt.WinApp`·`Voxt.Windows`·`Voxt.Tests`) 컴파일 경고 0, `Voxt.Core.Tests`, Mac 앱 빌드, `preview-ui.cs`
-- [ ] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Fonts/OFL-MaruBuri.txt`, `Icons/LICENSE-FluentSystemIcons.txt`)
+- [x] Windows: `dotnet test app`, `pwsh tools/release.ps1`로 설치 파일을 만들어 들어 있어야 할 파일 확인을 통과 (`voxt.exe`, `Fonts/OFL-CourierPrime.txt`, `Fonts/OFL-MaruBuri.txt`, `Icons/LICENSE-FluentSystemIcons.txt`)
 - [ ] Windows: WPF 버전(이전 릴리스)을 설치해 둔 PC에서 새 설치 파일로 업데이트 → 설정·페어링·자동 실행이 그대로, 트레이 아이콘·설정 창이 새 화면
 
 Mac 실기 확인 (2026-12-17, 이 Mac, 가짜 모델로 앱이 띄운 서버, macOS 27.3):
@@ -380,3 +380,8 @@ Mac 실기 확인 (2026-12-17, 이 Mac, 가짜 모델로 앱이 띄운 서버, m
 - [x] 직접: 메뉴 막대 아이콘이 왼쪽 위로 치우침 (36픽셀·144dpi 판은 24단위인데 18단위로 그림) → 가운데로
 - [x] 직접(런타임을 넣은 번들, ~/Applications): 입력 모니터링 허용 → macOS가 끄고 3초 뒤 스스로 다시 엶. 오버라이드 허용 → 돌아오면 "다시 시작합니다" 로그 뒤 설정 창과 함께 다시 시작, 세 권한 모두 허용. 메뉴 막대 아이콘이 가운데
 - [x] 직접(새 번들): 크롬 원격 데스크톱으로 Mac voxt 단축키(Control+Option, PC voxt와 다른 조합)가 동작
+
+화면을 다시 종이·타자기 인상으로 (2026-12-17, `docs/UI.md`):
+- [x] macOS 미리보기(`preview-ui.cs`, `--os mac`·`--os windows`): 모든 장면을 밝은·어두운으로 봄. 바꾸기 전과 `a11y*.txt`가 같음 (페어링 명령의 비밀값만 다름)
+- [x] 이 Mac에서 `tools/mac-app.sh`로 만든 앱: 설정 창·오버레이가 새 화면으로 보임 (사용자 확인)
+- [x] Windows 실제 앱: 정상 동작 (사용자 확인)
