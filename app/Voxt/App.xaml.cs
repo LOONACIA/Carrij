@@ -20,7 +20,8 @@ public partial class App : Application
     private RegisteredWaitHandle? _showSettingsWait;
     private VoxtApp? _vox;
     private ClipboardPaster? _paster;
-    private OverlayWindow? _overlay;
+    private OverlayWindow? _overlayWindow;
+    private OverlayPresenter? _overlay;
     private TrayIcon? _tray;
     private SettingsWindow? _settingsWindow;
     private Autostart? _autostart;
@@ -61,10 +62,12 @@ public partial class App : Application
             args.SetObserved();
         };
 
-        _overlay = new OverlayWindow();
+        _overlayWindow = new OverlayWindow();
+        var dispatcher = new WpfDispatcher(Dispatcher);
+        _overlay = new OverlayPresenter(_overlayWindow, dispatcher);
         _tray = new TrayIcon();
         _paster = new ClipboardPaster();
-        var platform = new VoxtPlatform(_paths, new WpfDispatcher(Dispatcher), _overlay, _tray,
+        var platform = new VoxtPlatform(_paths, dispatcher, _overlay, _tray,
             new AudioRecorder(), _microphones, _paster, new JobObjectLauncher(), new DnsSdBrowser(),
             (m, a) => new KeyboardHook(m, a), KeyboardHook.IsPhysicallyDown, typeof(App).Assembly.GetName().Version);
         _vox = new VoxtApp(platform);
@@ -149,7 +152,8 @@ public partial class App : Application
         _vox?.Dispose();
         _paster?.Dispose();
         _tray?.Dispose();
-        _overlay?.Close();
+        _overlay?.Dispose();
+        _overlayWindow?.Close();
         if (_singleInstance is not null)
         {
             Log.Info("voxt 종료");

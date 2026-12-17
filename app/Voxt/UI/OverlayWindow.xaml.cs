@@ -12,7 +12,7 @@ namespace Voxt.UI;
 /// 포커스된 창이 있는 모니터의 하단 중앙에 뜨는 상태 표시. 포커스를 뺏지 않고 클릭도 아래 창으로 통과시킨다.
 /// 문구 없이 부르면 그림으로 보인다: 녹음은 숨 쉬는 빨간 점, 변환은 써 내려가는 잉크 줄, 성공은 빨간 펜 체크.
 /// </summary>
-internal partial class OverlayWindow : Window, IOverlay
+internal partial class OverlayWindow : Window, IOverlayView
 {
     // 종이 위 잉크 색 (설정 창의 밝은 종이 색과 같음, UI/Paper.cs)
     private static readonly Brush Red = Frozen(Paper.RibbonRed.R, Paper.RibbonRed.G, Paper.RibbonRed.B);
@@ -29,7 +29,6 @@ internal partial class OverlayWindow : Window, IOverlay
     private const int TickCount = 18;
     private int _litTicks;
 
-    private readonly DispatcherTimer _hideTimer = new();
     private IntPtr _hwnd;
     private IntPtr _monitor;
 
@@ -61,10 +60,6 @@ internal partial class OverlayWindow : Window, IOverlay
                 RenderTransform = new ScaleTransform(0, 1),
             });
         }
-        _hideTimer.Tick += (_, _) =>
-        {
-            HideNow();
-        };
         // 창 크기 반영이 끝난 뒤 자리를 맞춘다
         SizeChanged += (_, _) => Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Loaded);
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Reposition, DispatcherPriority.Loaded);
@@ -81,10 +76,9 @@ internal partial class OverlayWindow : Window, IOverlay
         Win32.SetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE, new IntPtr(style));
     }
 
-    /// <param name="autoHide">null이면 다음 상태가 올 때까지 계속 보인다.</param>
-    public void ShowStatus(OverlayKind kind, string message, string? detail = null, TimeSpan? autoHide = null)
+    void IOverlayView.Show(OverlayLook look)
     {
-        Dot.Fill = kind switch
+        Dot.Fill = look.Kind switch
         {
             OverlayKind.Recording => Red,
             OverlayKind.Working => Amber,
@@ -94,27 +88,19 @@ internal partial class OverlayWindow : Window, IOverlay
             OverlayKind.Error => Red,
             _ => Gray,
         };
-        bool pictureOnly = string.IsNullOrEmpty(message);
-        bool writing = pictureOnly && kind == OverlayKind.Working;
-        bool check = pictureOnly && kind == OverlayKind.Success;
-        Message.Text = message;
-        Message.Visibility = pictureOnly ? Visibility.Collapsed : Visibility.Visible;
+        bool writing = look.Glyph == OverlayGlyph.Writing;
+        bool check = look.Glyph == OverlayGlyph.Check;
+        Message.Text = look.Message;
+        Message.Visibility = string.IsNullOrEmpty(look.Message) ? Visibility.Collapsed : Visibility.Visible;
         Dot.Visibility = writing || check ? Visibility.Collapsed : Visibility.Visible;
         Writing.Visibility = writing ? Visibility.Visible : Visibility.Collapsed;
         Check.Visibility = check ? Visibility.Visible : Visibility.Collapsed;
-        Detail.Text = detail ?? "";
-        Detail.Visibility = string.IsNullOrEmpty(detail) ? Visibility.Collapsed : Visibility.Visible;
-        LevelTicks.Visibility = kind == OverlayKind.Recording ? Visibility.Visible : Visibility.Collapsed;
-        Animate(kind == OverlayKind.Recording, writing, check);
+        Detail.Text = look.Detail ?? "";
+        Detail.Visibility = string.IsNullOrEmpty(look.Detail) ? Visibility.Collapsed : Visibility.Visible;
+        LevelTicks.Visibility = look.ShowLevel ? Visibility.Visible : Visibility.Collapsed;
+        Animate(look.Breathing, writing, check);
         Respace();
-        if (kind != OverlayKind.Recording) LightTicks(0);
-
-        _hideTimer.Stop();
-        if (autoHide is { } delay)
-        {
-            _hideTimer.Interval = delay;
-            _hideTimer.Start();
-        }
+        if (!look.ShowLevel) LightTicks(0);
 
         if (!IsVisible)
         {
@@ -182,7 +168,6 @@ internal partial class OverlayWindow : Window, IOverlay
     /// <param name="level">0~1</param>
     public void SetLevel(float level)
     {
-        if (LevelTicks.Visibility != Visibility.Visible) return;
         LightTicks((int)Math.Round(Math.Clamp(level, 0, 1) * TickCount));
     }
 
@@ -194,9 +179,8 @@ internal partial class OverlayWindow : Window, IOverlay
         _litTicks = lit;
     }
 
-    public void HideNow()
+    void IOverlayView.Hide()
     {
-        _hideTimer.Stop();
         Hide();
         Animate(false, false, false);
     }

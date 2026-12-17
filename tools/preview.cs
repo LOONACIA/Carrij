@@ -328,8 +328,8 @@ public static class Program
         var server = new ServerHost(settings.Server, client, new JobObjectLauncher(), discovery);
         var hotkey = Hotkey.Parse(settings.Hotkey);
         var machine = new HotkeyStateMachine(hotkey, settings.HoldThresholdMs);
-        var overlay = new OverlayWindow();
         var dispatcher = new WpfDispatcher(Dispatcher.CurrentDispatcher);
+        var overlay = new OverlayPresenter(new OverlayWindow(), dispatcher);
         var updater = new Updater(dispatcher, typeof(App).Assembly.GetName().Version);
         var microphones = new WasapiMicrophones();
         var controller = new DictationService(service, machine, hotkey, server, discovery, client, new AudioRecorder(), microphones, new ClipboardPaster(),
@@ -351,6 +351,7 @@ public static class Program
             Top = 0,
             Height = 2400, // 스크롤 없이 한 장에 담기게
         };
+        w.Closed += (_, _) => overlay.Dispose();
         w.ApplyPaper(dark);
         w.Show();
         await Settle(500);
@@ -429,8 +430,9 @@ public static class Program
     /// </summary>
     private static async Task Overlay(string outDir)
     {
-        var overlay = new OverlayWindow { ShowActivated = false, Left = -10000, Top = 0 };
-        overlay.Show();
+        var window = new OverlayWindow { ShowActivated = false, Left = -10000, Top = 0 };
+        window.Show();
+        using var overlay = new OverlayPresenter(window, new WpfDispatcher(window.Dispatcher));
         // 오버레이는 여러 앱 위에 뜨므로 중간 밝기의 바탕에 그린다
         var desk = new SolidColorBrush(Color.FromRgb(0xD8, 0xD8, 0xD8));
         (string Name, Action Show)[] states =
@@ -448,12 +450,12 @@ public static class Program
             {
                 show();
                 await Settle(900);
-                Snap((FrameworkElement)VisualTreeHelper.GetChild(overlay, 0), Path.Combine(outDir, $"overlay-{name}.png"), desk);
+                Snap((FrameworkElement)VisualTreeHelper.GetChild(window, 0), Path.Combine(outDir, $"overlay-{name}.png"), desk);
             }
         }
         finally
         {
-            overlay.Close();
+            window.Close();
         }
     }
 
