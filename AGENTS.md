@@ -2,7 +2,7 @@
 
 voxt: Windows에서 단축키를 누르고 말하면 받아써서 지금 쓰던 창에 붙여 넣는 앱. 이 PC나 같은 LAN의 원격 서버에서 음성 인식 모델을 돌린다.
 
-설계와 결정의 이유는 `docs/DESIGN.md`, 직접 확인할 항목은 `docs/VERIFY.md`. 동작이나 화면을 바꾸면 두 문서의 해당 부분도 함께 고친다.
+설계는 `docs/DESIGN.md`, 결정의 이유는 `docs/DECISIONS.md`. 동작이나 화면을 바꾸면 설계 문서의 해당 부분도 함께 고친다.
 화면(`app/Voxt.Ui/`)을 바꿀 때는 먼저 `docs/UI.md`를 읽는다.
 
 ## 명령
