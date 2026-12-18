@@ -29,6 +29,16 @@ public class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Log_never_contains_a_device_token_even_inside_a_saved_object()
+    {
+        var remembered = new JsonObject { ["url"] = "http://192.0.2.10:8765", ["token"] = "secret-tok", ["servers"] = new JsonArray(new JsonObject { ["token"] = "secret-2" }) };
+        Assert.DoesNotContain("secret", SettingsService.ForLog("remembered", remembered));
+        Assert.DoesNotContain("secret", SettingsService.ForLog("token", JsonValue.Create("secret-tok")));
+        Assert.Contains("192.0.2.10", SettingsService.ForLog("remembered", remembered));
+        Assert.Equal("secret-tok", remembered["token"]!.GetValue<string>()); // 저장할 값은 건드리지 않는다
+    }
+
+    [Fact]
     public void Switching_to_this_pc_keeps_the_remote_token_on_disk_until_it_is_restored()
     {
         Directory.CreateDirectory(_dir);

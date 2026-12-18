@@ -71,9 +71,7 @@ public sealed class SettingsService : IDisposable
             string key = string.Join('.', path);
             if (SettingsStore.TrySaveValue(_path, path, value?.DeepClone(), out var error))
             {
-                // 기기 토큰은 그 서버에 접속하는 열쇠라 로그에 남기지 않는다 (로그는 문제를 알릴 때 남에게 보낼 수 있다)
-                bool secret = path[^1].Equals("token", StringComparison.OrdinalIgnoreCase);
-                Log.Info($"설정 저장: {key} = {(secret && value is not null ? "(가림)" : value?.ToJsonString() ?? "null")}");
+                Log.Info($"설정 저장: {key} = {ForLog(path[^1], value)}");
             }
             else
             {
@@ -82,5 +80,34 @@ public sealed class SettingsService : IDisposable
             }
         }
         if (firstError is not null) SaveFailed?.Invoke(firstError);
+    }
+
+    /// <summary>
+    /// 로그에 쓸 값. 기기 토큰은 그 서버에 접속하는 열쇠라 남기지 않는다 (로그는 문제를 알릴 때 남에게 보낼 수 있다).
+    /// <c>server.remembered</c>처럼 토큰이 든 객체를 통째로 저장할 때도 안쪽의 <c>token</c>을 가린다.
+    /// </summary>
+    internal static string ForLog(string key, JsonNode? value)
+    {
+        if (value is null) return "null";
+        if (IsSecret(key)) return "(가림)";
+        var copy = value.DeepClone();
+        Redact(copy);
+        return copy.ToJsonString();
+
+        static bool IsSecret(string name) => name.Equals("token", StringComparison.OrdinalIgnoreCase);
+        static void Redact(JsonNode? node)
+        {
+            switch (node)
+            {
+                case JsonObject obj:
+                    foreach (var name in obj.Select(p => p.Key).ToList())
+                        if (IsSecret(name) && obj[name] is not null) obj[name] = "(가림)";
+                        else Redact(obj[name]);
+                    break;
+                case JsonArray arr:
+                    foreach (var item in arr) Redact(item);
+                    break;
+            }
+        }
     }
 }
