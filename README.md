@@ -91,7 +91,7 @@ The default shortcut is Ctrl+Win. Change it in Settings by pressing the combinat
 - Hover over the tray icon to see the current status. Click it for the Settings and Quit menu; double-click to open Settings
 - In Settings you can change the shortcut, microphone, model, language, dictation mode, start with Windows, and more. Changes apply right away
 - voxt shows its screens in Korean if your Windows display language is Korean, and in English otherwise. Change it under Advanced → Display language (applies after voxt restarts)
-- Settings are saved to `%LOCALAPPDATA%\voxt\settings.json`. For values not in Settings (server device, timeouts, and so on), open this file from Advanced, edit it, and restart voxt
+- Settings are saved to `%LOCALAPPDATA%\voxt\settings.json`. For values not in Settings (server folder, timeouts, and so on), open this file from Advanced, edit it, and restart voxt
 - Logs are written to `%LOCALAPPDATA%\voxt\logs\`. Transcripts are never logged. Log messages are in Korean
 
 ## Development
