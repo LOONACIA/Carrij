@@ -19,7 +19,7 @@ public sealed partial class KoreanText
     public override string NoReconnect => "서버가 새 버전으로 다시 연결되지 않았습니다. 서버 컴퓨터에서 서버가 켜져 있는지 확인하세요";
     public override string DownloadingUpdate(string? version, int percent) => $"새 버전 {version}을 받는 중 ({percent}%)";
     public override string UpdateReady(string? version) => $"새 버전 {version}을 받았습니다 · 누르면 다시 시작합니다";
-    public override string UpdateAvailable(string? version, string? current) => $"새 버전 {version}이 나왔습니다 (지금 {current})";
+    public override string UpdateAvailable(string? version, string? current) => $"새 버전 {version} 사용 가능 (지금 {current})";
     public override string Restart => "다시 시작";
     public override string Update => "업데이트";
     public override string Unavailable(string? current) => $"voxt {current} · 설치 파일로 설치하지 않아 업데이트를 확인하지 않습니다";

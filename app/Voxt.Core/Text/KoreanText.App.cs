@@ -12,7 +12,7 @@ public sealed partial class KoreanText
     public override string RequestUpdate(string? name) => $"{(string.IsNullOrWhiteSpace(name) ? "다른 PC" : name)}에서 서버 업데이트를 요청했습니다";
     public override string CannotUpdate => "설치 파일로 설치하지 않은 voxt라 여기서 업데이트할 수 없습니다.";
     public override string UpdateBoth => "눌러서 설정 창을 열고 '업데이트'를 누르면 voxt와 서버가 함께 새 버전으로 바뀝니다.";
-    public override string NewVersion(string? version) => $"voxt {version}이 나왔습니다";
+    public override string NewVersion(string? version) => $"voxt 새 버전 {version} 사용 가능";
     public override string UpdateNotice => "눌러서 설정 창을 열고 '업데이트'를 누르면 받아서 다시 시작합니다.";
     public override string UpdateBlocked => "지금은 업데이트하지 않음";
     public override string SettingsMenu => "설정…";
