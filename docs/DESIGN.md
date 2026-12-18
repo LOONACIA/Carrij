@@ -1,6 +1,6 @@
 # voxt 설계안
 
-> 작성일: 2026-12-09 · 결정과 그 이유, 바뀐 이력: `docs/DECISIONS.md`
+> 작성일: 2026-12-09 · 결정과 그 이유: `docs/DECISIONS.md`
 > 상태: 핵심 흐름·편의 기능·설정 창·원격 서버(Mac, 페어링) 구현 완료, 추론 서버는 C#(ONNX Runtime, §4.1), LLM 정리 보류(§4.3). 배포 파일(§7.2: Windows 설치 파일, Mac 서버 한 줄 설치) 구현 완료, 첫 릴리스 전
 
 ## 1. 목적
@@ -62,7 +62,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ### 4.1 추론 서버
 
-`server/Voxt.Server` (C#, ASP.NET Core Kestrel, ONNX Runtime). 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
+`server/Voxt.Server` (C#, ASP.NET Core Kestrel, ONNX Runtime). 측정과 이유는 `docs/DECISIONS.md` "모델과 추론 서버".
 - 로컬 모드는 `127.0.0.1`에만 바인딩. 앱을 빌드하면 출력 폴더의 `server\voxt-server.exe`로 함께 빌드되고, 앱이 그것을 띄운다 (설정 `server.directory`로 다른 폴더를 줄 수 있음)
 - **포트와 신원 확인**: OS가 고른 빈 포트(port 0)에 바인딩하고, 정해진 형식의 첫 줄(예: `VOXT_LISTENING port=12345`)을 stdout에 출력해 UI에 포트를 알린다. 포트는 모델 로딩 전에 연다. UI는 실행마다 무작위 토큰을 환경 변수로 넘기고, 서버는 모든 요청에서 `Authorization: Bearer <토큰>`을 확인한다. 이전 실행의 서버를 새 서버로 오인하지 않게 하기 위함. 로그는 stderr(`시각 수준 voxt: 메시지`)
 - **엔드포인트**
@@ -197,7 +197,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ### 4.3 로컬 LLM 정리 (보류)
 
-> 보류 (이유는 `docs/DECISIONS.md` 2026-12-09). 다시 시작할 때는 아래 설계와 후보 비교 결과(`docs/DECISIONS.md`), 이전 시험 코드(git 기록의 `spike/llm_cleanup.py`)에서.
+> 보류 (이유는 `docs/DECISIONS.md` "범위와 원칙"). 다시 시작할 때는 아래 설계와 후보 비교 결과(같은 곳), 이전 시험 코드(git 기록의 `spike/llm_cleanup.py`)에서.
 
 - **목적**: 한국어 발음으로 말해 한글로 적힌 영어 기술 용어를 영어 표기로 되돌리고("유스 이펙트" → useEffect, "리드미" → README), 문맥상 명백한 인식 오류만 고친다. 말투·어순·조사·군더더기는 바꾸지 않고, 요약하거나 재구성하지 않는다
 - **실행**: Ollama (`127.0.0.1:11434`). 추론 서버가 음성 인식 직후 Ollama `/api/chat`을 호출한다. temperature 0, thinking 끔
@@ -308,7 +308,7 @@ voxt/
 - `run-server.sh`가 `caffeinate -ims -w <서버 PID>`로 서버가 도는 동안 시스템·디스크 잠자기를 막는다 (화면은 꺼져도 됨). 정전 뒤 자동 켜짐(`pmset autorestart`)은 sudo가 필요해 선택으로 안내한다
 - 인코더는 WebGPU(Metal)를 쓴다. 재부팅하면 로그인해야 서버가 시작된다. FileVault가 켜진 Mac은 어차피 로그인해야 디스크가 열린다. FileVault를 끈 Mac이면 자동 로그인을 켜 두면 부팅만으로 시작된다
 - 예전 설치(LaunchDaemon, `/Library/LaunchDaemons`)는 `install.sh`가 찾아 지운다 (이때만 sudo 한 번)
-- 처음에는 Python 서버(MPS)로 측정했고, 이후 C# 서버로 바꿨다. 측정 결과와 이유는 `docs/DECISIONS.md` 2026-12-16
+- 처음에는 Python 서버(MPS)로 측정했고, 이후 C# 서버로 바꿨다. 측정 결과와 이유는 `docs/DECISIONS.md` "모델과 추론 서버"
 
 ### 6.7 연결 편의 (공개 배포 준비)
 
@@ -397,14 +397,14 @@ voxt를 쓰는 Windows PC가 자기 서버를 같은 네트워크의 다른 PC�
 ## 7. 해야 할 일
 
 ### 7.1 추론 서버를 C#(ONNX Runtime)으로: 남은 일
-서버는 옮겼다 (§4.1, 2026-12-16). 측정과 이유는 `docs/DECISIONS.md` 2026-12-16 "추론 서버".
+서버는 옮겼다 (§4.1, 2026-12-16). 측정과 이유는 `docs/DECISIONS.md` "모델과 추론 서버".
 - 확인한 것: Windows 로컬(CPU)과 Mac(WebGPU + CPU)에서 spike 측정과 같은 결과·속도, 가짜 모델로 페어링·인증·받아쓰기·프로세스 수명, Windows mDNS 광고, 모델 첫 내려받기와 이어 받기
 - Mac 원격 서버를 C# 서버로 바꿨다 (2026-12-16, Mac에서 `build.sh`로 빌드 → `install.sh`). launchd 서비스에서도 WebGPU(Metal)를 쓰고, 이미 페어링한 PC의 기기 토큰이 그대로 통한다. 그래서 Python 서버를 저장소에서 지웠다
 - Windows WebGPU: NuGet 플러그인 문제(셰이더 컴파일러 버전, Agility SDK가 없으면 프로세스 종료)가 풀리거나 WebGPU 내장 빌드를 쓸 방법을 찾으면 켠다. 서버가 별도 프로세스라 GPU 쪽이 죽어도 앱은 살아 있고 CPU로 다시 띄울 수 있다
 - **아직 확인하지 않은 것**: 노트북 CPU 속도, NVIDIA가 아닌 GPU
 
 ### 7.2 배포 파일 (GitHub Release)
-Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로 끝나게 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` 2026-12-16). 앱과 서버는 같은 버전 번호를 쓴다.
+Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로 끝나게 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` "배포"). 앱과 서버는 같은 버전 번호를 쓴다.
 - **Windows 설치 파일** (`voxt-app-win-Setup.exe`, Velopack. 구현함): `voxt.exe`와 서버(`server\`, 둘 다 .NET 런타임 포함, win-x64), 라이선스. 관리자 권한 없이 `%LOCALAPPDATA%\voxt-app`에 설치하고 시작 메뉴 바로 가기와 "설치된 앱"의 제거 항목을 만든 뒤 바로 실행한다
   - 설치 폴더는 데이터 폴더(`%LOCALAPPDATA%\voxt`: 설정, 모델, 로그)와 따로 둔다. 제거하면 설치 폴더를 통째로 지우므로 같으면 모델(수 GB)과 설정까지 지워진다. packId `voxt-app`은 바꾸지 않는다 (바꾸면 업데이트가 끊긴다)
   - 제거할 때 자동 실행 등록을 지운다 (`Program.Main`의 Velopack 훅). 데이터 폴더는 남긴다
@@ -412,7 +412,7 @@ Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로
   - 설치 없이 쓰는 `voxt-app-win-Portable.zip`도 함께 낸다
   - 서명하지 않는다: 처음에 SmartScreen 경고가 뜬다 (README에 안내)
 - **업데이트** (구현함): 앱이 시작 30초 뒤, 그다음 6시간마다 GitHub Release를 확인한다(`Updater`). 새 버전이 있으면 트레이 알림을 한 번 띄우고(포커스를 가져가지 않음), 설정 창 맨 위 카드에 "새 버전 … · 업데이트"를 보인다. 누르면 받아서, 앱을 정상 종료(설정 저장·서버 정리)한 뒤 바꾸고 다시 실행한다. 저절로 바꾸지 않는다. 녹음·받아쓰는 중에는 하지 않는다. 설치 파일로 설치하지 않은 실행(개발 빌드)은 확인하지 않는다. "고급 → 버전"에서 지금 버전을 보고 직접 확인할 수 있다
-- **Mac 앱**: 배포하지 않는다 (서명 문제가 풀릴 때까지, `docs/DECISIONS.md` "Mac 앱 배포 보류"). 개발용으로 `tools/mac-app.sh`가 ad-hoc 서명 번들을 만든다
+- **Mac 앱**: 배포하지 않는다 (서명 문제가 풀릴 때까지, `docs/DECISIONS.md` "Mac 앱"). 개발용으로 `tools/mac-app.sh`가 ad-hoc 서명 번들을 만든다
 - **Mac 서버** (구현함): `voxt-server-macos-arm64.tar.gz`(osx-arm64, .NET 런타임 포함, launchd 스크립트, 실행 권한을 넣어 묶음)와 `.sha256`, 한 줄 설치 스크립트 `voxt-server-setup.sh`(저장소의 `server/deploy/macos/setup.sh`)
   - `curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh`: 받기 → 해시 확인 → `~/voxt-server`에 옆 폴더로 풀고 폴더째 바꾸기 → `install.sh`(사용자 서비스 등록·다시 시작) → 처음이면 바로 페어링 코드. sudo를 묻지 않는다 (예전 시스템 서비스가 있을 때만 한 번)
   - 다시 실행하면 업데이트다. `server.env`·서버 ID·페어링한 기기·모델은 그대로
