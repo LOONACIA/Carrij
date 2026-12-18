@@ -17,10 +17,10 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 | 기기 | OS | 하드웨어 | 모델 | 추론 장치 |
 |---|---|---|---|---|
-| 데스크톱 | Windows 11 | NVIDIA GPU | `CohereLabs/cohere-transcribe-2.0` (2B) | CPU (ONNX, §4.1) |
-| 노트북 | Windows | 내장 그래픽만 (NVIDIA GPU 없음) | `CohereLabs/cohere-transcribe-2.0-nano` (450M) | CPU (느려도 감수) |
+| 데스크톱 | Windows 11 | NVIDIA GPU | `CohereLabs/cohere-transcribe-2.0` (2B) | 인코더 GPU(WebGPU, Vulkan) + 디코더 CPU (§4.1) |
+| 노트북 | Windows | 내장 그래픽만 (NVIDIA GPU 없음) | `CohereLabs/cohere-transcribe-2.0-nano` (450M) | 인코더 내장 GPU(Vulkan) 또는 CPU (재 보지 않음) |
 
-모델은 처음 받기 전에 사용자가 고른다 (이 PC: "어디서 받아쓸까요?", 원격 서버: 설치 명령과 설정 창의 모델 칸). 추천만 CPU 코어 수(8개 이상이면 2.0)로 한다: Windows에서는 GPU를 쓰지 않으므로 예전처럼 NVIDIA 드라이버로 고르지 않는다.
+모델은 처음 받기 전에 사용자가 고른다 (이 PC: "어디서 받아쓸까요?", 원격 서버: 설치 명령과 설정 창의 모델 칸). 추천만 한다: 서버의 `auto`가 GPU를 쓸 컴퓨터(Mac, Vulkan 로더가 있는 x64 Windows)거나 CPU 코어가 8개 이상이면 2.0, 아니면 nano.
 | 원격 서버 | macOS, 모니터 없이 상시 가동 | Apple Silicon Mac | `cohere-transcribe-2.0` (2B) | 인코더 GPU(WebGPU) + 디코더 CPU (§4.1) |
 
 **원격 모드**: 음성 인식 엔진은 원격 서버(Mac)에서 상시 실행하고, 데스크톱과 노트북의 voxt는 녹음한 WAV를 서버로 보내 텍스트를 받아 붙여넣는다.
@@ -70,11 +70,13 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - `GET /health`: 상태(`loading`/`ready`/`error`), 모델, 장치(`webgpu`/`cpu`), 모델을 받는 중이면 진행(§6.7)
 - **오디오는 메모리에서만 처리**: 요청 크기를 파싱 전에 제한(16MB, 5분 16kHz mono PCM16 WAV는 약 9.6MB)하고 오디오 길이도 10분까지(표본화율이 낮으면 작은 파일도 길어지므로), multipart가 디스크 임시 파일로 넘어가는 기준 크기를 이보다 크게 올린다. 텍스트도 디스크에 저장하지 않음
 - 모델은 시작 시 로딩해 상주 (유휴 언로드 없음). 모델 전환 시 UI가 서버 프로세스를 재시작. 첫 추론이 느려서 로딩 끝에 무음 1초로 한 번 돌린다
-- **모델**: `onnx-community/cohere-transcribe-2.0-ONNX`(nano는 `-nano-ONNX`)를 첫 실행 때 받는다. 리비전을 고정하고 파일마다 크기와 SHA-256(LFS)·git blob SHA-1(tokenizer.json)을 확인한다. 받는 중에는 `.part`로 두고 다 받은 뒤 이름을 바꾸며, 끊기면 이어 받는다(`Range`): 네트워크 오류는 그칠 때까지 다시 시도하고(간격 최대 1분), 60초 동안 아무것도 오지 않으면 끊긴 것으로 본다. 꺼졌다 켜져도 `.part`에서 이어 받는다. 위치: Windows `%LOCALAPPDATA%\voxt\models`, Mac·Linux `~/.cache/voxt/models`. 필요한 파일만 받는다 (인코더 q4f16(WebGPU) 또는 q4(CPU), 디코더 q4, tokenizer.json. 2.0 CPU 약 2.3GB)
+- **모델**: `onnx-community/cohere-transcribe-2.0-ONNX`(nano는 `-nano-ONNX`)를 첫 실행 때 받는다. 리비전을 고정하고 파일마다 크기와 SHA-256(LFS)·git blob SHA-1(tokenizer.json)을 확인한다. 받는 중에는 `.part`로 두고 다 받은 뒤 이름을 바꾸며, 끊기면 이어 받는다(`Range`): 네트워크 오류는 그칠 때까지 다시 시도하고(간격 최대 1분), 60초 동안 아무것도 오지 않으면 끊긴 것으로 본다. 꺼졌다 켜져도 `.part`에서 이어 받는다. 위치: Windows `%LOCALAPPDATA%\voxt\models`, Mac·Linux `~/.cache/voxt/models`. 필요한 파일만 받는다 (인코더 q4f16(WebGPU) 또는 q4(CPU), 디코더 q4, tokenizer.json. 2.0 GPU 약 1.7GB, CPU 약 2.3GB). GPU로 불러오지 못해 CPU로 내려가면 그때 q4 인코더를 더 받는다
   - 4비트 행렬곱(`MatMulNBits`)의 `accuracy_level`을 4로 바꾼 그래프 사본(`*.a4.onnx`, 수 MB)을 받은 파일 옆에 만들어 CPU 세션에 쓴다. protobuf에서 필요한 필드(그래프 → 노드 → 속성, If 노드의 서브그래프)만 읽어 고친다. 가중치(`.onnx_data`)는 받은 그대로
   - 개발용으로 `--model <변환본 폴더>`도 받는다
-- **실행 장치**: 인코더는 WebGPU 또는 CPU, 디코더는 늘 CPU(int8 계산). `auto`면 Mac은 WebGPU(Metal), Windows는 CPU. WebGPU 장치가 없으면 CPU로
-  - Windows WebGPU는 쓰지 않는다: NuGet 플러그인이 셰이더 컴파일러 버전 문제와 D3D12 Agility SDK가 없으면 프로세스가 죽는 문제가 있다 (§7.1). CUDA·DirectML은 쓰지 않는다
+- **실행 장치**: 인코더는 WebGPU 또는 CPU, 디코더는 늘 CPU(int8 계산). `auto`면 Mac은 WebGPU(Metal), Windows는 시스템에 Vulkan 로더(`System32\vulkan-1.dll`, GPU 드라이버가 설치)가 있으면 WebGPU(Vulkan), 없으면 CPU. x64 서버가 ARM PC에서 에뮬레이션으로 돌면 CPU
+  - `auto`에서 WebGPU 장치가 없거나, GPU로 세션을 열거나 첫 추론(무음 1초)이 실패하면 경고를 남기고 CPU로 다시 불러온다. `webgpu`를 지정했으면 오류
+  - Windows에서는 Dawn 백엔드를 Vulkan으로 고정한다(`dawnBackendType=Vulkan`). D3D12 백엔드는 플러그인의 셰이더 컴파일러로 실패하고 Agility SDK가 없는 PC에서 프로세스가 끝난다. Dawn이 `vulkan-1.dll`을 이름만으로 찾지 못하므로 플러그인을 등록하기 전에 시스템 로더를 먼저 불러 둔다(로더를 함께 배포하지 않음)
+  - 어느 GPU를 쓸지는 WebGPU 플러그인이 고른다(외장·내장 구분 없음). 내장 그래픽이 CPU보다 느리면 `settings.json`의 `server.device`를 `cpu`로. CUDA·DirectML은 쓰지 않는다
 - **추론 과정** (transformers의 `CohereAsrFeatureExtractor`·`generate`와 같은 계산)
   - log-mel: 디더(1e-5, 표본 수로 시드) → 프리엠퍼시스 0.97 → 양쪽 256 영 패딩 → 512 FFT(hop 160, Hann 400을 가운데에) → 파워 → 128 mel(slaney) → log(x + 2^-24) → 유효 프레임으로 mel 빈마다 평균·표준편차 정규화
   - 30초를 넘으면 35초마다 끝 5초 안의 0.1초 창 중 가장 조용한 곳에서 나눠 차례로 받아쓰고 공백으로 잇는다
@@ -397,8 +399,8 @@ voxt를 쓰는 Windows PC가 자기 서버를 같은 네트워크의 다른 PC�
 서버는 옮겼다 (§4.1, 2026-12-16). 측정과 이유는 `docs/DECISIONS.md` "모델과 추론 서버".
 - 확인한 것: Windows 로컬(CPU)과 Mac(WebGPU + CPU)에서 spike 측정과 같은 결과·속도, 가짜 모델로 페어링·인증·받아쓰기·프로세스 수명, Windows mDNS 광고, 모델 첫 내려받기와 이어 받기
 - Mac 원격 서버를 C# 서버로 바꿨다 (2026-12-16, Mac에서 `build.sh`로 빌드 → `install.sh`). launchd 서비스에서도 WebGPU(Metal)를 쓰고, 이미 페어링한 PC의 기기 토큰이 그대로 통한다. 그래서 Python 서버를 저장소에서 지웠다
-- Windows WebGPU: NuGet 플러그인 문제(셰이더 컴파일러 버전, Agility SDK가 없으면 프로세스 종료)가 풀리거나 WebGPU 내장 빌드를 쓸 방법을 찾으면 켠다. 서버가 별도 프로세스라 GPU 쪽이 죽어도 앱은 살아 있고 CPU로 다시 띄울 수 있다
-- **아직 확인하지 않은 것**: 노트북 CPU 속도, NVIDIA가 아닌 GPU
+- Windows WebGPU를 Vulkan 백엔드로 켰다 (2026-12-18). 데스크톱 NVIDIA GPU에서 spike와 실제 서버(`auto`)로 확인했고, GPU 인코더 그래프가 깨진 폴더로 CPU로 내려가는 것도 확인했다. 서버가 별도 프로세스라 GPU 드라이버가 프로세스를 죽여도 앱은 살아 있다
+- **아직 확인하지 않은 것**: 노트북 CPU 속도, NVIDIA가 아닌 GPU (Intel·AMD 내장 그래픽의 Vulkan 속도와 안정성. CPU보다 느리면 `auto`에서 내장 그래픽을 빼는 것을 검토)
 
 ### 7.2 배포 파일 (GitHub Release)
 Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로 끝나게 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` "배포"). 앱과 서버는 같은 버전 번호를 쓴다.

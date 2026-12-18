@@ -18,7 +18,7 @@ It was built for speaking prompts to AI agents (Claude Code and the like), but i
 | **Remote server** (a computer that transcribes for other PCs) | Windows 10/11, 64-bit, using "Share on this network" in the voxt app | macOS 14 or later on Apple Silicon, installed with one Terminal command |
 
 - Transcription runs either on the Windows PC with the voxt app (This PC) or on a remote server on the same network
-- Windows transcribes on the CPU, a Mac on the GPU (Metal). If you want the large model (2.0) to run fast, use a Mac server
+- Transcription runs on the GPU when there is one (Vulkan on Windows, Metal on a Mac). On Windows the GPU driver needs Vulkan support; without a usable GPU, voxt transcribes on the CPU
 - Intel Macs and Linux are not supported
 
 ## Install
@@ -32,7 +32,7 @@ Download `voxt-app-win-Setup.exe` from [GitHub Releases](https://github.com/LOON
 - To run without installing, unzip `voxt-app-win-Portable.zip` and run `voxt.exe`
 
 On first launch, Settings asks **Where should voxt transcribe?** Nothing is downloaded until you choose.
-- **On this PC**: transcribes on the CPU. Pick a model to download: `2.0` (2B, about 2.3 GB, most accurate) or `nano` (450M, light and fast). Hover over the tray icon to see progress; once it says "Ready", you're set
+- **On this PC**: transcribes on the GPU if there is one, otherwise on the CPU. Pick a model to download: `2.0` (2B, about 1.7 GB for GPU or 2.3 GB for CPU, most accurate) or `nano` (450M, light and fast). Hover over the tray icon to see progress; once it says "Ready", you're set
 - **Connect to a voxt server**: connect to a voxt server on your network, or install a new one (see "Remote mode" below). No model is downloaded to this PC
 
 ## Remote mode
@@ -42,7 +42,7 @@ Run the speech recognition server on another computer and let the voxt apps on s
 |  | Mac server | Windows server |
 |---|---|---|
 | Install | One Terminal command (registers a service) | Install the voxt app on that PC and turn on "Share on this network" |
-| Transcribes on | GPU (Metal) | CPU |
+| Transcribes on | GPU (Metal) | GPU (Vulkan), or CPU without one |
 | Available | While the user who installed it is logged in to the Mac (a locked screen is fine; restarted if it crashes) | Only while the voxt app is running on that PC |
 | Pairing a PC | Automatic (the install command carries a one-time pairing value), or a command in the server's Terminal | Six-digit code shown in the server PC's Settings |
 | Server updates | **Update server** in the PC's Settings | Update the voxt app on the server PC |

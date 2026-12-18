@@ -23,7 +23,13 @@
   - 변환본은 **onnx-community(q4·q4f16)**: 언어 `auto`·clean·verbatim·35초 분할이 모두 되는 유일한 것이었다. 고르지 않은 것: whisperian ONNX(CPU에서 3배 느리고 DirectML에서 안 돎), sherpa-onnx int8(`auto`가 빈 결과, clean·verbatim 구분 없음), llama.cpp GGUF(verbatim만, 35초 넘는 녹음 거절, 기준과 다른 결과가 많음)
   - 정확도는 PyTorch와 같은 수준 (평균 CER 29.2% → 28.9~29.8%, 영어 용어·필수 표현 같음. 다른 것은 띄어쓰기·조사·음차)
 - **장치: 인코더는 WebGPU(안 되면 CPU), 디코더는 늘 CPU**. 디코더는 토큰마다 GPU를 오가는 비용 때문에 CPU(int8)가 더 빠르다. Mac CoreML은 4비트 연산과 길이 0 캐시를 받지 못한다
-  - **Windows는 CPU만**: NuGet WebGPU 플러그인(`Microsoft.ML.OnnxRuntime.EP.WebGpu` 0.6.0)은 함께 든 셰이더 컴파일러가 Agility SDK와 맞지 않고, Agility SDK가 켜지지 않는 대부분의 PC에서 프로세스가 바로 끝난다. DirectML은 NVIDIA에서도 느렸다. CPU만으로도 예전 PyTorch CUDA보다 빠르다 (10초 이하 0.4~1.2초, 40초 약 5초)
+  - **Windows도 GPU: WebGPU를 Vulkan 백엔드로** (2026-12-18). 이전: Windows는 CPU만. GPU 있는 Windows 사용자가 GPU를 두고 CPU로 도는 것에 위화감을 느낄 것이라 다시 봤다
+    - D3D12 백엔드가 막혔던 이유: 플러그인(`Microsoft.ML.OnnxRuntime.EP.WebGpu` 0.6.0)에 `dxcompiler.dll`만 있고 `dxil.dll`이 없다. 같은 버전의 `dxil.dll`을 넣어도 셰이더 컴파일이 `E_FAIL`이었고, Agility SDK가 켜지지 않는 PC에서는 프로세스가 끝난다. Vulkan 백엔드는 둘 다 거치지 않는다
+    - 데스크톱 NVIDIA GPU, 13개 녹음: 인코더 GPU(q4f16) + 디코더 CPU가 10초 이하 0.13~0.37초(CPU 0.38~0.88초), 40초 1.5초(CPU 4.3초), 받아쓴 글은 모두 같았고 RAM은 3.1GB → 0.6GB
+    - `auto`는 Vulkan GPU면 내장 그래픽도 쓰고, 실패하면 CPU로. 비슷한 앱을 따랐다: Handy는 Windows x64에 Vulkan 백엔드를 넣고 `Auto`(가장 나은 장치, 내장 포함, 실패하면 CPU)·`CPU`·`GPU` 설정, GPU가 있으면 큰 모델을 추천. OpenWhispr는 GPU 팩을 따로 받게 하되 Intel 내장도 Vulkan 대상
+    - 고르지 않은 것: CUDA(`OnnxRuntime.Gpu`, CUDA·cuDNN DLL만 1GB 넘게 더 받아야 하고 NVIDIA만), DirectML(NVIDIA에서도 느렸다), Vulkan 로더 함께 배포(시스템 로더를 미리 불러 두면 된다), `auto`에서 외장 GPU만(제조사로는 AMD APU 내장을 가르지 못한다)
+    - 기존 CPU 사용자는 업데이트 뒤 q4f16 인코더를 저절로 받는다 (첫 릴리스 전이라 해당하는 사람이 거의 없다)
+  - Windows CPU(인코더·디코더 CPU)도 예전 PyTorch CUDA보다 빠르다 (10초 이하 0.4~1.2초, 40초 약 5초)
   - Mac(인코더 WebGPU + 디코더 CPU): 10초 이하 0.12~0.28초, 40초 1.2초, 메모리 2.0GB
 - **4비트 행렬곱의 `accuracy_level`을 0 → 4로**: Mac CPU에서 2~3배 빠르고 결과는 같았다. 릴리스에 넣지 않고 서버가 받은 그래프 파일만 고쳐 옆에 둔다(`*.a4.onnx`, 수 MB). 받은 원본의 해시 확인과 섞이지 않는다
 - **모델 위치**: Windows `%LOCALAPPDATA%\voxt\models`, Mac `~/.cache/voxt/models` (설정 폴더에 수 GB를 두지 않음). 리비전과 파일 해시를 코드에 고정해, 변환본이 바뀌어도 확인한 파일만 쓴다. 장치에 맞는 인코더 하나와 디코더만 받는다
