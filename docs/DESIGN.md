@@ -192,7 +192,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - 로그는 언어와 관계없이 한국어
 - 언어: 설정 `uiLanguage` = `system`(기본) | `ko` | `en`. `system`이면 운영체제 표시 언어가 한국어일 때 한국어, 그 밖에는 영어. Windows는 `CurrentUICulture`, macOS는 `CFLocaleCopyPreferredLanguages`의 첫 항목 (Finder·로그인으로 띄우면 `LANG`이 없다)
 - 시작할 때 설정을 읽은 직후 한 번 정하고, 실행 중에는 바꾸지 않는다. "고급 → 화면 언어"(시스템 / 한국어 / English)에서 바꾸면 저장하고 **지금 다시 시작**을 보인다. 다시 시작한 앱은 설정 창을 연다
-- 서버가 보낸 오류는 `error.type`이 알려진 것이면 앱의 문구로, 모르는 것이면 서버의 `error.message`를 그대로 보인다. 앱은 서버 요청에 `Accept-Language`를, 자기가 띄우는 서버에는 `VOXT_LANG`을 넘긴다 (§6.7)
+- 서버가 보낸 오류(`error.message`, `/health`의 `error`)는 그대로 보인다. 앱은 서버 요청에 `Accept-Language`(지금 화면 언어)를 보내 서버가 그 언어로 답하게 하고, 자기가 띄우는 모든 서버 프로세스(서버, `pair`·`set-model`·모델 지우기 같은 명령)에는 `VOXT_LANG`을 넘긴다 (§6.7)
 - 화면 미리보기는 `--lang ko|en`으로 두 언어를 캡처한다
 
 ### 4.3 로컬 LLM 정리 (보류)
@@ -322,7 +322,7 @@ voxt/
   - macOS: 시스템 mDNSResponder에 `dns-sd -R`로 등록 (자식 프로세스, 죽으면 30초 안에 다시 실행). mDNSResponder는 IP가 바뀌어도 알아서 다시 알린다
   - Windows: `DnsServiceRegister`(dnsapi.dll). 호스트 이름은 이 PC의 이름(`<호스트 이름>.local`): Windows 응답기는 그 이름에만 주소(A·AAAA)를 답한다. 사설 LAN 주소(10/8, 172.16/12, 192.168/16)가 있으면 그것을 알린다(VPN 주소는 LAN의 PC에서 닿지 않음). 30초마다 주소를 확인해 바뀌면 다시 등록한다. 2026-12-16 Mac의 `dns-sd -B`·`-L`에서 찾고 TXT까지 읽음, 서버를 끄면 사라짐
   - Linux: 알리지 않는다 (앱에서 주소 직접 입력)
-- **언어**: HTTP 오류의 `error.message`는 요청의 `Accept-Language`가 `ko`로 시작하거나 헤더가 없으면 한국어(옛 앱은 헤더 없이 message를 그대로 보인다), 그 밖이면 영어. `error.type`·상태 코드는 언어와 관계없다. 터미널 출력(`pair` 등)은 `VOXT_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG` → 운영체제 언어 순으로 정한다. Mac 설치 스크립트도 같은 순서. 로그는 한국어
+- **언어**: HTTP 오류의 `error.message`와 `/health`의 `error`(모델 로딩·받기 오류)는 요청의 `Accept-Language`로 고른다: q 값이 가장 큰 `ko`/`ko-*`면 한국어, 그 밖이면 영어, **헤더가 없으면 한국어**(옛 앱은 헤더 없이 message를 그대로 보인다). 서버가 내는 문구는 두 언어를 함께 들고 있다가 요청마다 고른다. .NET·ONNX Runtime의 시스템 예외 문구는 그대로. `error.type`·상태 코드는 언어와 관계없다. 터미널 출력(`pair` 등)은 `VOXT_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG` → 운영체제 언어(Windows `GetUserDefaultUILanguage`, macOS 선호 언어. 서버는 `InvariantGlobalization`이라 .NET 문화로는 알 수 없다) 순. Mac 설치 스크립트도 같은 순서(마지막은 `defaults read -g AppleLanguages`). 로그는 한국어
 - **페어링 코드**: 서버 컴퓨터의 터미널에서 `voxt-server pair` (Mac은 `sh pair.sh`로 감쌈)
   - 6자리 숫자를 만들어 해시와 만료 시각(5분)을 상태 폴더에 쓰고, 코드를 크게 보여 준 뒤 기기가 페어링될 때까지 기다린다(연결된 기기 이름을 보여 주고 끝남). 실행 중인 서버와 따로 통신하지 않고 파일로만 주고받는다. 상태 폴더에 쓸 수 있는 사람(서버 컴퓨터의 그 사용자)만 페어링을 열 수 있다는 점이 보안의 근거
   - `POST /v1/pair` `{code, device_name, previous_device_id?}` → `{token, device_id, server_id, server_name}`. 토큰 없이 부를 수 있는 유일한 엔드포인트. 코드는 한 번 쓰면 끝, 틀리면 5번까지(넘으면 그 코드 폐기), 만료되면 거부
