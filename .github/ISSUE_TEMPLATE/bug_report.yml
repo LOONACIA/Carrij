@@ -32,7 +32,7 @@ body:
     attributes:
       label: voxt 버전 / voxt version
       description: 설정 창 → 고급 → 버전 / Settings → Advanced → Version
-      placeholder: "0.1.0"
+      placeholder: "0.2.0"
     validations:
       required: true
 
