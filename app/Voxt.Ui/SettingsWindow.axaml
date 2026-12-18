@@ -258,13 +258,30 @@
                                 AutomationProperties.HelpText="{Binding UpdateHelp, Source={x:Static t:UiText.Current}}"
                                 IsEnabled="{Binding Update.ButtonEnabled}"
                                 Command="{Binding Update.ApplyUpdateCommand}" />
-                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                            <PathIcon Data="{StaticResource IconDownload}" Width="16" Height="16"
-                                      Foreground="{DynamicResource StatusInfo}" VerticalAlignment="Center" />
+                        <PathIcon Data="{StaticResource IconDownload}" Width="16" Height="16" DockPanel.Dock="Left" Margin="0,1,10,0"
+                                  Foreground="{DynamicResource StatusInfo}" VerticalAlignment="Top" />
+                        <!-- 새 버전 줄, 릴리스 노트 요약(첫 목록 몇 항목), 전체 노트 링크 -->
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock x:Name="UpdateNoticeText" FontSize="13" FontWeight="Medium"
-                                       Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextPrimary}"
                                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                                        Text="{Binding Update.NoticeText}" />
+                            <ui:PlainItems ItemsSource="{Binding Update.Notes}" IsVisible="{Binding Update.NotesVisible}">
+                                <ui:PlainItems.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <DockPanel Margin="0,1,0,0">
+                                            <TextBlock Text="·" DockPanel.Dock="Left" Margin="2,0,7,0" FontSize="12"
+                                                       Foreground="{DynamicResource TextSecondary}" />
+                                            <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextSecondary}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ui:PlainItems.ItemTemplate>
+                            </ui:PlainItems>
+                            <Button x:Name="UpdateNotesLink" Classes="TextLink" HorizontalAlignment="Left" Margin="0,2,0,0"
+                                    Content="{Binding ReleaseNotesLink, Source={x:Static t:UiText.Current}}"
+                                    IsVisible="{Binding Update.NotesLinkVisible}"
+                                    Command="{Binding Update.OpenNotesCommand}" />
                         </StackPanel>
                     </DockPanel>
                 </Border>

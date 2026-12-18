@@ -29,4 +29,5 @@ public abstract partial class UiText
     public abstract string VersionDownloading(string? current, string? version, int percent);
     public abstract string VersionReady(string? current, string? version);
     public abstract string CheckUpdate { get; }
+    public abstract string ReleaseNotesLink { get; }
 }

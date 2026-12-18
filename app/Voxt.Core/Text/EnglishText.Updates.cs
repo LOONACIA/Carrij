@@ -29,4 +29,5 @@ public sealed partial class EnglishText
     public override string VersionDownloading(string? current, string? version, int percent) => $"voxt {current} · Downloading {version} ({percent}%)";
     public override string VersionReady(string? current, string? version) => $"voxt {current} · Downloaded {version}";
     public override string CheckUpdate => "Check for updates";
+    public override string ReleaseNotesLink => "See all changes";
 }

@@ -4,8 +4,12 @@ using CommunityToolkit.Mvvm.Input;
 namespace Voxt.Presentation;
 
 public sealed partial class UpdateViewModel(Updater? updater, Action applyUpdate, Action checkUpdate,
-    string fallbackVersion) : ObservableObject
+    string fallbackVersion, IShell? shell = null) : ObservableObject
 {
+    /// <summary>새 버전의 릴리스 노트 요약 (맨 위 카드).</summary>
+    [ObservableProperty] private IReadOnlyList<string> _notes = [];
+    [ObservableProperty] private bool _notesVisible;
+    [ObservableProperty] private bool _notesLinkVisible;
     [ObservableProperty] private bool _noticeVisible;
     [ObservableProperty] private string _noticeText = "";
     [ObservableProperty] private string _buttonText = "";
@@ -16,6 +20,12 @@ public sealed partial class UpdateViewModel(Updater? updater, Action applyUpdate
 
     [RelayCommand]
     private void ApplyUpdate() => applyUpdate();
+
+    [RelayCommand]
+    private void OpenNotes()
+    {
+        if (updater?.NotesUrl is { } url) shell?.Open(url);
+    }
 
     [RelayCommand]
     private void Version()
@@ -40,6 +50,9 @@ public sealed partial class UpdateViewModel(Updater? updater, Action applyUpdate
             UpdatePhase.Failed => UiText.Current.RetryError(u!.Error),
             _ => UiText.Current.UpdateAvailable(u?.NewVersion, current),
         };
+        Notes = notice ? u!.Notes : [];
+        NotesVisible = Notes.Count > 0;
+        NotesLinkVisible = notice && shell is not null && u!.NotesUrl is not null;
         ButtonText = phase == UpdatePhase.Ready ? UiText.Current.Restart : UiText.Current.Update;
         ButtonEnabled = phase != UpdatePhase.Downloading;
 

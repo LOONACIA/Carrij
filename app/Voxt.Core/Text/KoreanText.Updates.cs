@@ -29,4 +29,5 @@ public sealed partial class KoreanText
     public override string VersionDownloading(string? current, string? version, int percent) => $"voxt {current} · {version} 받는 중 ({percent}%)";
     public override string VersionReady(string? current, string? version) => $"voxt {current} · {version}을 받아 둠";
     public override string CheckUpdate => "업데이트 확인";
+    public override string ReleaseNotesLink => "변경 사항 전체 보기";
 }

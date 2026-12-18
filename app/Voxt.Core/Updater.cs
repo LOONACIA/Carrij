@@ -51,6 +51,11 @@ public sealed class Updater
     public string? NewVersion { get; private set; }
     public int Percent { get; private set; }
     public string? Error { get; private set; }
+    /// <summary>새 버전의 릴리스 노트 요약 (화면 언어). 받지 못했으면 빈 목록.</summary>
+    public IReadOnlyList<string> Notes { get; private set; } = [];
+    public string? NotesUrl => NewVersion is null ? null : ReleaseNotes.PageUrl(NewVersion);
+
+    private DateTime? _lastChecked;
 
     public event Action? Changed;
 
@@ -69,7 +74,10 @@ public sealed class Updater
         try
         {
             _update = await _manager.CheckForUpdatesAsync();
-            NewVersion = _update?.TargetFullRelease.Version.ToString();
+            var version = _update?.TargetFullRelease.Version.ToString();
+            if (version is not null && version != NewVersion) Notes = await FetchNotesAsync(version);
+            NewVersion = version;
+            _lastChecked = DateTime.UtcNow;
             if (_update is not null) Log.Info($"새 버전 {NewVersion} (지금 {CurrentVersion})");
             Set(_update is null ? UpdatePhase.UpToDate : UpdatePhase.Available);
         }
@@ -79,6 +87,30 @@ public sealed class Updater
             Log.Warn($"업데이트 확인 실패: {ex.Message}");
             Error = UiText.Current.UpdateCheckFailed;
             Set(UpdatePhase.Failed);
+        }
+    }
+
+    /// <summary>확인한 적이 없거나 <paramref name="maxAge"/>보다 오래됐으면 확인한다 (설정 창을 열 때).</summary>
+    public Task CheckIfStaleAsync(TimeSpan maxAge) =>
+        Phase is UpdatePhase.Idle or UpdatePhase.Failed || _lastChecked is { } last && DateTime.UtcNow - last > maxAge
+            ? CheckAsync() : Task.CompletedTask;
+
+    /// <summary>GitHub 릴리스 본문을 받아 요약한다. 실패해도 업데이트 알림은 그대로 낸다 (빈 목록).</summary>
+    private static async Task<IReadOnlyList<string>> FetchNotesAsync(string version)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("voxt");
+            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            var repo = new Uri(RepoUrl).AbsolutePath.Trim('/');
+            var json = await http.GetStringAsync($"https://api.github.com/repos/{repo}/releases/tags/v{version}");
+            return ReleaseNotes.Summarize(ReleaseNotes.BodyFromJson(json), UiText.Current.LanguageCode);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"릴리스 노트를 받지 못함: {ex.Message}");
+            return [];
         }
     }
 

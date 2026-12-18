@@ -126,12 +126,12 @@ public sealed class VoxtApp : IDisposable
         if (_settingsError is not null)
             Platform.Overlay.ShowStatus(OverlayKind.Warning, UiText.Current.CheckSettings, _settingsError, TimeSpan.FromSeconds(8));
 
-        // 새 버전 확인: 시작하고 조금 뒤, 그다음은 6시간마다. 저절로 바꾸지 않고 알리기만 한다
+        // 새 버전 확인: 시작하고 바로(설정 창을 금방 열어도 알고 있게), 그다음은 6시간마다. 저절로 바꾸지 않고 알리기만 한다
         if (Updater.Phase != UpdatePhase.Unavailable)
         {
             _updateTimer = (Platform.Time ?? TimeProvider.System).CreateTimer(
                 _ => Platform.Dispatcher.Post(async () => await Updater.CheckAsync()),
-                null, TimeSpan.FromSeconds(30), TimeSpan.FromHours(6));
+                null, TimeSpan.FromSeconds(3), TimeSpan.FromHours(6));
         }
     }
 

@@ -50,7 +50,7 @@ public sealed class SettingsViewModel : IDisposable
         Transcription = new(settings, dictation, dispatcher, Server, RefreshModelLock);
         InstalledModels = new(settings, dictation);
         InstalledModels.Deleted += OnModelDeleted;
-        Update = new(updater, applyUpdate, checkUpdate, fallbackVersion);
+        Update = new(updater, applyUpdate, checkUpdate, fallbackVersion, shell);
         Share = new(settings, dictation, dispatcher, time ?? TimeProvider.System, () => Server.WantRemote);
         ServerUpdate = new(dictation, clipboard, dispatcher, time ?? TimeProvider.System, updater?.CurrentVersion ?? fallbackVersion);
         Behavior = new(settings, dictation, autostart, overlay, dispatcher);
@@ -58,7 +58,12 @@ public sealed class SettingsViewModel : IDisposable
         Update.Refresh();
         settings.Changed += OnSettingsChanged;
         dictation.ServerStatusChanged += RefreshModelLock;
-        if (updater is not null) updater.Changed += Update.Refresh;
+        if (updater is not null)
+        {
+            updater.Changed += Update.Refresh;
+            // 창을 열었을 때 확인이 오래됐으면 다시: 맨 위 카드가 지금 상태를 보이게
+            _ = updater.CheckIfStaleAsync(TimeSpan.FromHours(1));
+        }
     }
 
     public void OnWindowActivated()
