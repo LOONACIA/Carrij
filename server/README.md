@@ -19,7 +19,7 @@ curl.exe -F file=@<녹음.wav> -F model=voxt http://127.0.0.1:54321/v1/audio/tra
 | 옵션 | 기본값 | |
 |---|---|---|
 | `--model` | `2.0` | `2.0`, `nano` 또는 `onnx/`와 `tokenizer.json`이 있는 변환본 폴더. `fake`: 모델 없이 곧바로 뜨는 가짜 엔진 (확인용) |
-| `--device` | `auto` | 인코더를 돌릴 곳. `auto`(Mac은 WebGPU, 그 밖은 CPU), `webgpu`, `cpu` |
+| `--device` | `auto` | 인코더를 돌릴 곳. `auto`(GPU가 있으면 WebGPU: Mac은 Metal, Windows는 Vulkan. 없거나 GPU로 불러오지 못하면 CPU), `webgpu`, `cpu` |
 | `--threads` | 코어 수 (최대 8) | CPU 추론 스레드 수 |
 | `--port` | `0` | 0이면 OS가 빈 포트를 고르고 stdout 첫 줄로 알린다 (`--remote`면 8765) |
 | `--host` | `127.0.0.1` | `--remote`면 `0.0.0.0` |

@@ -171,7 +171,7 @@ internal sealed record ServerOptions
                                     모델을 이 컴퓨터에 다 받아 두었는지와 더 받을 바이트 (JSON 한 줄)
 
           --model 2.0|nano|fake|폴더  기본값 2.0. 처음 쓰면 Hugging Face에서 받는다. fake: 모델 없는 가짜 엔진 (확인용)
-          --device auto|webgpu|cpu    인코더를 돌릴 곳. auto: Mac은 WebGPU, 그 밖은 CPU. 디코더는 늘 CPU
+          --device auto|webgpu|cpu    인코더를 돌릴 곳. auto: GPU(Mac은 Metal, Windows는 Vulkan)가 있으면 WebGPU, 없으면 CPU. 디코더는 늘 CPU
           --threads N                 CPU 추론 스레드 수 (기본값: 코어 수, 최대 8)
           --remote                    원격 서버로 실행: mDNS로 LAN에 알리고 페어링한 기기의 토큰을 받는다
                                       (--host 기본값 0.0.0.0, --port 기본값 8765)
@@ -198,7 +198,7 @@ internal sealed record ServerOptions
                                     Show whether the model is ready and bytes left to download (one line of JSON)
 
           --model 2.0|nano|fake|DIR   Default: 2.0. Downloads from Hugging Face on first use. Use fake for testing.
-          --device auto|webgpu|cpu    Encoder device. auto uses WebGPU on Mac and CPU elsewhere. The decoder always uses CPU.
+          --device auto|webgpu|cpu    Encoder device. auto uses WebGPU when a GPU is available (Metal on Mac, Vulkan on Windows), otherwise CPU. The decoder always uses CPU.
           --threads N                 CPU inference threads (default: core count, up to 8)
           --remote                    Advertise on the LAN via mDNS and accept paired device tokens
                                       (defaults: --host 0.0.0.0, --port 8765)

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.EP.WebGpu;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -51,15 +52,19 @@ internal sealed class OnnxAsrEngine : IAsrEngine
     public string Status => _status;
 
     /// <summary>
-    /// 인코더를 WebGPU로 돌리려는지. auto: Mac은 WebGPU(Metal). Windows는 WebGPU 플러그인이 D3D12 Agility SDK 없이 죽는 문제가 있어 CPU (설계 §7.1).
-    /// WebGPU면 인코더 q4f16, 아니면 q4를 받는다.
+    /// 인코더를 WebGPU로 돌리려는지. auto: Mac은 WebGPU(Metal), Windows는 시스템에 Vulkan 로더가 있으면 WebGPU(Vulkan) (설계 §4.1).
+    /// x64 서버가 ARM PC에서 에뮬레이션으로 돌면 CPU. WebGPU면 인코더 q4f16, 아니면 q4를 받는다.
     /// </summary>
     public static bool WantsWebGpu(string device) => device switch
     {
         "webgpu" => true,
         "cpu" => false,
-        _ => OperatingSystem.IsMacOS(),
+        _ => OperatingSystem.IsMacOS()
+             || (OperatingSystem.IsWindows() && RuntimeInformation.OSArchitecture == Architecture.X64 && File.Exists(WindowsVulkanLoader)),
     };
+
+    /// <summary>GPU 드라이버가 설치하는 Vulkan 로더. Windows에서는 WebGPU를 D3D12가 아니라 Vulkan으로 돌린다 (설계 §4.1).</summary>
+    private static string WindowsVulkanLoader => Path.Combine(Environment.SystemDirectory, "vulkan-1.dll");
 
     public void StartLoading() => new Thread(Load) { Name = "model-loader", IsBackground = true }.Start();
 
@@ -79,40 +84,24 @@ internal sealed class OnnxAsrEngine : IAsrEngine
                 Log.Warn("WebGPU 장치를 찾지 못해 CPU로 돌립니다");
             }
 
-            var encVariant = gpu is not null ? "q4f16" : "q4";
-            var dir = ResolveModelDirectory(encVariant);
-            _tok = new Tokenizer(Path.Combine(dir, "tokenizer.json"));
-            var encPath = Path.Combine(dir, "onnx", $"encoder_model_{encVariant}.onnx");
-            var decPath = Path.Combine(dir, "onnx", "decoder_model_merged_q4.onnx");
-            // GPU에서는 accuracy_level을 쓰지 않으므로 원본 그대로
-            _enc = Open(gpu is null ? Patched(encPath) : encPath, gpu);
-            _dec = Open(Patched(decPath), null);
-            _device = gpu is not null ? "webgpu" : "cpu";
-            _dtype = encVariant;
-            Log.Info(gpu is not null
-                ? $"인코더: WebGPU ({gpu.HardwareDevice.Vendor} {gpu.HardwareDevice.Type}), 디코더: CPU {_threads}스레드"
-                : $"인코더·디코더: CPU {_threads}스레드");
-
-            if (_dec.InputMetadata["encoder_hidden_states"].ElementDataType != TensorElementType.Float)
-                throw new ModelException(new(
-                    "디코더는 float32 입력(q4)이어야 합니다.",
-                    "The decoder requires float32 input (q4)."));
-            _pastNames = _dec.InputNames.Where(n => n.StartsWith("past_key_values.", StringComparison.Ordinal)).ToArray();
-            _pastShapes = _pastNames.Select(n =>
+            if (gpu is not null && _requestedDevice != "webgpu")
             {
-                var d = _dec.InputMetadata[n].Dimensions;
-                return new long[] { 1, d[1], 0, d[3] };
-            }).ToArray();
-            _decOutputNames = _dec.OutputNames.ToArray();
-            // present.* 출력을 다음 호출의 past_key_values.* 입력으로
-            _pastIndex = _pastNames.Select(n => Array.IndexOf(_decOutputNames, "present." + n["past_key_values.".Length..])).ToArray();
-            if (_pastIndex.Any(i => i < 0))
-                throw new ModelException(new(
-                    "디코더의 present.* 출력이 past_key_values.* 입력과 맞지 않습니다.",
-                    "The decoder’s present.* outputs do not match its past_key_values.* inputs."));
-
-            // 첫 추론은 느리므로(WebGPU 셰이더 컴파일 등) 무음 1초로 미리 한 번 돌린다
-            Run(new float[16_000], "ko", "clean", CancellationToken.None);
+                // auto: GPU에서 열거나 첫 추론이 실패하면(드라이버, 셰이더 컴파일 등) CPU로 다시
+                try
+                {
+                    LoadOn(gpu);
+                }
+                catch (Exception ex) when (ex is not (ModelException or OperationCanceledException))
+                {
+                    Log.Warn($"GPU로 불러오지 못해 CPU로 돌립니다: {ex.GetType().Name}: {ex.Message}");
+                    DisposeSessions();
+                    LoadOn(null);
+                }
+            }
+            else
+            {
+                LoadOn(gpu);
+            }
             _loadS = sw.Elapsed.TotalSeconds;
             if (_disposed)
             {
@@ -134,6 +123,45 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             _status = "error";
             Log.Error("모델 로딩 실패", ex);
         }
+    }
+
+    /// <summary>모델을 받고(없으면) 세션을 열어 한 번 돌려 본다. gpu가 null이면 인코더도 CPU.</summary>
+    private void LoadOn(OrtEpDevice? gpu)
+    {
+        var encVariant = gpu is not null ? "q4f16" : "q4";
+        var dir = ResolveModelDirectory(encVariant);
+        _tok = new Tokenizer(Path.Combine(dir, "tokenizer.json"));
+        var encPath = Path.Combine(dir, "onnx", $"encoder_model_{encVariant}.onnx");
+        var decPath = Path.Combine(dir, "onnx", "decoder_model_merged_q4.onnx");
+        // GPU에서는 accuracy_level을 쓰지 않으므로 원본 그대로
+        _enc = Open(gpu is null ? Patched(encPath) : encPath, gpu);
+        _dec = Open(Patched(decPath), null);
+        _device = gpu is not null ? "webgpu" : "cpu";
+        _dtype = encVariant;
+        Log.Info(gpu is not null
+            ? $"인코더: WebGPU ({gpu.HardwareDevice.Vendor} {gpu.HardwareDevice.Type}{(OperatingSystem.IsWindows() ? ", Vulkan" : "")}), 디코더: CPU {_threads}스레드"
+            : $"인코더·디코더: CPU {_threads}스레드");
+
+        if (_dec.InputMetadata["encoder_hidden_states"].ElementDataType != TensorElementType.Float)
+                throw new ModelException(new(
+                    "디코더는 float32 입력(q4)이어야 합니다.",
+                    "The decoder requires float32 input (q4)."));
+            _pastNames = _dec.InputNames.Where(n => n.StartsWith("past_key_values.", StringComparison.Ordinal)).ToArray();
+            _pastShapes = _pastNames.Select(n =>
+            {
+                var d = _dec.InputMetadata[n].Dimensions;
+                return new long[] { 1, d[1], 0, d[3] };
+            }).ToArray();
+            _decOutputNames = _dec.OutputNames.ToArray();
+            // present.* 출력을 다음 호출의 past_key_values.* 입력으로
+            _pastIndex = _pastNames.Select(n => Array.IndexOf(_decOutputNames, "present." + n["past_key_values.".Length..])).ToArray();
+            if (_pastIndex.Any(i => i < 0))
+                throw new ModelException(new(
+                    "디코더의 present.* 출력이 past_key_values.* 입력과 맞지 않습니다.",
+                    "The decoder’s present.* outputs do not match its past_key_values.* inputs."));
+
+        // 첫 추론은 느리므로(WebGPU 셰이더 컴파일 등) 무음 1초로 미리 한 번 돌린다
+        Run(new float[16_000], "ko", "clean", CancellationToken.None);
     }
 
     /// <summary>별칭이면 받아 둔 폴더(없으면 받는다), 아니면 그 폴더 (개발용: 직접 받아 둔 변환본).</summary>
@@ -172,6 +200,8 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             {
                 if (!_webGpuRegistered)
                 {
+                    // Dawn은 vulkan-1.dll을 이름만으로 찾다가 실패한다(오류 87). 시스템 로더를 먼저 올려 두면 그것을 쓴다
+                    if (OperatingSystem.IsWindows() && File.Exists(WindowsVulkanLoader)) NativeLibrary.Load(WindowsVulkanLoader);
                     env.RegisterExecutionProviderLibrary("webgpu_ep", WebGpuEp.GetLibraryPath());
                     _webGpuRegistered = true;
                 }
@@ -185,6 +215,13 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         }
     }
 
+    /// <summary>
+    /// Windows는 Dawn의 D3D12 백엔드를 쓰지 않는다: 플러그인에 든 DXC(dxil.dll 없음)로 셰이더 컴파일이 실패하고,
+    /// Agility SDK가 켜지지 않는 PC에서는 프로세스가 끝난다. Vulkan은 둘 다 거치지 않는다 (결정 기록, 2026-12-18).
+    /// </summary>
+    private static Dictionary<string, string> GpuOptions =>
+        OperatingSystem.IsWindows() ? new() { ["dawnBackendType"] = "Vulkan" } : [];
+
     private InferenceSession Open(string path, OrtEpDevice? gpu)
     {
         using var so = new SessionOptions
@@ -193,7 +230,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             InterOpNumThreads = 1,
             LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR,
         };
-        if (gpu is not null) so.AppendExecutionProvider(OrtEnv.Instance(), [gpu], new Dictionary<string, string>());
+        if (gpu is not null) so.AppendExecutionProvider(OrtEnv.Instance(), [gpu], GpuOptions);
         return new InferenceSession(path, so);
     }
 
