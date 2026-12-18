@@ -7,10 +7,15 @@ namespace Voxt.Presentation;
 /// <summary>
 /// 원격 서버가 이 앱보다 예전 버전이면 설정 창 맨 위에 알리고, 누르면 서버가 스스로 업데이트하게 한다 (설계 §6.7).
 /// 손으로 띄운 서버면 Mac 터미널에서 실행할 명령을 복사하게 한다. 저절로 업데이트하지 않는다.
+/// 앱 업데이트 카드와 같은 흐름: 갈 버전과 지금 버전, 릴리스 노트 요약, 전체 보기 링크.
 /// </summary>
 public sealed partial class ServerUpdateViewModel(DictationService dictation, IClipboard clipboard, IUiDispatcher dispatcher,
-    TimeProvider time, string appVersion) : ObservableObject
+    TimeProvider time, string appVersion, Updater? updater = null, IShell? shell = null,
+    Func<string, Task<IReadOnlyList<string>>>? fetchNotes = null) : ObservableObject
 {
+    private string? _notesVersion;
+    private IReadOnlyList<string> _fetchedNotes = [];
+
     private enum Phase { Idle, Updating, NeedsCommand, Copied, Notified, Failed, Dismissed }
 
     /// <summary>다시 시작한 서버가 새 버전으로 붙기를 이만큼 기다린다.</summary>
@@ -25,6 +30,15 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
     [ObservableProperty] private string _buttonText = "";
     [ObservableProperty] private bool _buttonEnabled;
     [ObservableProperty] private bool _buttonVisible = true;
+    [ObservableProperty] private IReadOnlyList<string> _notes = [];
+    [ObservableProperty] private bool _notesVisible;
+    [ObservableProperty] private bool _notesLinkVisible;
+
+    /// <summary>서버가 업데이트하면 갈 버전 (이 앱과 최신 릴리스 중 새것).</summary>
+    private string Target => ServerVersion.Display(Updater.ServerTarget(appVersion, updater?.NewVersion));
+
+    [RelayCommand]
+    private void OpenNotes() => shell?.Open(ReleaseNotes.PageUrl(Target));
 
     public void Refresh()
     {
@@ -39,7 +53,7 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
         if (_phase == Phase.Idle && mode == "manual") _phase = Phase.NeedsCommand;
 
         NoticeVisible = _phase == Phase.Updating || older && _phase != Phase.Dismissed;
-        string versions = server is null ? "" : UiText.Current.Versions(ServerVersion.Display(server), ServerVersion.Display(appVersion));
+        string target = Target;
         NoticeText = _phase switch
         {
             Phase.Updating => UiText.Current.UpdatingServer,
@@ -47,11 +61,30 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
             Phase.Copied => UiText.Current.UpdateCopied,
             Phase.Notified => UiText.Current.Notified,
             Phase.Failed => UiText.Current.RetryError(_error),
-            _ => UiText.Current.ServerUpdate(versions),
+            _ => UiText.Current.ServerUpdateAvailable(target, server is null ? "?" : ServerVersion.Display(server)),
         };
         ButtonText = _phase is Phase.NeedsCommand or Phase.Copied ? UiText.Current.CopyCommand : mode == "app" ? UiText.Current.NotifyServer : UiText.Current.UpdateServer;
         ButtonEnabled = _phase != Phase.Updating;
         ButtonVisible = _phase != Phase.Notified;
+
+        bool showNotes = NoticeVisible && _phase != Phase.Updating;
+        if (showNotes && _notesVersion != target) LoadNotes(target);
+        Notes = showNotes && _notesVersion == target ? _fetchedNotes : [];
+        NotesVisible = Notes.Count > 0;
+        NotesLinkVisible = showNotes && shell is not null;
+    }
+
+    private async void LoadNotes(string version)
+    {
+        _notesVersion = version;
+        _fetchedNotes = [];
+        var notes = await (fetchNotes ?? ReleaseNotes.FetchAsync)(version);
+        dispatcher.Post(() =>
+        {
+            if (_notesVersion != version) return;
+            _fetchedNotes = notes;
+            Refresh();
+        });
     }
 
     [RelayCommand]
@@ -61,6 +94,12 @@ public sealed partial class ServerUpdateViewModel(DictationService dictation, IC
         {
             _phase = clipboard.TrySetText(ServerInvite.UpdateCommand) ? Phase.Copied : Fail(UiText.Current.CopyFailed);
             Refresh();
+            return;
+        }
+        // 이 PC가 녹음·받아쓰는 중이면 서버를 다시 시작시키지 않는다 (앱 업데이트와 같다). 서버 PC에 알리기는 다시 시작하지 않아 괜찮다
+        if (dictation.RemoteServerUpdateMode != "app" && dictation.ServerLockReason() is { } reason)
+        {
+            dictation.ShowInfo(UiText.Current.UpdateBlocked, reason);
             return;
         }
         _phase = Phase.Updating;

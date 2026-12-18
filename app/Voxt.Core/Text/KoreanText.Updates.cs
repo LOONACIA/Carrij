@@ -2,13 +2,15 @@ namespace Voxt;
 
 public sealed partial class KoreanText
 {
-    public override string Versions(string? server, string? app) => $" (서버 {server} · 이 앱 {app})";
     public override string UpdatingServer => "서버를 업데이트하는 중 · 끝나면 다시 연결합니다";
     public override string CommandRequired => "앱에서 업데이트할 수 없는 서버입니다 · 명령을 복사해 Mac 터미널에서 실행하세요";
     public override string UpdateCopied => "명령을 복사했습니다 · Mac 터미널에 붙여 넣으면 서버를 업데이트합니다";
     public override string Notified => "서버 PC에 알렸습니다 · 그 PC에서 voxt를 업데이트하면 서버도 함께 바뀝니다";
     public override string RetryError(string? error) => $"{error} · 다시 눌러 보세요";
-    public override string ServerUpdate(string? versions) => $"서버에 새 버전이 있습니다{versions}";
+    public override string ServerUpdateAvailable(string? version, string? current) => $"서버 새 버전 {version} 사용 가능 (지금 {current})";
+    public override string ServerAlsoOld(string? current) => $"서버(지금 {current})도 업데이트가 필요합니다 · voxt를 업데이트하면 이 자리에서 이어서 할 수 있습니다";
+    public override string ServerUpdateNotice(string? version) => $"voxt 서버 새 버전 {version} 사용 가능";
+    public override string ServerUpdateNoticeText => "눌러서 설정 창을 열면 서버를 업데이트할 수 있습니다.";
     public override string CopyCommand => "명령 복사";
     public override string NotifyServer => "서버 PC에 알리기";
     public override string UpdateServer => "서버 업데이트";

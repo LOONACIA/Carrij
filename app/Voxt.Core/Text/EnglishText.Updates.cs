@@ -2,13 +2,15 @@ namespace Voxt;
 
 public sealed partial class EnglishText
 {
-    public override string Versions(string? server, string? app) => $" (server {server} · app {app})";
     public override string UpdatingServer => "Updating server · Reconnecting when done";
     public override string CommandRequired => "Copy the command and run it in Terminal on the Mac to update this server.";
     public override string UpdateCopied => "Command copied · Paste into Terminal on the Mac to update the server";
     public override string Notified => "Request sent · Updating voxt on the server PC updates the server too";
     public override string RetryError(string? error) => $"{error} · Try again";
-    public override string ServerUpdate(string? versions) => $"Server update available{versions}";
+    public override string ServerUpdateAvailable(string? version, string? current) => $"Server version {version} available (current: {current})";
+    public override string ServerAlsoOld(string? current) => $"The server ({current}) needs an update too. After voxt updates, you can update it here";
+    public override string ServerUpdateNotice(string? version) => $"voxt server {version} is available";
+    public override string ServerUpdateNoticeText => "Open voxt Settings to update the server.";
     public override string CopyCommand => "Copy command";
     public override string NotifyServer => "Notify server PC";
     public override string UpdateServer => "Update server";

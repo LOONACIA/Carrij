@@ -38,6 +38,7 @@ public sealed class VoxtApp : IDisposable
     private readonly string? _settingsError;
     private ITimer? _updateTimer;
     private string? _notifiedVersion;
+    private string? _notifiedServerVersion;
 
     public VoxtPlatform Platform { get; }
     public SettingsService Settings { get; }
@@ -89,6 +90,7 @@ public sealed class VoxtApp : IDisposable
             Platform.Dispatcher, Platform.Time, platform.Conventions, platform.Firewall);
         Updater = new Updater(Platform.Dispatcher, Platform.AppVersion);
         Updater.Changed += OnUpdateChanged;
+        Dictation.ServerStatusChanged += OnServerStatusChanged;
     }
 
     public void Start()
@@ -205,6 +207,20 @@ public sealed class VoxtApp : IDisposable
             _notifiedVersion = null; // 확인해서 새 버전이 있으면 그 알림도 한 번 더
             await Updater.CheckAsync();
         }
+    }
+
+    /// <summary>
+    /// 원격 서버가 이 앱보다 예전이면 트레이 알림을 한 번 (앱 새 버전 알림과 같다, 포커스를 가져가지 않음).
+    /// 업데이트는 설정 창 맨 위 카드에서 누를 때만.
+    /// </summary>
+    private void OnServerStatusChanged()
+    {
+        if (Dictation.RemoteServerVersion is not { } server || !Client.ServerVersion.IsOlder(server, Updater.CurrentVersion)) return;
+        var key = $"{Settings.Current.Server.Url}|{Client.ServerVersion.Display(server)}";
+        if (key == _notifiedServerVersion) return;
+        _notifiedServerVersion = key;
+        var target = Client.ServerVersion.Display(Updater.ServerTarget(Updater.CurrentVersion, Updater.NewVersion));
+        Platform.Tray.ShowNotice(UiText.Current.ServerUpdateNotice(target), UiText.Current.ServerUpdateNoticeText);
     }
 
     private void OnUpdateChanged()

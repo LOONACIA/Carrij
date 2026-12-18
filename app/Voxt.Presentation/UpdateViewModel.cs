@@ -4,8 +4,13 @@ using CommunityToolkit.Mvvm.Input;
 namespace Voxt.Presentation;
 
 public sealed partial class UpdateViewModel(Updater? updater, Action applyUpdate, Action checkUpdate,
-    string fallbackVersion, IShell? shell = null) : ObservableObject
+    string fallbackVersion, IShell? shell = null, Func<string?>? remoteServerVersion = null) : ObservableObject
 {
+    /// <summary>
+    /// 원격 서버가 이 앱과 같은 버전이라 서버 카드는 아직 없지만 새 버전보다는 예전: 앱을 업데이트하면 이어서 서버 카드가 나온다고 알린다.
+    /// 서버가 이 앱보다도 예전이면 서버 카드가 이미 떠 있어 알리지 않는다.
+    /// </summary>
+    [ObservableProperty] private string? _serverAlsoOld;
     /// <summary>새 버전의 릴리스 노트 요약 (맨 위 카드).</summary>
     [ObservableProperty] private IReadOnlyList<string> _notes = [];
     [ObservableProperty] private bool _notesVisible;
@@ -52,6 +57,9 @@ public sealed partial class UpdateViewModel(Updater? updater, Action applyUpdate
         };
         Notes = notice ? u!.Notes : [];
         NotesVisible = Notes.Count > 0;
+        ServerAlsoOld = notice && remoteServerVersion?.Invoke() is { } server && Client.ServerVersion.IsOlder(server, u!.NewVersion)
+            && !Client.ServerVersion.IsOlder(server, current)
+            ? UiText.Current.ServerAlsoOld(Client.ServerVersion.Display(server)) : null;
         NotesLinkVisible = notice && shell is not null && u!.NotesUrl is not null;
         ButtonText = phase == UpdatePhase.Ready ? UiText.Current.Restart : UiText.Current.Update;
         ButtonEnabled = phase != UpdatePhase.Downloading;

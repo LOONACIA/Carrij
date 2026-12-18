@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -11,7 +12,34 @@ public static partial class ReleaseNotes
 {
     public const int MaxItems = 3;
 
+    private static readonly ConcurrentDictionary<string, Task<IReadOnlyList<string>>> Fetched = new();
+
     public static string PageUrl(string version) => $"{Updater.RepoUrl}/releases/tag/v{version}";
+
+    /// <summary>
+    /// 그 버전의 GitHub 릴리스 본문을 받아 화면 언어로 요약한다. 버전마다 한 번만 받는다 (앱 카드와 서버 카드가 함께 쓴다).
+    /// 실패하면 빈 목록: 알림은 요약 없이 그대로 낸다.
+    /// </summary>
+    public static Task<IReadOnlyList<string>> FetchAsync(string version) => Fetched.GetOrAdd(version, DownloadAsync);
+
+    private static async Task<IReadOnlyList<string>> DownloadAsync(string version)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("voxt");
+            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+            var repo = new Uri(Updater.RepoUrl).AbsolutePath.Trim('/');
+            var json = await http.GetStringAsync($"https://api.github.com/repos/{repo}/releases/tags/v{version}");
+            return Summarize(BodyFromJson(json), UiText.Current.LanguageCode);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"릴리스 노트 {version}을 받지 못함: {ex.Message}");
+            Fetched.TryRemove(version, out _); // 다음에 다시
+            return [];
+        }
+    }
 
     /// <summary>요약할 항목이 없으면 빈 목록.</summary>
     public static IReadOnlyList<string> Summarize(string? body, string languageCode)

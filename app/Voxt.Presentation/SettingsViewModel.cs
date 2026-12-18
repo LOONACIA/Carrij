@@ -38,7 +38,7 @@ public sealed class SettingsViewModel : IDisposable
         Action applyUpdate, Action checkUpdate, string fallbackVersion, IClipboard clipboard,
         Func<ServerSettings, string?, Task<Client.LocalModelStatus?>>? query = null, TimeProvider? time = null,
         PlatformConventions? conventions = null, Func<IReadOnlyList<HotkeyPermission>>? missingPermissions = null,
-        Action? restartApp = null)
+        Action? restartApp = null, Func<string, Task<IReadOnlyList<string>>>? releaseNotes = null)
     {
         _dictation = dictation;
         _updater = updater;
@@ -50,9 +50,10 @@ public sealed class SettingsViewModel : IDisposable
         Transcription = new(settings, dictation, dispatcher, Server, RefreshModelLock);
         InstalledModels = new(settings, dictation);
         InstalledModels.Deleted += OnModelDeleted;
-        Update = new(updater, applyUpdate, checkUpdate, fallbackVersion, shell);
+        Update = new(updater, applyUpdate, checkUpdate, fallbackVersion, shell, () => dictation.RemoteServerVersion);
         Share = new(settings, dictation, dispatcher, time ?? TimeProvider.System, () => Server.WantRemote);
-        ServerUpdate = new(dictation, clipboard, dispatcher, time ?? TimeProvider.System, updater?.CurrentVersion ?? fallbackVersion);
+        ServerUpdate = new(dictation, clipboard, dispatcher, time ?? TimeProvider.System, updater?.CurrentVersion ?? fallbackVersion,
+            updater, shell, releaseNotes);
         Behavior = new(settings, dictation, autostart, overlay, dispatcher);
         Advanced = new(dictation, shell, paths, settings, dispatcher, restartApp);
         Update.Refresh();
@@ -61,6 +62,7 @@ public sealed class SettingsViewModel : IDisposable
         if (updater is not null)
         {
             updater.Changed += Update.Refresh;
+            updater.Changed += ServerUpdate.Refresh;
             // 창을 열었을 때 확인이 오래됐으면 다시: 맨 위 카드가 지금 상태를 보이게
             _ = updater.CheckIfStaleAsync(TimeSpan.FromHours(1));
         }
@@ -104,12 +106,17 @@ public sealed class SettingsViewModel : IDisposable
         Advanced?.RefreshDevice(); // 생성 중에 불릴 수 있다
         Server.Refresh();
         Share.Refresh();
-        ServerUpdate.Refresh();
+        ServerUpdate?.Refresh();
+        Update?.Refresh(); // 서버 버전이 바뀌면 "서버도 업데이트" 줄
     }
 
     public void Dispose()
     {
-        if (_updater is not null) _updater.Changed -= Update.Refresh;
+        if (_updater is not null)
+        {
+            _updater.Changed -= Update.Refresh;
+            _updater.Changed -= ServerUpdate.Refresh;
+        }
         _dictation.ServerStatusChanged -= RefreshModelLock;
         _settings.Changed -= OnSettingsChanged;
         InstalledModels.Deleted -= OnModelDeleted;

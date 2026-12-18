@@ -180,6 +180,18 @@
         <Style Selector="Button.CloseCaptionButton:pressed:not(:pointerover) /template/ Border#Wash"><Setter Property="Opacity" Value="0"/></Style>
     </Window.Styles>
 
+    <Window.Resources>
+        <!-- 업데이트 카드의 릴리스 노트 항목 (앱·서버 공용) -->
+        <DataTemplate x:Key="NoteItem" x:DataType="x:String">
+            <DockPanel Margin="0,1,0,0">
+                <TextBlock Text="·" DockPanel.Dock="Left" Margin="2,0,7,0" FontSize="12"
+                           Foreground="{DynamicResource TextSecondary}" />
+                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondary}" />
+            </DockPanel>
+        </DataTemplate>
+    </Window.Resources>
+
     <Grid x:Name="Frame" RowDefinitions="48,*">
         <!-- ───────── 상단 통합 헤더 바 (책상 위에 마루 부리 워드마크와 서버 꼬리표) ───────── -->
         <Border x:Name="TitleBar" Classes.Active="{Binding $parent[Window].IsActive}"
@@ -266,22 +278,18 @@
                                        Foreground="{DynamicResource TextPrimary}"
                                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                                        Text="{Binding Update.NoticeText}" />
-                            <ui:PlainItems ItemsSource="{Binding Update.Notes}" IsVisible="{Binding Update.NotesVisible}">
-                                <ui:PlainItems.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <DockPanel Margin="0,1,0,0">
-                                            <TextBlock Text="·" DockPanel.Dock="Left" Margin="2,0,7,0" FontSize="12"
-                                                       Foreground="{DynamicResource TextSecondary}" />
-                                            <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource TextSecondary}" />
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ui:PlainItems.ItemTemplate>
-                            </ui:PlainItems>
+                            <ui:PlainItems ItemsSource="{Binding Update.Notes}" IsVisible="{Binding Update.NotesVisible}"
+                                           ItemTemplate="{StaticResource NoteItem}" />
                             <Button x:Name="UpdateNotesLink" Classes="TextLink" HorizontalAlignment="Left" Margin="0,2,0,0"
                                     Content="{Binding ReleaseNotesLink, Source={x:Static t:UiText.Current}}"
                                     IsVisible="{Binding Update.NotesLinkVisible}"
                                     Command="{Binding Update.OpenNotesCommand}" />
+                            <DockPanel IsVisible="{Binding Update.ServerAlsoOld, Converter={x:Static ObjectConverters.IsNotNull}}" Margin="0,4,0,0">
+                                <PathIcon Data="{StaticResource IconServer}" Width="12" Height="12" DockPanel.Dock="Left" Margin="0,2,7,0"
+                                          Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Top" />
+                                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"
+                                           Text="{Binding Update.ServerAlsoOld}" />
+                            </DockPanel>
                         </StackPanel>
                     </DockPanel>
                 </Border>
@@ -295,13 +303,22 @@
                                 IsEnabled="{Binding ServerUpdate.ButtonEnabled}"
                                 IsVisible="{Binding ServerUpdate.ButtonVisible}"
                                 Command="{Binding ServerUpdate.ApplyCommand}" />
-                        <PathIcon Data="{StaticResource IconServer}" Width="16" Height="16" DockPanel.Dock="Left" Margin="0,0,10,0"
-                                  Foreground="{DynamicResource StatusInfo}" VerticalAlignment="Center" />
-                        <!-- 글이 길면 단추 앞에서 줄을 바꾼다 (가로 StackPanel 안에서는 바꾸지 않고 단추 밑으로 넘친다) -->
-                        <TextBlock x:Name="ServerUpdateNoticeText" FontSize="13" FontWeight="Medium"
-                                   Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
-                                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                                   Text="{Binding ServerUpdate.NoticeText}" />
+                        <PathIcon Data="{StaticResource IconServer}" Width="16" Height="16" DockPanel.Dock="Left" Margin="0,1,10,0"
+                                  Foreground="{DynamicResource StatusInfo}" VerticalAlignment="Top" />
+                        <!-- 앱 업데이트 카드와 같은 모양: 새 버전 줄, 릴리스 노트 요약, 전체 노트 링크.
+                             글이 길면 단추 앞에서 줄을 바꾼다 (가로 StackPanel 안에서는 바꾸지 않고 단추 밑으로 넘친다) -->
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock x:Name="ServerUpdateNoticeText" FontSize="13" FontWeight="Medium"
+                                       Foreground="{DynamicResource TextPrimary}"
+                                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                       Text="{Binding ServerUpdate.NoticeText}" />
+                            <ui:PlainItems ItemsSource="{Binding ServerUpdate.Notes}" IsVisible="{Binding ServerUpdate.NotesVisible}"
+                                           ItemTemplate="{StaticResource NoteItem}" />
+                            <Button x:Name="ServerUpdateNotesLink" Classes="TextLink" HorizontalAlignment="Left" Margin="0,2,0,0"
+                                    Content="{Binding ReleaseNotesLink, Source={x:Static t:UiText.Current}}"
+                                    IsVisible="{Binding ServerUpdate.NotesLinkVisible}"
+                                    Command="{Binding ServerUpdate.OpenNotesCommand}" />
+                        </StackPanel>
                     </DockPanel>
                 </Border>
 

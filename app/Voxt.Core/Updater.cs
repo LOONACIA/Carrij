@@ -55,6 +55,10 @@ public sealed class Updater
     public IReadOnlyList<string> Notes { get; private set; } = [];
     public string? NotesUrl => NewVersion is null ? null : ReleaseNotes.PageUrl(NewVersion);
 
+    /// <summary>원격 서버를 업데이트하면 갈 버전: 이 앱과 최신 릴리스 중 새것 (서버는 최신 릴리스를 받는다).</summary>
+    public static string ServerTarget(string appVersion, string? latest) =>
+        latest is not null && Client.ServerVersion.IsOlder(appVersion, latest) ? latest : appVersion;
+
     private DateTime? _lastChecked;
 
     public event Action? Changed;
@@ -75,7 +79,7 @@ public sealed class Updater
         {
             _update = await _manager.CheckForUpdatesAsync();
             var version = _update?.TargetFullRelease.Version.ToString();
-            if (version is not null && version != NewVersion) Notes = await FetchNotesAsync(version);
+            if (version is not null && version != NewVersion) Notes = await ReleaseNotes.FetchAsync(version);
             NewVersion = version;
             _lastChecked = DateTime.UtcNow;
             if (_update is not null) Log.Info($"새 버전 {NewVersion} (지금 {CurrentVersion})");
@@ -94,25 +98,6 @@ public sealed class Updater
     public Task CheckIfStaleAsync(TimeSpan maxAge) =>
         Phase is UpdatePhase.Idle or UpdatePhase.Failed || _lastChecked is { } last && DateTime.UtcNow - last > maxAge
             ? CheckAsync() : Task.CompletedTask;
-
-    /// <summary>GitHub 릴리스 본문을 받아 요약한다. 실패해도 업데이트 알림은 그대로 낸다 (빈 목록).</summary>
-    private static async Task<IReadOnlyList<string>> FetchNotesAsync(string version)
-    {
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("voxt");
-            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-            var repo = new Uri(RepoUrl).AbsolutePath.Trim('/');
-            var json = await http.GetStringAsync($"https://api.github.com/repos/{repo}/releases/tags/v{version}");
-            return ReleaseNotes.Summarize(ReleaseNotes.BodyFromJson(json), UiText.Current.LanguageCode);
-        }
-        catch (Exception ex)
-        {
-            Log.Warn($"릴리스 노트를 받지 못함: {ex.Message}");
-            return [];
-        }
-    }
 
     /// <summary>새 버전을 받는다. 다 받으면 <see cref="UpdatePhase.Ready"/>.</summary>
     public async Task DownloadAsync()

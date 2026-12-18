@@ -34,13 +34,15 @@ public class RecordingLockTests
         using var client = new TranscriptionClient();
         var discovery = new ServerDiscovery(ports);
         using var host = new ServerHost(settings.Server, client, ports, discovery);
-        host.SetStatus(default, new(ServerState.Ready, "준비됨", "nano"));
+        // 원격 서버는 이 앱("1.0")보다 예전: 설정 창 맨 위에 서버 업데이트가 뜬다
+        host.SetStatus(default, new(ServerState.Ready, "준비됨", "nano", Version: "0.1.0", UpdateMode: "self"));
         using var dictation = new DictationService(service, machine, keys, host, discovery, client,
             ports, ports, ports, ports, ports, ports, time);
         ports.Pressed += dictation.OnHotkey;
         using var vm = new SettingsViewModel(service, dictation, null, ports, ports, ports, ports, ports,
             () => ports, () => null, ports, ports, () => { }, () => { }, "1.0", ports,
-            (_, _) => Task.FromResult<LocalModelStatus?>(new("nano", true, 0, [])), time);
+            (_, _) => Task.FromResult<LocalModelStatus?>(new("nano", true, 0, [])), time,
+            releaseNotes: _ => Task.FromResult<IReadOnlyList<string>>([]));
         vm.Refresh();
         ports.Press(0xA2); // 왼쪽 Ctrl
         ports.Press(0x5B); // 왼쪽 Win
@@ -69,6 +71,13 @@ public class RecordingLockTests
             Assert.Equal("device-token", settings.Server.Token);
             Assert.False(settings.Server.RunLocal);
         }
+
+        // 서버 업데이트도 앱 업데이트처럼 녹음 중에는 요청하지 않는다 (서버가 다시 시작해 이 녹음을 받아쓰지 못한다)
+        Assert.True(vm.ServerUpdate.NoticeVisible);
+        var offered = vm.ServerUpdate.NoticeText;
+        vm.ServerUpdate.ApplyCommand.Execute(null);
+        Assert.Equal(offered, vm.ServerUpdate.NoticeText);
+        Assert.True(vm.ServerUpdate.ButtonEnabled);
 
         // 원격 → 이 PC: 유형 칸에서 고르면 모델이 있어 바로 바꾸려 하고, 받기 확인 줄의 "받기"/"시작"도 서버를 바꾸는 곳
         vm.Server.ServerKindIndex = 0;

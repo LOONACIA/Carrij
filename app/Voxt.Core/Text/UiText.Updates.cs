@@ -2,13 +2,15 @@ namespace Voxt;
 
 public abstract partial class UiText
 {
-    public abstract string Versions(string? server, string? app);
     public abstract string UpdatingServer { get; }
     public abstract string CommandRequired { get; }
     public abstract string UpdateCopied { get; }
     public abstract string Notified { get; }
     public abstract string RetryError(string? error);
-    public abstract string ServerUpdate(string? versions);
+    public abstract string ServerUpdateAvailable(string? version, string? current);
+    public abstract string ServerAlsoOld(string? current);
+    public abstract string ServerUpdateNotice(string? version);
+    public abstract string ServerUpdateNoticeText { get; }
     public abstract string CopyCommand { get; }
     public abstract string NotifyServer { get; }
     public abstract string UpdateServer { get; }
