@@ -12,4 +12,16 @@ public sealed class ServerTextTests
         Assert.Equal("ko", ServerText.ResolveLanguage(null, null, null, "", "ko-KR"));
         Assert.Equal("en", ServerText.ResolveLanguage(null, null, null, null, "fr-FR"));
     }
+
+    [Theory]
+    [InlineData("ko-KR,ko;q=0.9", true)]
+    [InlineData("en;q=0.5, ko;q=0.9", true)]
+    [InlineData("ko;q=0, en", false)]
+    [InlineData("kok", false)]
+    [InlineData("", false)]
+    [InlineData(null, true)]
+    [InlineData("*, ko", false)]
+    [InlineData("ko, en", true)]
+    public void RequestLanguageUsesHighestQualitySupportedTag(string? header, bool korean) =>
+        Assert.Equal(korean, ServerText.RequestIsKorean(header));
 }

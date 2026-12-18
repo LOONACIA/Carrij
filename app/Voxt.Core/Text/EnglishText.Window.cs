@@ -3,14 +3,14 @@ namespace Voxt;
 public sealed partial class EnglishText
 {
     public override string ChooseTitle => "Where should voxt transcribe?";
-    public override string ChooseHelp => "Choose where to run the speech recognition model. You can change this in Settings.";
+    public override string ChooseHelp => "Choose where to run the speech recognition model. You can change this in voxt Settings.";
     public override string ConnectServer => "Connect to a voxt server";
     public override string Later => "Later";
     public override string LaterHelp => "Close without choosing. Dictation will be unavailable.";
     public override string ChooseModel => "Which model should voxt use?";
-    public override string ModelHelp => "Download once before dictating. You can switch or delete models later in Settings.";
+    public override string ModelHelp => "Download once before dictating. You can switch or delete models later in voxt Settings.";
     public override string Back => "Back";
-    public override string SettingsTitle => "voxt settings";
+    public override string SettingsTitle => "voxt Settings";
     public override string Close => "Close";
     public override string Minimize => "Minimize";
     public override string ChangeServerHelp => "Select to change the speech recognition server";

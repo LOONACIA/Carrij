@@ -312,8 +312,7 @@ public sealed class TranscriptionClient : IDisposable
         catch (JsonException)
         {
         }
-        var text = UiText.Current.ServerMessage(type, message);
-        return new ServerRejectedException(text is null ? UiText.Current.HttpError((int)status) : $"{text} ({(int)status})", status, type);
+        return new ServerRejectedException(message is null ? UiText.Current.HttpError((int)status) : $"{message} ({(int)status})", status, type);
     }
 
     private static string? Str(JsonElement e, string name) =>

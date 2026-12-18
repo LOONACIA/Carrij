@@ -46,7 +46,7 @@ public sealed partial class InstalledModelsViewModel(SettingsService settings, D
         catch (Exception ex)
         {
             Log.Warn($"받은 모델을 확인하지 못함: {ex.Message}");
-            error = ex is ServerRejectedException r ? Messages.WithoutStatus(r.Message) : UiText.Current.CheckFailed(TranscriptionClient.DescribeError(ex));
+            error = ex is ServerRejectedException r ? r.Message : UiText.Current.CheckFailed(TranscriptionClient.DescribeError(ex));
         }
         finally
         {
@@ -97,7 +97,7 @@ public sealed partial class InstalledModelsViewModel(SettingsService settings, D
         {
             Log.Warn($"받은 모델을 지우지 못함: {model}: {ex.Message}");
             _confirmDelete = null;
-            Description = ex is ServerRejectedException r ? Messages.WithoutStatus(r.Message) : UiText.Current.DeleteFailed(ex.Message);
+            Description = ex is ServerRejectedException r ? r.Message : UiText.Current.DeleteFailed(ex.Message);
             return;
         }
         Deleted?.Invoke();

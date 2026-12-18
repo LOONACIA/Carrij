@@ -9,7 +9,7 @@ public sealed partial class KoreanText
     public override string HookFailed => "단축키를 등록하지 못함";
     public override string CheckSettings => "설정 파일 확인 필요";
     public override string PermissionsRestart => "권한을 반영하려고 voxt를 다시 시작합니다";
-    public override string RequestUpdate(string? name) => $"{name}에서 서버 업데이트를 요청했습니다";
+    public override string RequestUpdate(string? name) => $"{(string.IsNullOrWhiteSpace(name) ? "다른 PC" : name)}에서 서버 업데이트를 요청했습니다";
     public override string CannotUpdate => "설치 파일로 설치하지 않은 voxt라 여기서 업데이트할 수 없습니다.";
     public override string UpdateBoth => "눌러서 설정 창을 열고 '업데이트'를 누르면 voxt와 서버가 함께 새 버전으로 바뀝니다.";
     public override string NewVersion(string? version) => $"voxt {version}이 나왔습니다";

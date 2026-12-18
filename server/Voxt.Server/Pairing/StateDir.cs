@@ -282,11 +282,11 @@ internal sealed class StateDir
     }
 
     /// <summary>코드가 맞으면 기기 토큰을 준다. <paramref name="previousId"/>: 이 기기가 전에 받은 기기 ID (다시 페어링하면 그 항목을 바꾼다).</summary>
-    public (string Token, Device Device) Pair(string? code, string? deviceName, string? previousId = null)
+    public (string Token, Device Device) Pair(string? code, string? deviceName, string? previousId = null, string? acceptLanguage = null)
     {
         var name = string.Join(' ', (deviceName ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (name.Length > MaxDeviceName) name = name[..MaxDeviceName];
-        if (name.Length == 0) name = "이름 없는 기기";
+        if (name.Length == 0) name = new ServerText("이름 없는 기기", "Unnamed device").ForRequest(acceptLanguage);
         code = string.Concat((code ?? "").Where(c => !char.IsWhiteSpace(c)));
         lock (_lock)
         {

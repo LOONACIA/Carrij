@@ -152,7 +152,7 @@ internal static class ServerApp
             var body = new JsonObject
             {
                 ["status"] = h.Status, ["model"] = h.Model, ["device"] = h.Device, ["dtype"] = h.Dtype,
-                ["load_s"] = h.LoadS, ["error"] = h.Error, ["version"] = Version,
+                ["load_s"] = h.LoadS, ["error"] = h.Error?.ForRequest(AcceptLanguage(ctx)), ["version"] = Version,
             };
             if (h.Download is { } d) body["download"] = new JsonObject { ["done"] = d.Done, ["total"] = d.Total };
             if (state is not null)
@@ -191,7 +191,7 @@ internal static class ServerApp
                 }
                 try
                 {
-                    var (token, device) = state.Pair(code, deviceName ?? "", previousId ?? "");
+                    var (token, device) = state.Pair(code, deviceName ?? "", previousId ?? "", AcceptLanguage(ctx));
                     Log.Info($"페어링 완료: {device.Name} ({device.Id})");
                     await Json(ctx, 200, new JsonObject
                     {
@@ -235,7 +235,7 @@ internal static class ServerApp
                     var auth = ctx.Request.Headers.Authorization.ToString();
                     var deviceId = auth.StartsWith("Bearer ", StringComparison.Ordinal) ? state.Verify(auth[7..]) : null;
                     var device = deviceId is null ? null : state.Devices().FirstOrDefault(d => d.Id == deviceId)?.Name;
-                    var who = string.IsNullOrWhiteSpace(device) ? "다른 PC" : device.ReplaceLineEndings(" ");
+                    var who = string.IsNullOrWhiteSpace(device) ? "" : device.ReplaceLineEndings(" ");
                     Log.Info($"업데이트 요청 ({who}): 이 서버를 띄운 앱에 알립니다");
                     lock (Console.Out)
                     {
@@ -249,7 +249,7 @@ internal static class ServerApp
                 {
                     await Error(ctx, 501, new(
                         "이 서버는 앱에서 업데이트할 수 없습니다 (Mac에 서비스로 설치한 서버만). 서버 컴퓨터에서 설치 명령을 다시 실행하세요.",
-                        "Only Mac services can update from the app. Run the installation command again on the server."),
+                        "Only Mac servers installed as a service can update from the app. Run the installation command again on the server."),
                         "update_unsupported");
                     return;
                 }
@@ -535,12 +535,15 @@ internal static class ServerApp
         return ctx.Response.WriteAsync(body.ToJsonString(JsonOptions));
     }
 
+    private static string? AcceptLanguage(HttpContext ctx) =>
+        ctx.Request.Headers.AcceptLanguage is { Count: > 0 } values ? values.ToString() : null;
+
     private static Task Error(HttpContext ctx, int status, ServerText message, string type) =>
         Json(ctx, status, new JsonObject
         {
             ["error"] = new JsonObject
             {
-                ["message"] = message.ForRequest(ctx.Request.Headers.AcceptLanguage.FirstOrDefault()),
+                ["message"] = message.ForRequest(AcceptLanguage(ctx)),
                 ["type"] = type,
                 ["code"] = status,
             },

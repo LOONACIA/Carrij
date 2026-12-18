@@ -7,10 +7,10 @@ public sealed partial class EnglishText
     public override string Working => "Transcribing";
     public override string WaitToRetry => "Try again when it's done";
     public override string ChooseFirst => "Choose where to transcribe";
-    public override string ChooseInSettings => $"Select {ThisDevice} or a remote server in Settings";
+    public override string ChooseInSettings => $"Select {Device} or a remote server in voxt Settings";
     public override string ServerError => "Server error";
     public override string CannotRecord => "Can't record";
-    public override string RecordingDefault => "Recording with the default mic";
+    public override string RecordingDefault => "Recording with the default microphone";
     public override string Recording => "Recording";
     public override string TimeLeft(string? clock, double seconds) => $"{clock} · {seconds:0}s left";
     public override string StopRecording(string? clock, string? key) => $"{clock} · {key} to finish";
@@ -22,7 +22,7 @@ public sealed partial class EnglishText
     public override string TryLater => "Try speaking again in a moment";
     public override string TimedOut => "Transcription timed out";
     public override string TranscriptionFailed => "Transcription failed";
-    public override string PairAgain => $"{ThisDevice} was unpaired · Pair again in Settings";
+    public override string PairAgain => $"{ThisDevice} was unpaired · Pair again in voxt Settings";
     public override string TryAgain(string? error) => $"{error} · Try speaking again";
     public override string NoSpeech => "No speech detected";
     public override string Error => "Error";

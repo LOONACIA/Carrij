@@ -3,7 +3,7 @@ namespace Voxt;
 public sealed partial class EnglishText
 {
     public override string PairTitle(string? name) => $"Connect to {name}";
-    public override string PairLead(string? name) => $"On {name}, open voxt settings → Share on this network → Pair PC. Enter the six digits below:";
+    public override string PairLead(string? name) => $"On {name}, open voxt Settings → Share on this network → Pair PC. Enter the six digits below:";
     public override string MaybeMac => "On a Mac server, paste this command into Terminal to connect automatically.";
     public override string MacCommand => "Paste this command into Terminal on your Mac to connect automatically.";
     public override string Pairing => "Pairing…";
@@ -18,7 +18,7 @@ public sealed partial class EnglishText
     public override string Found(int count) => $"Found {count}";
     public override string NotFound => "None found";
     public override string Searching => "Searching…";
-    public override string FindAgain => "Search again";
+    public override string FindAgain => "Find again";
     public override string SearchProgress(int count) => $"{count} found · Searching…";
     public override string SearchCount(int count) => $"{count} found";
     public override string Looking => "Looking for voxt servers on this network.";

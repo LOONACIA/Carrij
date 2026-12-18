@@ -22,7 +22,7 @@ public sealed partial class KoreanText
     public override string ShortLanguage => "짧은 녹음 언어";
     public override string RestoreDelay => "클립보드 되돌리기 전 대기";
     public override string Advanced => "고급";
-    public override string AdvancedHelp => "문제 해결, 받은 모델 지우기, 버전, settings.json";
+    public override string AdvancedHelp => "문제 해결, 화면 언어, 받은 모델 지우기, 버전, settings.json";
     public override string Troubleshoot => "문제가 생겼을 때";
     public override string TroubleshootHelp => "받아쓰기가 멈추면 서버를 다시 띄우거나 로그를 봅니다";
     public override string RestartServer => "서버 다시 시작";

@@ -99,9 +99,12 @@ internal static class OnnxPatch
                     value = new ReadOnlyMemory<byte>(b, pos, len);
                     pos += len;
                     break;
-                default: throw new InvalidDataException($"지원하지 않는 protobuf 와이어 형식 {wire}");
+                default:
+                    throw new ModelException(new(
+                        $"지원하지 않는 protobuf 와이어 형식 {wire}",
+                        $"Unsupported protobuf wire type {wire}."));
             }
-            if (pos > b.Length) throw new InvalidDataException("ONNX 파일이 잘렸습니다.");
+            if (pos > b.Length) throw new ModelException(new("ONNX 파일이 잘렸습니다.", "The ONNX file is truncated."));
             yield return new Field(number, wire, start, pos, value);
         }
     }
@@ -111,7 +114,10 @@ internal static class OnnxPatch
         ulong v = 0;
         for (int shift = 0; ; shift += 7)
         {
-            if (pos >= b.Length || shift > 63) throw new InvalidDataException("ONNX 파일이 잘렸습니다.");
+            if (pos >= b.Length || shift > 63)
+                throw new ModelException(new(
+                    "ONNX 파일이 잘렸습니다.",
+                    "The ONNX file is truncated."));
             byte x = b[pos++];
             v |= (ulong)(x & 0x7F) << shift;
             if ((x & 0x80) == 0) return v;

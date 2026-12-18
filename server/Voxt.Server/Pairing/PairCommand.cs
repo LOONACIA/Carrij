@@ -95,7 +95,7 @@ internal static class PairCommand
             {
                 Console.WriteLine(ServerText.Terminal(
                     $"'{remove}' 기기가 없습니다. --list로 확인하세요.",
-                    $"No device named '{remove}'. Run --list to check."));
+                    $"No device named or with ID '{remove}'. Run --list to check."));
                 return 1;
             }
             foreach (var d in removed)
@@ -154,7 +154,7 @@ internal static class PairCommand
         state.AcceptInvite(secret);
         Console.WriteLine(ServerText.Terminal(
             $"PC의 voxt가 이 서버를 찾아 저절로 연결합니다. PC의 설정 창을 열어 두세요. ({StateDir.InviteTtl.TotalMinutes:0}분 동안 유효)",
-            $"voxt on your PC will find this server and connect automatically. Keep Settings open on your PC. (Valid for {StateDir.InviteTtl.TotalMinutes:0} minutes)"));
+            $"voxt on your PC will find this server and connect automatically. Keep voxt Settings open on your PC. (Valid for {StateDir.InviteTtl.TotalMinutes:0} minutes)"));
         Console.WriteLine(ServerText.Terminal(
             "그만두려면 Ctrl+C.",
             "Press Ctrl+C to cancel."));

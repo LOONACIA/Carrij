@@ -26,11 +26,11 @@ public sealed partial class EnglishText
     public override string MicFallback(string? name) => $"{name} is disconnected. Using the default microphone.";
     public override string Stop => "Stop";
     public override string Test => "Test";
-    public override string TestFallback(string? name) => $"Selected mic unavailable. Testing {name} for 30 seconds.";
+    public override string TestFallback(string? name) => $"Selected microphone unavailable. Testing the default microphone ({name}) for 30 seconds.";
     public override string TestMic(string? name) => $"Speak into {name}. The test stops after 30 seconds.";
     public override string LocalModelName => $"Model to download to {Device}";
     public override string InstallHelp => $"Paste into Terminal on the Mac to install the server and connect to {Device}. For an existing server, use the list below.";
-    public override string InstallCopied => $"Command copied. Once it finishes, {Device} will connect automatically. You can close Settings.";
+    public override string InstallCopied => $"Command copied. Once it finishes, {Device} will connect automatically. You can close voxt Settings.";
     public override string PairHelp => $"For an existing server, use this shorter command to connect {Device}:";
     public override string RestartHelp => $"Restart the speech recognition server on {Device}";
     public override string Download => "Download";
@@ -47,8 +47,8 @@ public sealed partial class EnglishText
     public override string Accurate => "Accurate · Best for powerful desktops";
     public override string Fast => "Fast and lightweight · Best for laptops";
     public override string CheckingSize(string? description) => $"{description} · Checking size";
-    public override string AlreadyDownloaded(string? description) => $"{description} · Ready to start";
-    public override string DownloadSize(string? description, double size) => $"{description} · Download {size:0.0} GB";
+    public override string AlreadyDownloaded(string? description) => $"{description} · Already downloaded, ready to start";
+    public override string DownloadSize(string? description, double size) => $"{description} · Download {size:0.0}GB";
     public override string SizePending => "Checking size";
     public override string SizeUnknown => "Size unavailable";
     public override string LocalReady(string? model) => $"Model {model} is already on {Device}.";

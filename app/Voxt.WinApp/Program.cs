@@ -18,6 +18,7 @@ public static class Program
     public static int Main(string[] args)
     {
         VelopackApp.Build()
+            .SetAutoApplyOnStartup(false)
             // 제거하면 자동 실행 등록도 지운다. 설정·모델(%LOCALAPPDATA%\voxt)은 남긴다
             .OnBeforeUninstallFastCallback(_ =>
             {
@@ -32,18 +33,8 @@ public static class Program
             })
             .Run();
 
-        if (args is ["--wait-for-exit", var id] && int.TryParse(id, out int pid) && pid > 0)
-        {
-            try
-            {
-                using var previous = System.Diagnostics.Process.GetProcessById(pid);
-                previous.WaitForExit(TimeSpan.FromSeconds(30));
-            }
-            catch (ArgumentException) { } // 이미 끝났다
-        }
-
-        using var instance = new Mutex(true, SingleInstanceName, out bool created);
-        if (!created)
+        using var instance = AcquireInstance(args is ["--wait-for-exit", _]);
+        if (instance is null)
         {
             // 이미 실행 중인 voxt에 설정 창을 열라고 알린다 (실행 파일을 다시 실행하면 설정 창이 뜬다)
             try
@@ -76,6 +67,20 @@ public static class Program
             Log.Close();
             instance.ReleaseMutex();
         }
+    }
+
+    private static Mutex? AcquireInstance(bool restarting)
+    {
+        Mutex? mutex = null;
+        try
+        {
+            mutex = new Mutex(false, SingleInstanceName);
+            if (mutex.WaitOne(restarting ? TimeSpan.FromSeconds(30) : TimeSpan.Zero)) return mutex;
+        }
+        catch (AbandonedMutexException) { return mutex; }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException or IOException) { }
+        mutex?.Dispose();
+        return null;
     }
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<WinApp>().UsePlatformDetect();

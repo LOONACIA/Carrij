@@ -170,7 +170,7 @@ internal sealed class ModelStore(string root)
                 File.Move(part, path, overwrite: true);
                 return;
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException && !ct.IsCancellationRequested)
+            catch (Exception ex) when (ex is HttpRequestException or IOException or ModelException { Retryable: true } && !ct.IsCancellationRequested)
             {
                 var wait = TimeSpan.FromSeconds(Math.Min(60, 2 * attempt));
                 Log.Warn($"{file.Path} 받기 실패 ({attempt}번째), {wait.TotalSeconds:0}초 뒤 이어서 다시 받습니다: {ex.Message}");
@@ -215,12 +215,16 @@ internal sealed class ModelStore(string root)
         {
             // 서버가 이어받기를 받지 않았다: 처음부터
             File.Delete(part);
-            throw new IOException("이어받기를 받지 않아 처음부터 다시 받습니다");
+            throw new ModelException(new(
+                "이어받기를 받지 않아 처음부터 다시 받습니다",
+                "The server does not support resuming. Restarting the download."), retryable: true);
         }
         if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
         {
             File.Delete(part);
-            throw new IOException("받던 파일이 맞지 않아 처음부터 다시 받습니다");
+            throw new ModelException(new(
+                "받던 파일이 맞지 않아 처음부터 다시 받습니다",
+                "The partial file does not match. Restarting the download."), retryable: true);
         }
         response.EnsureSuccessStatusCode();
 
@@ -242,7 +246,9 @@ internal sealed class ModelStore(string root)
                 }
                 catch (OperationCanceledException) when (!ct.IsCancellationRequested)
                 {
-                    throw new IOException($"{StallTimeout.TotalSeconds:0}초 동안 받은 것이 없습니다");
+                    throw new ModelException(new(
+                        $"{StallTimeout.TotalSeconds:0}초 동안 받은 것이 없습니다",
+                        $"No data received for {StallTimeout.TotalSeconds:0} seconds."), retryable: true);
                 }
                 if (n == 0) break;
                 await output.WriteAsync(buf.AsMemory(0, n), ct);
@@ -254,7 +260,10 @@ internal sealed class ModelStore(string root)
         }
 
         long size = new FileInfo(part).Length;
-        if (size < file.Size) throw new IOException($"연결이 중간에 끊겼습니다 ({size}/{file.Size}바이트)"); // .part를 두고 이어 받는다
+        if (size < file.Size)
+            throw new ModelException(new(
+                $"연결이 중간에 끊겼습니다 ({size}/{file.Size}바이트)",
+                $"Connection lost during download ({size}/{file.Size} bytes)."), retryable: true); // .part를 두고 이어 받는다
         Verify(part, file, size, hash);
     }
 
@@ -267,7 +276,9 @@ internal sealed class ModelStore(string root)
         if (size != file.Size || digest != expected)
         {
             File.Delete(part);
-            throw new InvalidDataException($"{file.Path}의 크기나 해시가 맞지 않습니다 ({size}바이트). 다시 시도하세요.");
+            throw new ModelException(new(
+                $"{file.Path}의 크기나 해시가 맞지 않습니다 ({size}바이트). 다시 시도하세요.",
+                $"Incorrect size or hash for {file.Path} ({size} bytes). Try again."));
         }
     }
 }

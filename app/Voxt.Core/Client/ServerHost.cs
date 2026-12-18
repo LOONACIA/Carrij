@@ -152,7 +152,8 @@ public sealed partial class ServerHost : IDisposable
         if (_settings.Threads is int threads) args.AddRange(["--threads", threads.ToString()]);
         // 공유: 다른 PC가 찾고 페어링하는 원격 서버로. 이 PC는 실행별 토큰으로 그대로 붙는다 (설계 §6.7)
         if (_settings.Share) args.AddRange(["--remote", "--hosted", "--port", SharePort.ToString()]);
-        var env = new Dictionary<string, string> { ["VOXT_TOKEN"] = token, ["VOXT_LANG"] = UiText.Current.LanguageCode };
+        var env = ServerEnvironment();
+        env["VOXT_TOKEN"] = token;
 
         SetStatus(ct, new ServerStatus(ServerState.Starting, UiText.Current.ServerStarting));
         Log.Info($"서버 실행: {exe} {string.Join(' ', args)}");
@@ -363,15 +364,7 @@ public sealed partial class ServerHost : IDisposable
         model ??= settings.Model;
         try
         {
-            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
-            {
-                ArgumentList = { "model-status", "--model", model, "--device", settings.Device },
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                StandardOutputEncoding = System.Text.Encoding.UTF8,
-            })!;
+            using var p = StartCommand(exe, ["model-status", "--model", model, "--device", settings.Device]);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
             var output = await p.StandardOutput.ReadToEndAsync(timeout.Token);
@@ -396,16 +389,7 @@ public sealed partial class ServerHost : IDisposable
     public static async Task<bool> DeleteLocalModelAsync(ServerSettings settings, string model)
     {
         var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException(UiText.Current.ServerMissing);
-        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
-        {
-            ArgumentList = { "model-delete", model },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            StandardErrorEncoding = System.Text.Encoding.UTF8,
-        })!;
+        using var p = StartCommand(exe, ["model-delete", model]);
         var output = p.StandardOutput.ReadToEndAsync();
         var error = await p.StandardError.ReadToEndAsync();
         await p.WaitForExitAsync();
@@ -453,9 +437,11 @@ public sealed partial class ServerHost : IDisposable
     public static Task SetSharedModelAsync(ServerSettings settings, string model, CancellationToken ct = default) =>
         RunServerCommandAsync(settings, ["set-model", model], ct);
 
-    private static async Task<string> RunServerCommandAsync(ServerSettings settings, string[] args, CancellationToken ct)
+    private static Dictionary<string, string> ServerEnvironment() =>
+        new() { ["VOXT_LANG"] = UiText.Current.LanguageCode };
+
+    private static System.Diagnostics.Process StartCommand(string exe, string[] args)
     {
-        var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException(UiText.Current.ServerMissing);
         var info = new System.Diagnostics.ProcessStartInfo(exe)
         {
             RedirectStandardOutput = true,
@@ -466,7 +452,14 @@ public sealed partial class ServerHost : IDisposable
             StandardErrorEncoding = System.Text.Encoding.UTF8,
         };
         foreach (var a in args) info.ArgumentList.Add(a);
-        using var p = System.Diagnostics.Process.Start(info)!;
+        foreach (var (key, value) in ServerEnvironment()) info.Environment[key] = value;
+        return System.Diagnostics.Process.Start(info)!;
+    }
+
+    private static async Task<string> RunServerCommandAsync(ServerSettings settings, string[] args, CancellationToken ct)
+    {
+        var exe = FindServerExecutable(settings.Directory) ?? throw new InvalidOperationException(UiText.Current.ServerMissing);
+        using var p = StartCommand(exe, args);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         var output = p.StandardOutput.ReadToEndAsync(timeout.Token);

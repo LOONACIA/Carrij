@@ -33,7 +33,9 @@ internal sealed class Tokenizer
     public int Eos { get; }
 
     private int Id(string token) =>
-        _ids.TryGetValue(token, out var id) ? id : throw new InvalidDataException($"tokenizer.json에 {token}이(가) 없습니다.");
+        _ids.TryGetValue(token, out var id) ? id : throw new ModelException(new(
+            $"tokenizer.json에 {token}이(가) 없습니다.",
+            $"Missing token in tokenizer.json: {token}."));
 
     /// <summary>
     /// 디코더 프롬프트: ▁ &lt;|startofcontext|&gt; &lt;|startoftranscript|&gt; &lt;|pnc|&gt; &lt;|clean·verbatim|&gt; &lt;|언어|&gt;.

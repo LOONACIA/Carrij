@@ -23,17 +23,24 @@ public sealed partial class AdvancedViewModel(DictationService dictation, IShell
     public Hint RestartHint => LanguageChanged ? new Hint(UiText.Current.RestartHint) : Hint.Empty;
     public bool ShowRestart => LanguageChanged && restartApp is not null;
 
+    private bool _restarting;
+
     [RelayCommand]
     private void RestartApp()
     {
-        if (!ShowRestart) return;
+        if (_restarting || !ShowRestart) return;
         if (dictation.ServerLockReason() is { } reason)
         {
             dictation.ShowInfo(UiText.Current.RestartBlocked, reason);
             return;
         }
+        _restarting = true;
         try { restartApp?.Invoke(); }
-        catch (Exception ex) { dictation.ShowInfo(UiText.Current.RestartBlocked, UiText.Current.RestartFailed(ex.Message)); }
+        catch (Exception ex)
+        {
+            _restarting = false;
+            dictation.ShowInfo(UiText.Current.RestartBlocked, UiText.Current.RestartFailed(ex.Message));
+        }
     }
 
     [RelayCommand]

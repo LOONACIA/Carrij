@@ -112,7 +112,7 @@ public sealed partial class TranscriptionViewModel(SettingsService settings, Dic
         {
             Log.Warn($"원격 서버의 모델을 바꾸지 못함: {ex.Message}");
             _remoteModelRequested = null;
-            _modelNotice = ex is ServerRejectedException rejected ? Messages.WithoutStatus(rejected.Message) : UiText.Current.SwitchFailed(TranscriptionClient.DescribeError(ex));
+            _modelNotice = ex is ServerRejectedException rejected ? rejected.Message : UiText.Current.SwitchFailed(TranscriptionClient.DescribeError(ex));
         }
         refreshModelLock();
     }

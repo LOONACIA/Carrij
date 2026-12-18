@@ -11,7 +11,7 @@ public sealed partial class EnglishText
     public override string Restore => "Restore clipboard";
     public override string More => "More";
     public override string FineTune => "Fine-tuning";
-    public override string TuneHelp => "Hold time, recording length, short clips, clipboard delay";
+    public override string TuneHelp => "Hold threshold, recording length, short clips, clipboard delay";
     public override string HoldTime => "Hold threshold";
     public override string HoldTimeHelp => "A shorter press starts dictation until you press again";
     public override string MaxLength => "Maximum recording length";
@@ -22,7 +22,7 @@ public sealed partial class EnglishText
     public override string ShortLanguage => "Short clip language";
     public override string RestoreDelay => "Delay before restoring clipboard";
     public override string Advanced => "Advanced";
-    public override string AdvancedHelp => "Troubleshooting, downloaded models, version, settings.json";
+    public override string AdvancedHelp => "Troubleshooting, display language, delete downloaded models, version, settings.json";
     public override string Troubleshoot => "Troubleshooting";
     public override string TroubleshootHelp => "If dictation stops, restart the server or check the logs";
     public override string RestartServer => "Restart server";

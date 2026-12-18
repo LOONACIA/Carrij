@@ -18,8 +18,8 @@ public sealed partial class EnglishText
     public override string KeyHeld => "Key held down · Copied to clipboard";
     public override string CopiedMac => "Copied · Press ⌘V to paste";
     public override string Pasted => "Pasted";
-    public override string NoPost => "No permission to send keystrokes · Press ⌘V to paste";
-    public override string SecureInput => "Secure input is on · Press ⌘V to paste";
+    public override string NoPost => "No permission to send keystrokes · Copied · Press ⌘V to paste";
+    public override string SecureInput => "Secure input is on · Copied · Press ⌘V to paste";
     public override string NoTarget => "No active window · Copied to clipboard";
     public override string Accessibility => "Accessibility";
     public override string AccessibilityHelp => "Detects your shortcut and pastes transcribed text";

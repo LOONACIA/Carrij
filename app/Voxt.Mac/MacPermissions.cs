@@ -61,10 +61,10 @@ public static partial class MacPermissions
     }
 
     private static IReadOnlyList<HotkeyPermission> All() => [Accessibility, InputMonitoring, Override];
-    private static readonly HotkeyPermission Accessibility = new(nameof(Accessibility), UiText.Current.Accessibility, UiText.Current.AccessibilityHelp, Privacy + "Privacy_Accessibility");
-    private static readonly HotkeyPermission InputMonitoring = new(nameof(InputMonitoring), UiText.Current.Monitoring, UiText.Current.MonitoringHelp, Privacy + "Privacy_ListenEvent", QuitsApp: true);
+    private static HotkeyPermission Accessibility => new(nameof(Accessibility), UiText.Current.Accessibility, UiText.Current.AccessibilityHelp, Privacy + "Privacy_Accessibility");
+    private static HotkeyPermission InputMonitoring => new(nameof(InputMonitoring), UiText.Current.Monitoring, UiText.Current.MonitoringHelp, Privacy + "Privacy_ListenEvent", QuitsApp: true);
     // 손쉬운 사용 주소는 27.3에서 오버라이드 화면으로 넘어간다
-    private static readonly HotkeyPermission Override = new(nameof(Override), UiText.Current.Override, UiText.Current.OverrideHelp, Privacy + "Privacy_Accessibility");
+    private static HotkeyPermission Override => new(nameof(Override), UiText.Current.Override, UiText.Current.OverrideHelp, Privacy + "Privacy_Accessibility");
 
     // 이 프로세스가 본 권한 (허용해도 다시 시작하기 전까지 바뀌지 않을 수 있다)
     private static IReadOnlyList<HotkeyPermission> MissingHere()

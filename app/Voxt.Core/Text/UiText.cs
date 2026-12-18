@@ -14,31 +14,6 @@ public abstract partial class UiText
 
     public static void Initialize(string? systemLanguage, string? setting, bool isMac) =>
         Current = ResolveLanguage(systemLanguage, setting) == "ko" ? new KoreanText(isMac) : new EnglishText(isMac);
-
-    internal string? ServerMessage(string? type, string? message) => type switch
-    {
-        "unauthorized" => ApiUnauthorized,
-        "length_required" => ApiLengthRequired,
-        "request_too_large" => ApiRequestTooLarge,
-        "server_error" => ApiServerError,
-        "invalid_request_error" => ApiInvalidRequestError,
-        "not_a_device" => ApiNotADevice,
-        "busy" => ApiBusy,
-        "update_in_progress" => ApiUpdateInProgress,
-        "update_unsupported" => ApiUpdateUnsupported,
-        "update_failed" => ApiUpdateFailed(message),
-        "invalid_model" => ApiInvalidModel,
-        "state_broken" => ApiStateBroken,
-        "model_in_use" => ModelInUse,
-        "delete_failed" => ApiDeleteFailed,
-        "model_not_ready" => ApiModelNotReady,
-        "invalid_audio" => ApiInvalidAudio,
-        "pairing_closed" => ApiPairingClosed,
-        "pairing_expired" => ApiPairingExpired,
-        "pairing_locked" => ApiPairingLocked,
-        "pairing_wrong_code" => ApiPairingWrongCode,
-        _ => message,
-    };
 }
 
 public sealed partial class KoreanText(bool isMac) : UiText

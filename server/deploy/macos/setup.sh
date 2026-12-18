@@ -11,7 +11,12 @@
 set -eu
 
 # curl | sh로 실행할 때는 아직 messages.sh가 없다.
-case ${VOXT_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}} in
+language=${VOXT_LANG:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}
+if [ -z "$language" ] && [ "$(uname 2>/dev/null || :)" = Darwin ]; then
+  language=$(defaults read -g AppleLanguages 2>/dev/null | awk -F '[^a-zA-Z]+' '{for (i=1;i<=NF;i++) if ($i != "") {print $i; exit}}' || :)
+  if [ -z "$language" ]; then language=$(defaults read -g AppleLocale 2>/dev/null || :); fi
+fi
+case $language in
   [kK][oO]*) VOXT_LANG=ko ;;
   *) VOXT_LANG=en ;;
 esac

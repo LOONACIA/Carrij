@@ -35,7 +35,8 @@ internal sealed class OnnxAsrEngine : IAsrEngine
     private string[] _decOutputNames = [];
     private int[] _pastIndex = [];
     private volatile string _status = "loading";
-    private string? _error, _device, _dtype, _modelName;
+    private ServerText? _error;
+    private string? _device, _dtype, _modelName;
     private double? _loadS;
 
     public OnnxAsrEngine(string model, string device, int threads, ModelStore store)
@@ -71,7 +72,10 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             OrtEpDevice? gpu = webGpu ? FindWebGpu() : null;
             if (webGpu && gpu is null)
             {
-                if (_requestedDevice == "webgpu") throw new InvalidOperationException("WebGPU 장치를 찾지 못했습니다 (--device webgpu).");
+                if (_requestedDevice == "webgpu")
+                    throw new ModelException(new(
+                        "WebGPU 장치를 찾지 못했습니다 (--device webgpu).",
+                        "No WebGPU device found (--device webgpu)."));
                 Log.Warn("WebGPU 장치를 찾지 못해 CPU로 돌립니다");
             }
 
@@ -90,7 +94,9 @@ internal sealed class OnnxAsrEngine : IAsrEngine
                 : $"인코더·디코더: CPU {_threads}스레드");
 
             if (_dec.InputMetadata["encoder_hidden_states"].ElementDataType != TensorElementType.Float)
-                throw new NotSupportedException("디코더는 float32 입력(q4)이어야 합니다.");
+                throw new ModelException(new(
+                    "디코더는 float32 입력(q4)이어야 합니다.",
+                    "The decoder requires float32 input (q4)."));
             _pastNames = _dec.InputNames.Where(n => n.StartsWith("past_key_values.", StringComparison.Ordinal)).ToArray();
             _pastShapes = _pastNames.Select(n =>
             {
@@ -100,7 +106,10 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             _decOutputNames = _dec.OutputNames.ToArray();
             // present.* 출력을 다음 호출의 past_key_values.* 입력으로
             _pastIndex = _pastNames.Select(n => Array.IndexOf(_decOutputNames, "present." + n["past_key_values.".Length..])).ToArray();
-            if (_pastIndex.Any(i => i < 0)) throw new InvalidDataException("디코더의 present.* 출력이 past_key_values.* 입력과 맞지 않습니다.");
+            if (_pastIndex.Any(i => i < 0))
+                throw new ModelException(new(
+                    "디코더의 present.* 출력이 past_key_values.* 입력과 맞지 않습니다.",
+                    "The decoder’s present.* outputs do not match its past_key_values.* inputs."));
 
             // 첫 추론은 느리므로(WebGPU 셰이더 컴파일 등) 무음 1초로 미리 한 번 돌린다
             Run(new float[16_000], "ko", "clean", CancellationToken.None);
@@ -120,7 +129,8 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         catch (Exception ex)
         {
             if (_disposed) return;
-            _error = $"{ex.GetType().Name}: {ex.Message}";
+            var detail = $"{ex.GetType().Name}: {ex.Message}";
+            _error = ex is ModelException modelError ? modelError.Text : new ServerText(detail, detail);
             _status = "error";
             Log.Error("모델 로딩 실패", ex);
         }
@@ -132,7 +142,9 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         if (ModelStore.Find(_model) is { } spec)
             return _store.EnsureAsync(spec, encVariant, _loadCts.Token).GetAwaiter().GetResult();
         if (Directory.Exists(Path.Combine(_model, "onnx"))) return _model;
-        throw new ArgumentException($"모델을 찾을 수 없습니다: {_model} (2.0, nano 또는 onnx/와 tokenizer.json이 있는 폴더)");
+        throw new ModelException(new(
+            $"모델을 찾을 수 없습니다: {_model} (2.0, nano 또는 onnx/와 tokenizer.json이 있는 폴더)",
+            $"Model not found: {_model}. Choose 2.0, nano, or a folder containing onnx/ and tokenizer.json."));
     }
 
     /// <summary>accuracy_level을 4로 바꾼 그래프 사본 (<c>*.a4.onnx</c>). 외부 데이터 파일을 같은 폴더에서 찾으므로 옆에 둔다.</summary>

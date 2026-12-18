@@ -8,7 +8,7 @@ public sealed partial class MacPaster(string? pasteboardName = null) : ITextOutp
 {
     private readonly MacClipboard _clipboard = new(pasteboardName);
     private static readonly int[] Modifiers = [0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C];
-    private static readonly PasteResult Failure = new(PasteOutcome.Failed, UiText.Current.ClipboardFailed);
+    private static PasteResult Failure => new(PasteOutcome.Failed, UiText.Current.ClipboardFailed);
 
     public async Task<PasteResult> PasteAsync(string text, PasteSettings settings)
     {

@@ -13,7 +13,7 @@ public sealed partial class EnglishText
     public override string ModelLoading => "Loading model";
     public override string Ready => "Ready";
     public override string LoadFailed(string? error) => $"Couldn't load the model: {error}";
-    public override string ModelDownloading(double doneGb, double totalGb, double percent) => $"Downloading model ({doneGb:0.0}/{totalGb:0.0} GB, {percent:0}%)";
+    public override string ModelDownloading(double doneGb, double totalGb, double percent) => $"Downloading model ({doneGb:0.0}/{totalGb:0.0}GB, {percent:0}%)";
     public override string ServerExited(int code, string? error) => $"Server exited (code {code}). {error}";
     public override string InvalidServerUrl(string? url) => $"Invalid server address: {url}";
     public override string RemoteConnecting => "Connecting to remote server";
@@ -21,10 +21,10 @@ public sealed partial class EnglishText
     public override string NamedServer(string? name) => $"Server ({name})";
     public override string RemoteReady => "Ready (remote server)";
     public override string RemoteLoadFailed(string? error) => $"Couldn't load the remote model: {error}";
-    public override string RemoteDownload(double doneGb, double totalGb) => $"Remote download ({doneGb:0.0}/{totalGb:0.0} GB)";
+    public override string RemoteDownload(double doneGb, double totalGb) => $"Downloading model on remote server ({doneGb:0.0}/{totalGb:0.0}GB)";
     public override string RemoteLoading => "Loading remote model";
     public override string TokenRejected(string? server, string? error) => $"{server} rejected the token: {error}";
-    public override string ConnectionRevoked(string? server) => $"{server} unpaired this device. Pair again under Speech recognition server in Settings.";
+    public override string ConnectionRevoked(string? server) => $"{server} unpaired this device. Pair again under Speech recognition server in voxt Settings.";
     public override string ConnectionFailed(string? server, string? error) => $"Can't connect to {server}: {error}";
     public override string ServerMissing => "Can't find the server executable.";
     public override string DeleteExit(int code) => $"Couldn't delete the model (code {code})";
