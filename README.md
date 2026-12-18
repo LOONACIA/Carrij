@@ -18,7 +18,7 @@ It was built for speaking prompts to AI agents (Claude Code and the like), but i
 | **Remote server** (a computer that transcribes for other PCs) | Windows 10/11, 64-bit, using "Share on this network" in the voxt app | macOS 14 or later on Apple Silicon, installed with one Terminal command |
 
 - Transcription runs either on the Windows PC with the voxt app (This PC) or on a remote server on the same network
-- Windows transcribes on the CPU, a Mac on the GPU (Metal). For the large model (2.0) at full speed, a Mac server is the better choice
+- Windows transcribes on the CPU, a Mac on the GPU (Metal). If you want the large model (2.0) to run fast, use a Mac server
 - Intel Macs and Linux are not supported
 
 ## Install
@@ -37,7 +37,7 @@ On first launch, Settings asks **Where should voxt transcribe?** Nothing is down
 
 ## Remote mode
 
-Keep a speech recognition server running on another computer and share it between the voxt apps on several PCs. Even a laptop without a GPU can use the large model (2.0). The server can be a Mac or a Windows PC.
+Run the speech recognition server on another computer and let the voxt apps on several PCs share it. Even a laptop without a GPU can use the large model (2.0). The server can be a Mac or a Windows PC.
 
 |  | Mac server | Windows server |
 |---|---|---|
@@ -51,8 +51,8 @@ Either way, once the tray on your PC shows "Ready (<model>, <device>, <server na
 
 ### A Mac as the server
 
-1. In voxt Settings on your PC, set **Speech recognition server** to "Remote server", then select **Copy command** under "Install on a Mac".
-2. Paste it into Terminal on the Mac (or over SSH). It installs the server and registers it as a service; when it finishes, your PC finds the server and connects on its own. The command works once, within 30 minutes
+1. In voxt Settings on your PC, set **Speech recognition server** to "Remote server", then select **Copy command** under "Install on a Mac"
+2. Paste it into Terminal on the Mac (or over SSH). It installs the server and registers it as a service. When it finishes, your PC finds the server and connects on its own. The command works only once and expires after 30 minutes
    - For a server that's already installed, select **Find**, then **Connect**, and paste the short command shown into the Mac's Terminal
    - Details: [`server/deploy/macos/README.md`](server/deploy/macos/README.md). To run the server from the command line yourself: [`server/README.md`](server/README.md)
 3. Updates: when the server is older than voxt on your PC, a notice appears at the top of Settings. Select **Update server** and the server downloads the new version and restarts. Settings, paired PCs, and models are kept. If the server was started by hand rather than installed as a service, the button becomes **Copy command**; paste the copied command into the Mac's Terminal
@@ -100,7 +100,7 @@ For building, testing, making release files, and the folder layout, see [docs/DE
 
 ## License
 
-voxt is licensed under the MIT License ([LICENSE](LICENSE)). Licenses for the bundled components and fonts are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The speech recognition model (Cohere Transcribe 2.0) isn't included in the release files; it is downloaded from Hugging Face on first run and is licensed under the Apache License 2.0.
+voxt is licensed under the MIT License ([LICENSE](LICENSE)). Licenses for the bundled components and fonts are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The speech recognition model (Cohere Transcribe 2.0) isn't included in the release files. voxt downloads it from Hugging Face on first run, and it is licensed under the Apache License 2.0.
 
 ## Fonts
 
