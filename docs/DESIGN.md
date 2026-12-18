@@ -74,7 +74,8 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - 4비트 행렬곱(`MatMulNBits`)의 `accuracy_level`을 4로 바꾼 그래프 사본(`*.a4.onnx`, 수 MB)을 받은 파일 옆에 만들어 CPU 세션에 쓴다. protobuf에서 필요한 필드(그래프 → 노드 → 속성, If 노드의 서브그래프)만 읽어 고친다. 가중치(`.onnx_data`)는 받은 그대로
   - 개발용으로 `--model <변환본 폴더>`도 받는다
 - **실행 장치**: 인코더는 WebGPU 또는 CPU, 디코더는 늘 CPU(int8 계산). `auto`면 Mac은 WebGPU(Metal), Windows는 시스템에 Vulkan 로더(`System32\vulkan-1.dll`, GPU 드라이버가 설치)가 있으면 WebGPU(Vulkan), 없으면 CPU. x64 서버가 ARM PC에서 에뮬레이션으로 돌면 CPU
-  - `auto`에서 WebGPU 장치가 없거나, GPU로 세션을 열거나 첫 추론(무음 1초)이 실패하면 경고를 남기고 CPU로 다시 불러온다. `webgpu`를 지정했으면 오류
+  - 모델을 받기 전에 GPU를 쓸 수 있는지 본다: 입력을 그대로 내보내는 노드 하나짜리 모델(`WebGpuProbe`)로 WebGPU 세션을 열어 본다 (약 0.3초). Vulkan 로더만 있고 쓸 수 있는 GPU가 없으면(원격 데스크톱, 가상 머신) 여기서 실패하므로 처음부터 CPU용 인코더를 받는다. `model-status`도 같은 판정으로 받을 크기를 알린다
+  - `auto`에서 WebGPU 장치가 없거나 위 시험이 실패하거나, GPU로 세션을 열거나 첫 추론(무음 1초)이 실패하면 경고를 남기고 CPU로 불러온다. `webgpu`를 지정했으면 오류
   - Windows에서는 Dawn 백엔드를 Vulkan으로 고정한다(`dawnBackendType=Vulkan`). D3D12 백엔드는 플러그인의 셰이더 컴파일러로 실패하고 Agility SDK가 없는 PC에서 프로세스가 끝난다. Dawn이 `vulkan-1.dll`을 이름만으로 찾지 못하므로 플러그인을 등록하기 전에 시스템 로더를 먼저 불러 둔다(로더를 함께 배포하지 않음)
   - 어느 GPU를 쓸지는 WebGPU 플러그인이 고른다(외장·내장 구분 없음). 내장 그래픽이 CPU보다 느리면 설정 창 "고급 → 실행 장치"에서 CPU로(§6.7). `webgpu` 강제는 `settings.json`의 `server.device`로만. CUDA·DirectML은 쓰지 않는다
 - **추론 과정** (transformers의 `CohereAsrFeatureExtractor`·`generate`와 같은 계산)
