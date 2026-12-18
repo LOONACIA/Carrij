@@ -44,8 +44,8 @@ public sealed partial class KoreanText
     public override string Offline => "연결 안 됨";
     public override string Connecting => "연결하는 중";
     public override string StopBlocked => "지금은 멈출 수 없음";
-    public override string Accurate => "정확합니다. GPU나 넉넉한 CPU에";
-    public override string Fast => "가볍고 빠릅니다. 노트북에";
+    public override string Accurate => "가장 정확합니다. GPU가 있으면 더 빠릅니다";
+    public override string Fast => "가볍고 빠릅니다. 노트북에 알맞습니다";
     public override string CheckingSize(string? description) => $"{description} · 크기 확인 중";
     public override string AlreadyDownloaded(string? description) => $"{description} · 이미 받아 둠, 바로 시작";
     public override string DownloadSize(string? description, double size) => $"{description} · {size:0.0}GB 받기";
