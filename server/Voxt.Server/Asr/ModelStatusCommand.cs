@@ -26,7 +26,11 @@ internal static class ModelStatusCommand
         long remaining = 0;
         var store = new ModelStore(opt.ModelsDir ?? ModelStore.DefaultRoot());
         if (ModelStore.Find(opt.Model) is { } spec)
-            remaining = store.RemainingBytes(spec, OnnxAsrEngine.WantsWebGpu(opt.Device) ? "q4f16" : "q4");
+        {
+            // 서버가 실제로 받을 인코더와 같게: GPU를 쓸 수 없으면 CPU용 (OnnxAsrEngine.Load)
+            bool gpu = OnnxAsrEngine.WantsWebGpu(opt.Device) && OnnxAsrEngine.FindUsableWebGpu() is not null;
+            remaining = store.RemainingBytes(spec, gpu ? "q4f16" : "q4");
+        }
         Console.WriteLine(new JsonObject
         {
             ["model"] = opt.Model,

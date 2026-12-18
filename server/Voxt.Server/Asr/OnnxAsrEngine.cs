@@ -74,7 +74,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
         try
         {
             bool webGpu = WantsWebGpu(_requestedDevice);
-            OrtEpDevice? gpu = webGpu ? FindWebGpu() : null;
+            OrtEpDevice? gpu = webGpu ? FindUsableWebGpu() : null;
             if (webGpu && gpu is null)
             {
                 if (_requestedDevice == "webgpu")
@@ -208,6 +208,27 @@ internal sealed class OnnxAsrEngine : IAsrEngine
 
     private static readonly Lock WebGpuGate = new();
     private static bool _webGpuRegistered;
+
+    /// <summary>
+    /// 쓸 수 있는 WebGPU 장치. 플러그인이 장치를 알려도 어댑터를 잡지 못할 수 있어(Vulkan 로더만 있고 GPU가 없는 원격 데스크톱·가상 머신)
+    /// 작은 모델(<see cref="WebGpuProbe"/>)로 세션을 열어 본다 (약 0.3초). 모델을 받기 전에 장치를 정해 쓰지 않을 인코더를 받지 않게 한다.
+    /// </summary>
+    public static OrtEpDevice? FindUsableWebGpu()
+    {
+        if (FindWebGpu() is not { } gpu) return null;
+        try
+        {
+            using var so = new SessionOptions { LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
+            so.AppendExecutionProvider(OrtEnv.Instance(), [gpu], GpuOptions);
+            using var probe = new InferenceSession(WebGpuProbe.Model, so);
+            return gpu;
+        }
+        catch (OnnxRuntimeException ex)
+        {
+            Log.Warn($"WebGPU 장치를 쓸 수 없습니다: {ex.Message.Split('\n')[0]}");
+            return null;
+        }
+    }
 
     private static OrtEpDevice? FindWebGpu()
     {
