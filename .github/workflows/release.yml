@@ -36,13 +36,16 @@ jobs:
       # 태그와 csproj 버전이 다르면 release.ps1이 멈춘다 / release.ps1 stops if the tag and csproj versions differ
       - name: Build release files
         shell: pwsh
-        run: ./tools/release.ps1 -Version ("${{ github.ref_name }}".TrimStart('v'))
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ./tools/release.ps1 -Version $env:TAG.TrimStart('v')
 
       - name: Create draft release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          $tag = '${{ github.ref_name }}'
+          $tag = $env:TAG
           $files = Get-ChildItem out/release/dist -File | ForEach-Object FullName
           gh release create $tag @files --draft --verify-tag --title "voxt $($tag.TrimStart('v'))" --generate-notes
