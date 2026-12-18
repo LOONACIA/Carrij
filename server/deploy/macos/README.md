@@ -49,7 +49,7 @@ sh ~/voxt-server/install.sh
 
 하는 일:
 - 격리 표시(`com.apple.quarantine`) 지우기, 서버 버전 확인
-- `~/.config/voxt/server.env` 만들기 (토큰 자동 생성, 권한 600). 이미 있으면 그대로 둔다
+- `~/.config/voxt/server.env` 만들기 (모델·이름·포트 설정, 권한 600). 이미 있으면 그대로 둔다
 - `~/Library/LaunchAgents/com.voxt.server.plist` 등록(사용자 서비스, sudo 없음): 이 사용자가 로그인해 있는 동안 돌고(화면을 잠가도 됨), 비정상 종료면 다시 실행. 서버가 도는 동안 Mac이 잠들지 않는다 (`caffeinate`, 화면은 꺼짐)
 
 재부팅하면 로그인해야 서버가 시작된다. FileVault를 끈 Mac이면 시스템 설정 → 사용자 및 그룹 → **자동 로그인**을 켜 두면 부팅만으로 시작된다. 정전 뒤 Mac이 저절로 켜지게 하려면(선택): `sudo pmset -a autorestart 1`

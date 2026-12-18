@@ -304,7 +304,7 @@ voxt/
 
 #### 6.6.2 Mac 서비스 — 2026-12-16 완료
 - 사용자는 한 줄(`curl … voxt-server-setup.sh | sh`, §7.2)로 릴리스의 빌드를 `~/voxt-server`에 받고, 그 폴더의 `install.sh`가 launchd 서비스로 설치한다. 개발할 때는 Mac에서 `build.sh`로 빌드해 같은 자리에 둔다. 안내는 `server/deploy/macos/README.md`
-- LaunchAgent(`~/Library/LaunchAgents/com.voxt.server.plist`, 이 사용자가 로그인해 있는 동안. 화면을 잠그거나 SSH로만 써도 돈다)가 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄). 설치·업데이트·제거에 sudo가 필요 없다
+- LaunchAgent(`~/Library/LaunchAgents/com.voxt.server.plist`, 이 사용자가 로그인해 있는 동안. 화면을 잠그거나 SSH로만 써도 돈다)가 `run-server.sh`를 실행하고, 설정은 `~/.config/voxt/server.env`(권한 600)에서 읽는다. 페어링한 기기의 토큰은 같은 폴더의 `devices.json`에 해시로만 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄). 설치·업데이트·제거에 sudo가 필요 없다
 - `run-server.sh`가 `caffeinate -ims -w <서버 PID>`로 서버가 도는 동안 시스템·디스크 잠자기를 막는다 (화면은 꺼져도 됨). 정전 뒤 자동 켜짐(`pmset autorestart`)은 sudo가 필요해 선택으로 안내한다
 - 인코더는 WebGPU(Metal)를 쓴다. 재부팅하면 로그인해야 서버가 시작된다. FileVault가 켜진 Mac은 어차피 로그인해야 디스크가 열린다. FileVault를 끈 Mac이면 자동 로그인을 켜 두면 부팅만으로 시작된다
 - 처음에는 Python 서버(MPS)로 측정했고, 이후 C# 서버로 바꿨다. 측정 결과와 이유는 `docs/DECISIONS.md` "모델과 추론 서버"
