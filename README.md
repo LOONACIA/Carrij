@@ -67,7 +67,7 @@ Either way, once the tray on your PC shows "Ready (<model>, <device>, <server na
 
 ### Notes
 
-- The server talks plain HTTP. Use it only on a private network
+- The server talks plain HTTP: recordings, transcripts, and each PC's access token travel unencrypted. Use it only on a private network you trust
 - In remote mode, changing the model applies to every PC that uses that server
 
 ## Usage
