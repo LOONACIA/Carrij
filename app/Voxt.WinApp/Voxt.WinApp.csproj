@@ -16,7 +16,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Velopack" Version="1.2.161" />
-    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.16" />
     <ProjectReference Include="..\Voxt.Ui\Voxt.Ui.csproj" />
     <ProjectReference Include="..\Voxt.Windows\Voxt.Windows.csproj" />
     <!-- 트레이·창 아이콘 -->
