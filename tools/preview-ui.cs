@@ -174,7 +174,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
     var vm = new SettingsViewModel(service, controller, updater, ports, ports, ports, ports, ports,
         () => null, () => UiText.Current.PreviewShortcut,
         ports, ports, () => { }, () => { }, version?.ToString(3) ?? "?", ports, conventions: conventions,
-        restartApp: () => { }, missingPermissions: scene switch
+        restartApp: () => { }, releaseNotes: _ => Task.FromResult(PreviewNotes()), missingPermissions: scene switch
         {
             "permission" => () => [new("InputMonitoring", UiText.Current.Monitoring, UiText.Current.MonitoringHelp, "x-apple.systempreferences:", QuitsApp: true),
                                    new("Override", UiText.Current.Override, UiText.Current.OverrideHelp, "x-apple.systempreferences:")],
@@ -346,6 +346,12 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 phase.SetValue(vm.ServerUpdate, Enum.Parse(phase.FieldType, "Idle"));
                 SetServerStatus(ready with { UpdateMode = "manual" });
                 Snap("needscommand");
+                // 앱도 서버도 같은 예전 버전: 앱 카드만 뜨고 "서버도 업데이트가 필요합니다"를 함께 알린다
+                phase.SetValue(vm.ServerUpdate, Enum.Parse(phase.FieldType, "Idle"));
+                SetServerStatus(ready with { Version = updater.CurrentVersion });
+                SetUpdate(vm, updater, UpdatePhase.Available, "2.0.0", 0);
+                vm.ServerUpdate.Refresh();
+                Snap("both");
                 break;
             }
             case "share":
@@ -435,16 +441,17 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
 
 static void Settle() => Dispatcher.UIThread.RunJobs();
 
+// 0.2.0 릴리스 노트에서 뽑은 요약 (ReleaseNotes.Summarize). 미리보기는 GitHub에 묻지 않는다
+static IReadOnlyList<string> PreviewNotes() => UiText.Current.LanguageCode == "ko"
+    ? ["Windows GPU: GPU 드라이버가 Vulkan을 지원하면 GPU(NVIDIA, AMD, Intel)로 모델을 돌립니다.", "장치 고르기: 설정 → 고급 → 실행 장치에서 자동 / CPU를 고릅니다.", "GPU가 있는 PC에는 2.0 모델을 추천합니다"]
+    : ["GPU on Windows: if your GPU driver supports Vulkan, voxt runs the model on the GPU (NVIDIA, AMD, or Intel).", "Choose the device: Settings → Advanced → Run on: Auto / CPU.", "PCs with a GPU are now recommended the 2.0 model"];
+
 static void SetUpdate(SettingsViewModel vm, Updater u, UpdatePhase phase, string version, int percent)
 {
     typeof(Updater).GetProperty(nameof(Updater.Phase))!.SetValue(u, phase);
     typeof(Updater).GetProperty(nameof(Updater.NewVersion))!.SetValue(u, version);
     typeof(Updater).GetProperty(nameof(Updater.Percent))!.SetValue(u, percent);
-    // 0.2.0 릴리스 노트에서 뽑은 요약 (ReleaseNotes.Summarize)
-    IReadOnlyList<string> notes = UiText.Current.LanguageCode == "ko"
-        ? ["Windows GPU: GPU 드라이버가 Vulkan을 지원하면 GPU(NVIDIA, AMD, Intel)로 모델을 돌립니다.", "장치 고르기: 설정 → 고급 → 실행 장치에서 자동 / CPU를 고릅니다.", "GPU가 있는 PC에는 2.0 모델을 추천합니다"]
-        : ["GPU on Windows: if your GPU driver supports Vulkan, voxt runs the model on the GPU (NVIDIA, AMD, or Intel).", "Choose the device: Settings → Advanced → Run on: Auto / CPU.", "PCs with a GPU are now recommended the 2.0 model"];
-    typeof(Updater).GetProperty(nameof(Updater.Notes))!.SetValue(u, notes);
+    typeof(Updater).GetProperty(nameof(Updater.Notes))!.SetValue(u, PreviewNotes());
     vm.Update.Refresh();
 }
 
