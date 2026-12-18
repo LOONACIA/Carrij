@@ -91,6 +91,33 @@ internal sealed class ModelStore(string root)
         return true;
     }
 
+    /// <summary>
+    /// 인코더 <paramref name="keepVariant"/>로 잘 돈 뒤, 받아 둔 다른 인코더를 지운다 (받다 만 <c>.part</c>, accuracy_level 사본 <c>.a4.onnx</c> 포함).
+    /// GPU를 쓰게 된 PC에 CPU용 인코더(2.0은 약 2.1GB)가 남지 않게. 디코더와 tokenizer는 건드리지 않는다. 지운 바이트를 돌려준다.
+    /// </summary>
+    public long DeleteUnusedEncoders(ModelSpec spec, string keepVariant)
+    {
+        var dir = DirectoryFor(spec);
+        var keep = NeededFiles(spec, keepVariant).Select(f => f.Path).ToHashSet();
+        long deleted = 0;
+        foreach (var f in spec.Files.Where(f => f.Path.StartsWith("onnx/encoder_", StringComparison.Ordinal) && !keep.Contains(f.Path)))
+        {
+            var path = Path.Combine(dir, f.Path);
+            string[] candidates = f.Path.EndsWith(".onnx", StringComparison.Ordinal)
+                ? [path, path + ".part", Path.ChangeExtension(path, ".a4.onnx")]
+                : [path, path + ".part"];
+            foreach (var p in candidates)
+            {
+                var info = new FileInfo(p);
+                if (!info.Exists) continue;
+                deleted += info.Length;
+                info.Delete();
+            }
+        }
+        if (deleted > 0) Log.Info($"쓰지 않는 인코더를 지웠습니다: {spec.Alias} ({deleted / 1e9:0.00}GB, {keepVariant}만 남김)");
+        return deleted;
+    }
+
     /// <summary>인코더 <paramref name="variant"/>로 돌리는 데 필요한 파일 (디코더는 늘 q4).</summary>
     private static List<ModelFile> NeededFiles(ModelSpec spec, string variant) =>
         spec.FilesFor(variant).Concat(spec.FilesFor("q4").Where(f => f.Path.Contains("decoder", StringComparison.Ordinal))).Distinct().ToList();

@@ -110,6 +110,7 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             }
             _status = "ready";
             Log.Info($"모델 준비 완료: {_modelName} ({_device}, {_dtype}) {_loadS:0.0}초");
+            if (_device == "webgpu") DeleteCpuEncoder();
         }
         catch (OperationCanceledException) when (_disposed)
         {
@@ -122,6 +123,23 @@ internal sealed class OnnxAsrEngine : IAsrEngine
             _error = ex is ModelException modelError ? modelError.Text : new ServerText(detail, detail);
             _status = "error";
             Log.Error("모델 로딩 실패", ex);
+        }
+    }
+
+    /// <summary>
+    /// GPU로 잘 돌면 받아 둔 CPU용 인코더(0.1.0의 Windows는 CPU로 돌았다)를 지운다. CPU로 내려갔을 때는 GPU용을 지우지 않는다:
+    /// 지우면 다음 시작에서 GPU를 다시 시도할 때마다 받는다. 실패해도 받아쓰기에는 지장이 없다.
+    /// </summary>
+    private void DeleteCpuEncoder()
+    {
+        if (ModelStore.Find(_model) is not { } spec) return; // 개발용 폴더는 건드리지 않는다
+        try
+        {
+            _store.DeleteUnusedEncoders(spec, _dtype!);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"쓰지 않는 인코더를 지우지 못했습니다: {ex.Message}");
         }
     }
 

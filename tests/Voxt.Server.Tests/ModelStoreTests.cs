@@ -49,4 +49,22 @@ public class ModelStoreTests : IDisposable
         Assert.Equal(0, store.RemainingBytes(Spec, "q4"));
         Assert.Equal(70, store.RemainingBytes(Spec, "q4f16")); // GPU용 인코더는 따로 받아야 한다
     }
+
+    /// <summary>GPU로 돈 뒤 CPU용 인코더를 지워도, 이름에 q4가 든 디코더까지 지워 GPU로 돌 파일이 빠지면 안 된다.</summary>
+    [Fact]
+    public void Deleting_unused_encoders_keeps_every_file_the_kept_variant_needs()
+    {
+        var store = new ModelStore(_root);
+        foreach (var f in Spec.Files) Write(f.Path, f.Size);
+        Write("onnx/encoder_model_q4.a4.onnx", 30); // CPU 세션용 사본
+        Write("onnx/decoder_model_merged_q4.a4.onnx", 20); // 디코더는 GPU에서도 CPU로 돈다
+        Write("onnx/encoder_model_q4.onnx.part", 40);
+
+        Assert.Equal(100 + 30 + 40, store.DeleteUnusedEncoders(Spec, "q4f16"));
+
+        Assert.Equal(0, store.RemainingBytes(Spec, "q4f16"));
+        var left = Directory.GetFiles(Path.Combine(_root, "test_model-onnx", "rev"), "*", SearchOption.AllDirectories)
+            .Select(p => Path.GetFileName(p)).Order().ToArray();
+        Assert.Equal(["decoder_model_merged_q4.a4.onnx", "decoder_model_merged_q4.onnx", "encoder_model_q4f16.onnx", "tokenizer.json"], left);
+    }
 }
