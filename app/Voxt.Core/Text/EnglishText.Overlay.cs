@@ -29,6 +29,7 @@ public sealed partial class EnglishText
     public override string DictationLocked => "Can't change this during dictation";
     public override string ModelChangeFailed => "Couldn't switch models";
     public override string Switching => "Switching models";
+    public override string SwitchingDevice => "Switching device";
     public override string NotRemote => "Not connected to a remote server.";
     public override string ModelInUse => "Switch to another model before deleting this one.";
     public override string RemoteConnected => "Connected to remote server";

@@ -330,6 +330,27 @@ public sealed class DictationService : IDisposable
         _server.Restart();
     }
 
+    /// <summary>
+    /// 이 PC의 서버가 인코더를 돌릴 곳(auto, cpu)을 바꾸고 서버를 다시 시작한다. 그 장치에 맞는 인코더가 없으면 서버가 받는다 (설계 §4.1).
+    /// 녹음·변환 중에는 막고, 원격 서버를 쓰는 동안은 그 서버가 정하므로 바꾸지 않는다.
+    /// </summary>
+    public void SwitchDevice(string device)
+    {
+        if (ModelLockReason() is { } reason)
+        {
+            _overlay.ShowStatus(OverlayKind.Info, UiText.Current.ModelChangeFailed, reason, TimeSpan.FromSeconds(2.5));
+            return;
+        }
+        if (string.Equals(device, _settings.Server.Device, StringComparison.OrdinalIgnoreCase) || IsRemote) return;
+        Log.Info($"실행 장치 전환: {_settings.Server.Device} → {device}");
+        _settingsService.Set(["server", "device"], device, s => s.Server.Device = device);
+        if (!_settings.Server.RunLocal) return; // 서버를 고르기 전: 다음에 띄울 때 쓴다
+        _readyAnnounced = false; // 준비되면 다시 알린다
+        _overlay.ShowStatus(OverlayKind.Working, UiText.Current.SwitchingDevice,
+            device == "cpu" ? UiText.Current.Cpu : UiText.Current.Auto, TimeSpan.FromMinutes(2));
+        _server.Restart();
+    }
+
     // ---- 원격 서버의 모델, 받은 모델 지우기 (설계 §6.7) ----
 
     private ServerEndpoint? RemoteEndpoint()

@@ -29,6 +29,7 @@ public abstract partial class UiText
     public abstract string DictationLocked { get; }
     public abstract string ModelChangeFailed { get; }
     public abstract string Switching { get; }
+    public abstract string SwitchingDevice { get; }
     public abstract string NotRemote { get; }
     public abstract string ModelInUse { get; }
     public abstract string RemoteConnected { get; }

@@ -29,6 +29,7 @@ public sealed partial class KoreanText
     public override string DictationLocked => "받아쓰는 중에는 바꿀 수 없음";
     public override string ModelChangeFailed => "모델을 바꾸지 못함";
     public override string Switching => "모델 바꾸는 중";
+    public override string SwitchingDevice => "실행 장치 바꾸는 중";
     public override string NotRemote => "원격 서버에 연결돼 있지 않습니다.";
     public override string ModelInUse => "지금 쓰는 모델은 지울 수 없습니다. 다른 모델로 바꾼 뒤 지우세요.";
     public override string RemoteConnected => "원격 서버에 연결했습니다";

@@ -860,6 +860,16 @@
                                         </StackPanel>
                                     </ui:SettingCard>
 
+                                    <ui:SettingCard x:Name="DeviceCard" Classes="InnerRow" Header="{Binding ComputeDevice, Source={x:Static t:UiText.Current}}"
+                                                    Description="{Binding Advanced.DeviceDescription}">
+                                        <Border Classes="SegmentGroup" IsEnabled="{Binding Advanced.DeviceEnabled}">
+                                            <StackPanel Orientation="Horizontal" ui:Segments.Value="{Binding Advanced.Device, Mode=TwoWay}">
+                                                <RadioButton Classes="Segment" Tag="auto" Content="{Binding Auto, Source={x:Static t:UiText.Current}}" />
+                                                <RadioButton Classes="Segment" Tag="cpu" Content="{Binding Cpu, Source={x:Static t:UiText.Current}}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </ui:SettingCard>
+
                                     <ui:SettingCard x:Name="ModelsCard" Classes="InnerRow"
                                                     Header="{Binding InstalledModels.Header}"
                                                     Description="{Binding InstalledModels.Description}">

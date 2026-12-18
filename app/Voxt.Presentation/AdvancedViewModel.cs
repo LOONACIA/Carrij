@@ -4,8 +4,45 @@ using CommunityToolkit.Mvvm.Input;
 namespace Voxt.Presentation;
 
 public sealed partial class AdvancedViewModel(DictationService dictation, IShell shell, IAppPaths paths,
-    SettingsService settings, Action? restartApp) : ObservableObject
+    SettingsService settings, IUiDispatcher dispatcher, Action? restartApp) : ObservableObject
 {
+    /// <summary>이 PC의 서버가 인코더를 돌릴 곳: auto 또는 cpu (settings.json의 server.device. webgpu는 파일에서만).</summary>
+    public string Device
+    {
+        get => settings.Current.Server.Device;
+        set
+        {
+            if (string.Equals(value, Device, StringComparison.OrdinalIgnoreCase) || value is not ("auto" or "cpu")) return;
+            if (!DeviceEnabled)
+            {
+                dispatcher.Post(RefreshDevice); // 원래 값으로 되돌린다
+                return;
+            }
+            dictation.SwitchDevice(value);
+            RefreshDevice();
+        }
+    }
+
+    /// <summary>원격 서버를 쓰는 동안(그 서버가 정함)이나 녹음·변환 중에는 바꿀 수 없다.</summary>
+    public bool DeviceEnabled => !dictation.IsRemote && dictation.ModelLockReason() is null;
+
+    public string DeviceDescription => dictation.IsRemote ? UiText.Current.DeviceRemoteHelp
+        : dictation.ModelLockReason() is { } reason ? reason
+        : Device.ToLowerInvariant() switch
+        {
+            "auto" => UiText.Current.DeviceAutoHelp,
+            "cpu" => UiText.Current.DeviceCpuHelp,
+            _ => UiText.Current.FromSettings(Device),
+        };
+
+    /// <summary>서버 상태·설정이 바뀌면 (설정 창이 부른다).</summary>
+    public void RefreshDevice()
+    {
+        OnPropertyChanged(nameof(Device));
+        OnPropertyChanged(nameof(DeviceEnabled));
+        OnPropertyChanged(nameof(DeviceDescription));
+    }
+
     public string UiLanguage
     {
         get => settings.Current.UiLanguage;

@@ -54,7 +54,7 @@ public sealed class SettingsViewModel : IDisposable
         Share = new(settings, dictation, dispatcher, time ?? TimeProvider.System, () => Server.WantRemote);
         ServerUpdate = new(dictation, clipboard, dispatcher, time ?? TimeProvider.System, updater?.CurrentVersion ?? fallbackVersion);
         Behavior = new(settings, dictation, autostart, overlay, dispatcher);
-        Advanced = new(dictation, shell, paths, settings, restartApp);
+        Advanced = new(dictation, shell, paths, settings, dispatcher, restartApp);
         Update.Refresh();
         settings.Changed += OnSettingsChanged;
         dictation.ServerStatusChanged += RefreshModelLock;
@@ -96,6 +96,7 @@ public sealed class SettingsViewModel : IDisposable
     public void RefreshModelLock()
     {
         Transcription.Refresh();
+        Advanced?.RefreshDevice(); // 생성 중에 불릴 수 있다
         Server.Refresh();
         Share.Refresh();
         ServerUpdate.Refresh();

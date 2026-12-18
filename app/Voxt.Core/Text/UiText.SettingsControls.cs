@@ -24,6 +24,11 @@ public abstract partial class UiText
     public abstract string Advanced { get; }
     public abstract string AdvancedHelp { get; }
     public abstract string Troubleshoot { get; }
+    public abstract string ComputeDevice { get; }
+    public abstract string Cpu { get; }
+    public abstract string DeviceAutoHelp { get; }
+    public abstract string DeviceCpuHelp { get; }
+    public abstract string DeviceRemoteHelp { get; }
     public abstract string TroubleshootHelp { get; }
     public abstract string RestartServer { get; }
     public abstract string LogFolder { get; }
