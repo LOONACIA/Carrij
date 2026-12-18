@@ -440,6 +440,11 @@ static void SetUpdate(SettingsViewModel vm, Updater u, UpdatePhase phase, string
     typeof(Updater).GetProperty(nameof(Updater.Phase))!.SetValue(u, phase);
     typeof(Updater).GetProperty(nameof(Updater.NewVersion))!.SetValue(u, version);
     typeof(Updater).GetProperty(nameof(Updater.Percent))!.SetValue(u, percent);
+    // 0.2.0 릴리스 노트에서 뽑은 요약 (ReleaseNotes.Summarize)
+    IReadOnlyList<string> notes = UiText.Current.LanguageCode == "ko"
+        ? ["Windows GPU: GPU 드라이버가 Vulkan을 지원하면 GPU(NVIDIA, AMD, Intel)로 모델을 돌립니다.", "장치 고르기: 설정 → 고급 → 실행 장치에서 자동 / CPU를 고릅니다.", "GPU가 있는 PC에는 2.0 모델을 추천합니다"]
+        : ["GPU on Windows: if your GPU driver supports Vulkan, voxt runs the model on the GPU (NVIDIA, AMD, or Intel).", "Choose the device: Settings → Advanced → Run on: Auto / CPU.", "PCs with a GPU are now recommended the 2.0 model"];
+    typeof(Updater).GetProperty(nameof(Updater.Notes))!.SetValue(u, notes);
     vm.Update.Refresh();
 }
 
