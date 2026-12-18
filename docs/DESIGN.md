@@ -73,14 +73,14 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - **모델**: `onnx-community/cohere-transcribe-2.0-ONNX`(nano는 `-nano-ONNX`)를 첫 실행 때 받는다. 리비전을 고정하고 파일마다 크기와 SHA-256(LFS)·git blob SHA-1(tokenizer.json)을 확인한다. 받는 중에는 `.part`로 두고 다 받은 뒤 이름을 바꾸며, 끊기면 이어 받는다(`Range`): 네트워크 오류는 그칠 때까지 다시 시도하고(간격 최대 1분), 60초 동안 아무것도 오지 않으면 끊긴 것으로 본다. 꺼졌다 켜져도 `.part`에서 이어 받는다. 위치: Windows `%LOCALAPPDATA%\voxt\models`, Mac·Linux `~/.cache/voxt/models`. 필요한 파일만 받는다 (인코더 q4f16(WebGPU) 또는 q4(CPU), 디코더 q4, tokenizer.json. 2.0 CPU 약 2.3GB)
   - 4비트 행렬곱(`MatMulNBits`)의 `accuracy_level`을 4로 바꾼 그래프 사본(`*.a4.onnx`, 수 MB)을 받은 파일 옆에 만들어 CPU 세션에 쓴다. protobuf에서 필요한 필드(그래프 → 노드 → 속성, If 노드의 서브그래프)만 읽어 고친다. 가중치(`.onnx_data`)는 받은 그대로
   - 개발용으로 `--model <변환본 폴더>`도 받는다
-- **실행 장치**: 인코더는 WebGPU 또는 CPU, 디코더는 늘 CPU(int8 계산). `auto`면 Mac은 WebGPU(Metal), Windows는 CPU. WebGPU 장치가 없으면 CPU로. 예전 값 `cuda`·`mps`는 `auto`로 본다
+- **실행 장치**: 인코더는 WebGPU 또는 CPU, 디코더는 늘 CPU(int8 계산). `auto`면 Mac은 WebGPU(Metal), Windows는 CPU. WebGPU 장치가 없으면 CPU로
   - Windows WebGPU는 쓰지 않는다: NuGet 플러그인이 셰이더 컴파일러 버전 문제와 D3D12 Agility SDK가 없으면 프로세스가 죽는 문제가 있다 (§7.1). CUDA·DirectML은 쓰지 않는다
 - **추론 과정** (transformers의 `CohereAsrFeatureExtractor`·`generate`와 같은 계산)
   - log-mel: 디더(1e-5, 표본 수로 시드) → 프리엠퍼시스 0.97 → 양쪽 256 영 패딩 → 512 FFT(hop 160, Hann 400을 가운데에) → 파워 → 128 mel(slaney) → log(x + 2^-24) → 유효 프레임으로 mel 빈마다 평균·표준편차 정규화
   - 30초를 넘으면 35초마다 끝 5초 안의 0.1초 창 중 가장 조용한 곳에서 나눠 차례로 받아쓰고 공백으로 잇는다
   - 프롬프트 `▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|clean·verbatim|> <|언어 또는 unklang|>`, 탐욕 디코딩(512 토큰까지, `present.*` 캐시를 다음 호출의 `past_key_values.*`로), BPE 토큰 복원(`▁` → 공백, `<0xNN>` 바이트, 특수 토큰 빼기)
   - 추론은 한 번에 한 건. 앱이 기다리지 않고 요청을 끊으면(시간 초과) 차례를 기다리던 것은 빠지고, 돌던 것은 지금 조각까지만 하고 멈춘다 (뒤의 요청이 기다리지 않게). `InferenceSession.Run`에 넘기는 `RunOptions`는 필드로 붙잡아 둔다 (호출마다 새로 만들면 네이티브 호출 중에 GC가 정리해 프로세스가 죽었다)
-- **명령줄**: `server/README.md`. 예전 Python 서버의 옵션도 받는다 (`--dtype`은 받기만, 옛 스크립트 호환). `voxt-server pair`로 페어링 코드(§6.7)
+- **명령줄**: `server/README.md`. `voxt-server pair`로 페어링 코드(§6.7)
 
 ### 4.1.1 원격 모드 서버 (Mac)
 
@@ -123,7 +123,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
     - 보안 입력 중에는 macOS가 이 Mac 키보드의 키를 훅에 보내지 않아 단축키가 시작되지 않는다 (원격 데스크톱처럼 만든 키 입력은 온다). 비밀번호 칸에 받아쓰지 않는 것이 맞으므로 따로 처리하지 않는다
   - 놓친 키 정리(키를 뗀 알림을 놓쳐 눌린 채로 남은 키 지우기)는 세션 키 상태로 확인한다. 하드웨어 키 상태는 원격 데스크톱·키보드 공유 앱이 넣은 키를 모르므로, 그것으로 보면 원격으로 누른 보조키가 지워져 단축키가 되지 않는다
   - 업데이트: 아직 없음 (Velopack 배포는 Windows만)
-- Windows 앱 (`Voxt.WinApp`): 한 번에 하나만(이름 있는 뮤텍스. 다시 실행하면 이름 있는 이벤트로 실행 중인 앱에 설정 창을 열라고 알림, 이름은 예전 WPF 앱과 같다), 절전·세션 이벤트(`SystemEvents`), Velopack 진입점
+- Windows 앱 (`Voxt.WinApp`): 한 번에 하나만(이름 있는 뮤텍스. 다시 실행하면 이름 있는 이벤트로 실행 중인 앱에 설정 창을 열라고 알림), 절전·세션 이벤트(`SystemEvents`), Velopack 진입점
   - 트레이: `Shell_NotifyIcon`을 직접 쓴다. 아이콘을 누르면 운영체제 기본 메뉴(설정·종료), 두 번 누르면 설정 창(두 번 누르기를 기다렸다가 메뉴를 띄움), 마우스를 올리면 지금 상태, 알림은 풍선(누르면 설정 창). 키보드로 아이콘을 고르고 Enter·메뉴 키로도 메뉴. 탐색기가 다시 시작되면 아이콘을 다시 단다. 아이콘 그림은 `voxt.ico`
   - 오버레이: `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT`에 `WS_EX_LAYERED`를 더한다 (다른 프로세스의 창으로 클릭이 통과하려면 layered여야 한다). Avalonia는 창을 보일 때마다 확장 스타일을 처음부터 다시 계산하므로 `Win32Properties.AddWindowStylesCallback`으로 그 계산에 더하고, 첫 표시 전(생성자)에도 바로 적용한다. DirectComposition 창(`WS_EX_NOREDIRECTIONBITMAP`)에는 `SetLayeredWindowAttributes`를 부르지 않는다.
   - 설정 창의 제목 표시줄은 Avalonia의 확장 클라이언트 영역(머리줄이 제목 표시줄 역할: 끌기·두 번 눌러 최대화). 테두리만 있는 창에는 시스템 메뉴가 빠지므로 `WS_SYSMENU`를 더해 Alt+Space를 살린다
@@ -307,7 +307,6 @@ voxt/
 - LaunchAgent(`~/Library/LaunchAgents/com.voxt.server.plist`, 이 사용자가 로그인해 있는 동안. 화면을 잠그거나 SSH로만 써도 돈다)가 `run-server.sh`를 실행하고, 토큰은 plist가 아닌 `~/.config/voxt/server.env`(권한 600)에 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄). 설치·업데이트·제거에 sudo가 필요 없다
 - `run-server.sh`가 `caffeinate -ims -w <서버 PID>`로 서버가 도는 동안 시스템·디스크 잠자기를 막는다 (화면은 꺼져도 됨). 정전 뒤 자동 켜짐(`pmset autorestart`)은 sudo가 필요해 선택으로 안내한다
 - 인코더는 WebGPU(Metal)를 쓴다. 재부팅하면 로그인해야 서버가 시작된다. FileVault가 켜진 Mac은 어차피 로그인해야 디스크가 열린다. FileVault를 끈 Mac이면 자동 로그인을 켜 두면 부팅만으로 시작된다
-- 예전 설치(LaunchDaemon, `/Library/LaunchDaemons`)는 `install.sh`가 찾아 지운다 (이때만 sudo 한 번)
 - 처음에는 Python 서버(MPS)로 측정했고, 이후 C# 서버로 바꿨다. 측정 결과와 이유는 `docs/DECISIONS.md` "모델과 추론 서버"
 
 ### 6.7 연결 편의 (공개 배포 준비)
@@ -322,33 +321,31 @@ voxt/
   - macOS: 시스템 mDNSResponder에 `dns-sd -R`로 등록 (자식 프로세스, 죽으면 30초 안에 다시 실행). mDNSResponder는 IP가 바뀌어도 알아서 다시 알린다
   - Windows: `DnsServiceRegister`(dnsapi.dll). 호스트 이름은 이 PC의 이름(`<호스트 이름>.local`): Windows 응답기는 그 이름에만 주소(A·AAAA)를 답한다. 사설 LAN 주소(10/8, 172.16/12, 192.168/16)가 있으면 그것을 알린다(VPN 주소는 LAN의 PC에서 닿지 않음). 30초마다 주소를 확인해 바뀌면 다시 등록한다. 2026-12-16 Mac의 `dns-sd -B`·`-L`에서 찾고 TXT까지 읽음, 서버를 끄면 사라짐
   - Linux: 알리지 않는다 (앱에서 주소 직접 입력)
-- **언어**: HTTP 오류의 `error.message`와 `/health`의 `error`(모델 로딩·받기 오류)는 요청의 `Accept-Language`로 고른다: q 값이 가장 큰 `ko`/`ko-*`면 한국어, 그 밖이면 영어, **헤더가 없으면 한국어**(옛 앱은 헤더 없이 message를 그대로 보인다). 서버가 내는 문구는 두 언어를 함께 들고 있다가 요청마다 고른다. .NET·ONNX Runtime의 시스템 예외 문구는 그대로. `error.type`·상태 코드는 언어와 관계없다. 터미널 출력(`pair` 등)은 `VOXT_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG` → 운영체제 언어(Windows `GetUserDefaultUILanguage`, macOS 선호 언어. 서버는 `InvariantGlobalization`이라 .NET 문화로는 알 수 없다) 순. Mac 설치 스크립트도 같은 순서(마지막은 `defaults read -g AppleLanguages`). 로그는 한국어
+- **언어**: HTTP 오류의 `error.message`와 `/health`의 `error`(모델 로딩·받기 오류)는 요청의 `Accept-Language`로 고른다: q 값이 가장 큰 `ko`/`ko-*`면 한국어, 그 밖이면 영어, 헤더가 없으면 서버의 언어(아래 터미널 출력과 같은 판정). 앱은 늘 화면 언어로 헤더를 보낸다. 서버가 내는 문구는 두 언어를 함께 들고 있다가 요청마다 고른다. .NET·ONNX Runtime의 시스템 예외 문구는 그대로. `error.type`·상태 코드는 언어와 관계없다. 터미널 출력(`pair` 등)은 `VOXT_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG` → 운영체제 언어(Windows `GetUserDefaultUILanguage`, macOS 선호 언어. 서버는 `InvariantGlobalization`이라 .NET 문화로는 알 수 없다) 순. Mac 설치 스크립트도 같은 순서(마지막은 `defaults read -g AppleLanguages`). 로그는 한국어
 - **페어링 코드**: 서버 컴퓨터의 터미널에서 `voxt-server pair` (Mac은 `sh pair.sh`로 감쌈)
   - 6자리 숫자를 만들어 해시와 만료 시각(5분)을 상태 폴더에 쓰고, 코드를 크게 보여 준 뒤 기기가 페어링될 때까지 기다린다(연결된 기기 이름을 보여 주고 끝남). 실행 중인 서버와 따로 통신하지 않고 파일로만 주고받는다. 상태 폴더에 쓸 수 있는 사람(서버 컴퓨터의 그 사용자)만 페어링을 열 수 있다는 점이 보안의 근거
   - `POST /v1/pair` `{code, device_name, previous_device_id?}` → `{token, device_id, server_id, server_name}`. 토큰 없이 부를 수 있는 유일한 엔드포인트. 코드는 한 번 쓰면 끝, 틀리면 5번까지(넘으면 그 코드 폐기), 만료되면 거부
   - 기기별 토큰: 무작위 32바이트. 서버는 SHA-256 해시만 저장. 기기 목록 `{id, name, token_hash, paired_at, last_seen}`. 앱은 토큰을 로그에 남기지 않는다
   - 실행 중인 서버와 `pair` 명령이 `devices.json`을 고쳐 쓸 때는 잠금 파일(`.devices.lock`)로 한 번에 하나만 (서로 옛 목록을 덮어쓰면 끊은 기기가 되살아난다)
-  - 다시 페어링: 앱은 받은 `device_id`를 `settings.json`의 `server.deviceId`에 두었다가 다음 페어링에 `previous_device_id`로 보낸다. 서버는 그 ID가 목록에 있으면 같은 ID의 항목을 새 이름·토큰으로 바꾸고(이전 토큰은 끊김), 없으면 새로 더한다. 코드가 맞아야 하므로 남의 항목을 지울 수 없다. 옛 앱은 보내지 않아 항상 더하고, 옛 서버는 이 필드를 무시한다. "이 PC"로 바꿔도 `deviceId`는 지우지 않는다
-  - **명령으로 연결** (`pair --accept <비밀값>`): 앱이 만든 무작위 값(헷갈리는 글자를 뺀 32자에서 20자, 100비트)을 6자리 코드와 같은 자리(`pairing.json`의 해시)에 30분 동안 연다. 한 번만 쓰이고 틀린 횟수도 함께 센다. 영문·숫자 16자 이상만 받는다(30분 동안 맞히기 쉬운 값이 되지 않게). `/v1/pair`는 그대로라 옛 앱·옛 서버에 영향이 없다 (옛 서버는 `--accept`를 모른다: 명령이 실패하면 코드로)
+  - 다시 페어링: 앱은 받은 `device_id`를 `settings.json`의 `server.deviceId`에 두었다가 다음 페어링에 `previous_device_id`로 보낸다. 서버는 그 ID가 목록에 있으면 같은 ID의 항목을 새 이름·토큰으로 바꾸고(이전 토큰은 끊김), 없으면 새로 더한다. 코드가 맞아야 하므로 남의 항목을 지울 수 없다. "이 PC"로 바꿔도 `deviceId`는 지우지 않는다
+  - **명령으로 연결** (`pair --accept <비밀값>`): 앱이 만든 무작위 값(헷갈리는 글자를 뺀 32자에서 20자, 100비트)을 6자리 코드와 같은 자리(`pairing.json`의 해시)에 30분 동안 연다. 한 번만 쓰이고 틀린 횟수도 함께 센다. 영문·숫자 16자 이상만 받는다(30분 동안 맞히기 쉬운 값이 되지 않게). `/v1/pair`는 그대로다
     - 한 줄 설치(`voxt-server-setup.sh`)는 `VOXT_PAIR` 환경 변수가 있으면 설치 뒤 `pair --accept`를 실행한다
   - `pair --list`로 기기 목록, `pair --remove <이름>`으로 연결 끊기. 서버는 목록 파일이 바뀌면 다시 읽어 재시작 없이 반영
   - 상태 파일(`server.json`, `devices.json`)이 깨져 있으면 덮어쓰지 않는다: 페어링·`--remove`는 오류로 멈추고 기기 토큰은 받지 않는다 (덮어쓰면 다른 기기의 연결과 서버 ID를 잃는다). `pairing.json`은 잃어도 되므로 깨지면 닫힌 것으로 본다
-- **연결 끊기** (2026-12-16): `DELETE /v1/pair` (기기 토큰) → `{device_id, removed}`. 서버는 그 토큰의 기기만 목록에서 지운다 (다른 기기는 지울 수 없음). 실행 토큰(`VOXT_TOKEN`)은 기기가 아니라 400 `not_a_device`, 토큰이 없거나 틀리면 401. 옛 서버에는 없어 404: 앱은 이 PC에서만 잊고 "Mac에서 pair --remove"를 안내한다
+- **연결 끊기** (2026-12-16): `DELETE /v1/pair` (기기 토큰) → `{device_id, removed}`. 서버는 그 토큰의 기기만 목록에서 지운다 (다른 기기는 지울 수 없음). 실행 토큰(`VOXT_TOKEN`)은 기기가 아니라 400 `not_a_device`, 토큰이 없거나 틀리면 401
   - 앱: 서버 찾기 목록에서 지금 쓰는 서버의 단추는 "연결 끊기"(한 번 더 눌러 "정말 끊기"). 끊으면 서버에 지워 달라고 하고(닿지 못해도) 이 PC의 주소·토큰·기억을 지워 **고르기 전 상태**가 된다(이 PC 서버도 켜지 않는다). 서버 찾기는 펼친 채로 두어 다른 서버를 고를 수 있다. 지금 쓰는 서버가 찾은 목록에 없으면(주소로 연결했거나 못 찾음) 목록 맨 위에 따로 보인다
   - 서버가 이 PC의 토큰을 받지 않으면(401, 서버에서 해제) 그 단추는 "다시 페어링"이다
 - **원격 서버의 모델 고르기** (2026-12-16): `POST /v1/model` `{model: "2.0"|"nano"}` → `{model, status, changed}`. 페어링한 기기 토큰이 있어야 한다. 서버는 새 모델을 만들어 로딩(없으면 받기)을 시작하고, 옛 모델은 돌던 받아쓰기가 끝나면 닫아 메모리를 돌려준다(받던 것은 멈추고 `.part`는 남김). 바꾸는 동안 `/health`는 새 모델의 `loading`(받는 중이면 `download`). 고른 모델은 상태 폴더의 `server.json`(`model`)에 남아, 다시 시작하면 `--model`보다 앞선다 (`--model`·`server.env`의 `VOXT_MODEL`은 처음 값). mDNS TXT의 `model`도 바꿔 다시 알린다. 잘못된 모델은 400 `invalid_model`
   - `GET /v1/models` → `{current, choices, models: [{model, bytes, in_use}]}` (받아 둔·받다 만 모델과 크기). `DELETE /v1/models/{model}` → `{model, deleted}`, 지금 쓰는 모델은 409 `model_in_use`. 둘 다 토큰 필요
-  - 옛 서버에는 없어 404: 앱은 "예전 버전, 서버를 업데이트하세요"로 보인다. 옛 앱은 이 경로를 부르지 않는다
   - 명령줄: `voxt-server set-model <모델>`(다음 시작부터, 한 줄 설치의 `VOXT_MODEL`이 부른다), `voxt-server model-delete <모델>`(이 PC의 앱이 받은 모델을 지울 때), `model-status`의 `installed`(받아 둔 모델과 크기)
-- **원격 서버 업데이트** (2026-12-17): `POST /v1/update` (빈 본문, 토큰 필요: 기기 토큰 또는 `VOXT_TOKEN`). PC에서 Mac 서버를 업데이트한다. 서버가 한 줄 설치 스크립트가 하던 일을 스스로 한다
+- **원격 서버 업데이트** (2026-12-17): `POST /v1/update` (빈 본문, 기기 토큰 필요). PC에서 Mac 서버를 업데이트한다. 서버가 한 줄 설치 스크립트가 하던 일을 스스로 한다
   - 받는 곳은 서버에 정해 둔다: 이 저장소의 GitHub 최신 릴리스(`voxt-server-macos-arm64.tar.gz`와 `.sha256`). 요청으로는 바꿀 수 없어, 토큰이 새도 할 수 있는 일은 "공식 최신 버전으로"뿐이다. 시험할 때만 `server.env`의 `VOXT_UPDATE_BASE`로 바꾼다 (Mac 사용자만 쓸 수 있는 파일)
   - 순서: 받기 → 해시 확인 → 설치 폴더 옆(`~/voxt-server.new`)에 풀기 → 그 안의 `voxt-server --version`이 지금보다 새것이면 폴더째 바꾸기(이전 것은 `.old`) → 응답 → 종료 코드 75로 끝남 → launchd(`KeepAlive`: 비정상 종료면 다시 띄움)가 새 폴더의 서버를 띄운다. 설정(`server.env`)·서버 ID·기기·모델은 설치 폴더 밖이라 그대로
   - 응답(Mac 서버): 202 `{status: "updating", from, to}`, 200 `{status: "current", version}`(최신 릴리스가 지금보다 새것이 아님), 409 `busy`(받아쓰는 중)·`update_in_progress`, 501 `update_unsupported`(launchd 서비스로 설치한 Mac 서버가 아님: 손으로 띄운 서버, Windows), 502 `update_failed`(받기·해시·풀기 실패. 설치 폴더는 그대로), 401
   - 받는 동안 응답을 붙잡아 두므로(묶음 약 70MB) 앱은 넉넉히 기다린다
-  - 옛 서버에는 없어 404: 앱은 Mac에서 실행할 업데이트 명령(`curl … voxt-server-setup.sh | sh`)을 복사하게 한다. 옛 앱은 이 경로를 부르지 않는다
-  - 앱: `/health`의 `version`을 읽어, 원격 서버가 앱보다 예전 버전이면 설정 창 맨 위에 앱 업데이트 알림과 같은 모양으로 알린다 (서버·앱 버전과 "서버 업데이트" 단추). 누르면 `POST /v1/update`, 서버가 새 버전으로 다시 붙을 때까지 "업데이트하는 중" (3분이 지나도 안 붙으면 실패로 알림). 404·501이면 단추가 "명령 복사"가 된다. 200 `current`면 알림을 닫는다. 저절로 업데이트하지 않는다 (앱 업데이트와 같이 알리기만). 버전을 보내지 않는 옛 서버에는 알리지 않는다
-- **`GET /health`의 `download`**: 첫 실행에 모델 파일을 받는 동안 `{"done": 받은 바이트, "total": 전체 바이트}`를 더한다 (2026-12-16, C# 서버). 앱은 이것으로 "모델 받는 중 (1.2/2.3GB, 52%)"을 보여 준다. 받는 중이 아니면 없다. 옛 앱은 무시하고, 옛 서버는 보내지 않는다
-- **인증**: `VOXT_TOKEN`(있으면) 또는 페어링한 기기 토큰 중 하나면 통과. 기존 설정(`server.token`에 `VOXT_TOKEN`)은 그대로 동작한다. `--remote`에서는 `VOXT_TOKEN`이 없어도 된다(페어링한 기기만 받음)
+  - 앱: `/health`의 `version`을 읽어, 원격 서버가 앱보다 예전 버전이면 설정 창 맨 위에 앱 업데이트 알림과 같은 모양으로 알린다 (서버·앱 버전과 "서버 업데이트" 단추). 누르면 `POST /v1/update`, 서버가 새 버전으로 다시 붙을 때까지 "업데이트하는 중" (3분이 지나도 안 붙으면 실패로 알림). 501 `update_unsupported`(손으로 띄운 서버)면 단추가 Mac에서 실행할 업데이트 명령(`curl … voxt-server-setup.sh | sh`)의 "명령 복사"가 된다. 200 `current`면 알림을 닫는다. 저절로 업데이트하지 않는다 (앱 업데이트와 같이 알리기만).
+- **`GET /health`의 `download`**: 첫 실행에 모델 파일을 받는 동안 `{"done": 받은 바이트, "total": 전체 바이트}`를 더한다 (2026-12-16, C# 서버). 앱은 이것으로 "모델 받는 중 (1.2/2.3GB, 52%)"을 보여 준다. 받는 중이 아니면 없다
+- **인증**: 원격 서버(`--remote`)는 페어링한 기기 토큰만 받는다. 앱이 띄운 서버는 실행별 토큰(`VOXT_TOKEN`)을 받고, 공유 중(`--hosted`)이면 그 토큰은 이 PC(루프백)에서 온 요청에만 통한다
 - 평문 HTTP라 같은 LAN에서 페어링 순간을 엿보면 코드를 가로챌 수 있다. LAN만 쓰는 전제에서 지금의 고정 토큰과 같은 수준으로 보고 받아들인다
 
 #### 앱
@@ -362,7 +359,7 @@ voxt/
   - 이 PC로 받다가 "그만 받기"를 누르면 기억한 원격 서버로 되돌린다 (없으면 고르기 전으로)
   - "원격 서버"를 고르거나 찾은 서버에서 "연결"을 누르면, 기억한 서버(ID, 없으면 주소로 맞춤)는 **저장된 토큰으로 먼저 붙어 본다** (`/health`). 되면 코드 없이 연결하고, 401(서버에서 이 PC를 지움)이면 기억을 지우고 그때만 페어링한다. 꺼져 있거나 주소가 바뀌어 안 되면 같은 네트워크를 한 번 찾는다. 지금 쓰는 서버가 연결을 해제했을 때의 "다시 페어링"은 바로 코드로
   - 앱을 다시 설치해도 데이터 폴더(`settings.json`)는 남으므로 토큰으로 그대로 붙는다. 데이터 폴더를 지웠으면 다시 페어링해야 한다: 서버가 이름이나 기기 ID만 보고 받아 주면, 그것을 아는 LAN의 누구나 그 PC 행세를 할 수 있다
-  - **원격 서버의 모델**: 모델 칸이 서버가 쓰는 모델을 고른 채로 보이고, 바꾸면 `POST /v1/model`을 보낸다. 서버가 준비될 때까지 고른 값을 유지하고 "서버가 nano를 준비하는 중"을 보인다. 실패(옛 서버 등)면 그 이유를 모델 칸 설명에
+  - **원격 서버의 모델**: 모델 칸이 서버가 쓰는 모델을 고른 채로 보이고, 바꾸면 `POST /v1/model`을 보낸다. 서버가 준비될 때까지 고른 값을 유지하고 "서버가 nano를 준비하는 중"을 보인다. 실패하면 그 이유를 모델 칸 설명에
   - **받은 모델** (고급): 이 PC(원격이면 그 서버)에 받아 둔 모델과 크기. 지금 쓰는 모델은 "쓰는 중", 나머지는 "지우기"를 두 번 눌러(두 번째는 "정말 지우기") 지운다. 이 PC는 서버 실행 파일의 `model-status`·`model-delete`로(서버가 꺼져 있어도, 받다 만 것도), 원격은 `/v1/models`로. 고급을 펼칠 때 확인
   - 원격 서버에서 "이 PC"로 바꿀 때의 받기 확인 줄에도 받을 모델(2.0 / nano)을 고르는 칸이 있다 (그동안 모델 칸은 원격 서버의 모델이므로)
   - **이 컴퓨터가 이미 voxt 서버면** (운영체제가 아니라 역할로 본다): 처음 실행에 모델이 이미 있어도 이 컴퓨터의 voxt 서버가 보이면(3초 찾기, 못 찾으면 `127.0.0.1:8765/health`에 토큰 없이 물어 voxt 형식의 401이나 `server_id`가 든 200이면 서버로 본다. macOS는 로컬 네트워크 허용 전에는 mDNS가 아무것도 보지 못하지만 같은 컴퓨터 안의 통신은 막지 않는다) 서버를 띄우지 않고 첫 실행 대화 상자로 묻는다 (서버와 모델 폴더를 같이 쓰므로 그냥 두면 묻지 않고 모델을 한 번 더 올린다). "이 PC"를 고르는 화면(첫 실행 대화 상자, 받기 확인 줄)이 보일 때 같은 네트워크를 찾아, 찾은 voxt 서버가 알린 주소 중 하나가 이 컴퓨터의 주소(루프백 제외)면 "이 PC는 이미 voxt 서버로 쓰이고 있습니다 (‘이름’). 같은 모델을 한 번 더 올리지 않으려면 서버 목록에서 이 서버에 연결하세요"를 보인다. "이 PC"는 막지 않는다 (모델을 한 번 더 올려 메모리를 더 쓴다). 앱이 띄우는 서버는 LAN에 알리지 않으므로 해당 없음
@@ -379,17 +376,17 @@ voxt/
 #### Windows PC가 서버를 공유 (2026-12-17)
 voxt를 쓰는 Windows PC가 자기 서버를 같은 네트워크의 다른 PC에도 나눠 준다. 서버만 켜 두는 Windows 컴퓨터도 앱을 설치하고 공유를 켠다 (따로 설치하는 Windows 서버 묶음은 없다, `docs/DECISIONS.md`).
 - **설정**: `server.share` (기본 꺼짐). "이 PC"에서 서버를 띄울 때만 뜻이 있다 (원격 서버를 쓰거나 고르지 않았으면 흐리게). Windows 앱에만 보인다
-- **서버 실행**: 공유를 켜면 앱이 띄우는 서버에 `--remote --hosted --port 8765`를 더한다 (`--remote`라 `0.0.0.0`에서 듣는다). 실행별 토큰(`VOXT_TOKEN`)은 그대로라 이 PC는 지금처럼 붙고, 다른 PC는 페어링한 기기 토큰으로 붙는다. 상태 폴더는 `%LOCALAPPDATA%\voxt\server\`. 공유를 켜고 끄면 서버를 다시 띄운다 (녹음·받아쓰는 중에는 막음). 8765 포트를 이미 쓰고 있으면 서버 오류로 보인다
+- **서버 실행**: 공유를 켜면 앱이 띄우는 서버에 `--remote --hosted --port 8765`를 더한다 (`--remote`라 `0.0.0.0`에서 듣는다). 실행별 토큰(`VOXT_TOKEN`)으로 이 PC가 붙고(루프백에서만), 다른 PC는 페어링한 기기 토큰으로 붙는다. 상태 폴더는 `%LOCALAPPDATA%\voxt\server\`. 공유를 켜고 끄면 서버를 다시 띄운다 (녹음·받아쓰는 중에는 막음). 8765 포트를 이미 쓰고 있으면 서버 오류로 보인다
 - **모델**: 공유하는 동안 모델은 원격 서버처럼 서버(상태 폴더의 `server.json`)가 정한다. 이 PC의 모델 칸도 서버를 다시 띄우지 않고 `POST /v1/model`을 보낸다. 다른 PC가 바꾼 모델은 이 PC의 `server.model`에도 옮겨 적어, 공유를 꺼도 같은 모델로 뜬다. 공유를 켤 때 서버를 띄우기 전에 `set-model <server.model>`로 지금 모델을 맞춘다
 - **방화벽**: 공유를 켤 때 관리자 확인(UAC) 한 번으로 규칙 "voxt server"(들어오는 TCP 8765, 개인 프로필만)를 더하고, 끌 때 같은 방법으로 지운다. 관리자 확인을 취소하면 공유를 켜지 않는다. 지금 연결된 네트워크가 "공용"이면(Windows 네트워크 목록 관리자) 다른 PC가 닿지 못한다고 공유 줄의 설명 아래에 경고 색으로 알리고, 개인 네트워크로 바꾸는 곳을 안내한다
 - **다른 PC 연결**: 이 PC의 설정 창(공유 줄 아래)에 "PC 연결" 단추. 누르면 `voxt-server pair --open --json`이 코드를 열고 `{code, expires}`를 돌려준다(기다리지 않고 끝남). 6자리를 크게 5분 동안 보이고, 연결한 PC 목록(`pair --list --json`)은 코드를 보이는 동안 3초마다 다시 읽는다. 목록의 PC마다 "끊기"(`pair --remove <ID>`)
-- **mDNS TXT `host=app`**: 앱이 띄운 서버. 다른 PC는 이 서버에 "연결"을 누르면 Mac의 `pair.sh` 명령 대신 "서버 PC의 voxt 설정 창 → PC 연결의 숫자 6자리"를 안내한다. 옛 앱은 무시한다. 주소를 직접 입력하면 찾기 목록에서 같은 주소·포트의 서버를 찾아 따르고, 목록에 없어 모르면 Mac 명령과 Windows PC의 "PC 연결"을 함께 안내한다
-- **`/health`의 `update`**: 이 서버를 어떻게 업데이트하는지. `self`(launchd 서비스로 설치한 Mac 서버, `POST /v1/update`로 스스로), `app`(앱이 띄운 서버, 그 PC의 앱 업데이트로), `manual`(손으로 띄운 서버). 없으면 옛 서버(Mac)로 본다
+- **mDNS TXT `host=app`**: 앱이 띄운 서버. 다른 PC는 이 서버에 "연결"을 누르면 Mac의 `pair.sh` 명령 대신 "서버 PC의 voxt 설정 창 → PC 연결의 숫자 6자리"를 안내한다. 주소를 직접 입력하면 찾기 목록에서 같은 주소·포트의 서버를 찾아 따르고, 목록에 없어 모르면 Mac 명령과 Windows PC의 "PC 연결"을 함께 안내한다
+- **`/health`의 `update`**: 이 서버를 어떻게 업데이트하는지. `self`(launchd 서비스로 설치한 Mac 서버, `POST /v1/update`로 스스로), `app`(앱이 띄운 서버, 그 PC의 앱 업데이트로), `manual`(손으로 띄운 서버)
 - **원격 업데이트 요청** (`--hosted` 서버의 `POST /v1/update`): 서버는 스스로 바꾸지 않고 stdout에 `VOXT_UPDATE_REQUESTED name=<기기 이름>`을 써서 자기를 띄운 앱에 알린 뒤 202 `{status: "notified"}`. 그 PC의 앱은 트레이 알림(포커스를 가져가지 않음) "<기기 이름>에서 서버 업데이트를 요청했습니다"를 띄우고 업데이트를 확인한다. 실제 업데이트는 그 PC에서 누를 때만 (그 PC를 쓰는 사람이 모르는 사이 앱이 다시 시작하지 않게)
 - **업데이트를 부탁한 PC**: `update`가 `app`이면 단추는 "서버 PC에 알리기", 알린 뒤 "서버 PC에 알렸습니다 · 그 PC에서 voxt를 업데이트하면 서버도 함께 바뀝니다". `manual`이면(또는 서버가 501로 답하면) 단추 없이 "서버에 새 버전이 있습니다 (…) · 서버 컴퓨터에서 업데이트하세요". Mac 서버(`self`, 또는 없음)는 앞의 원격 서버 업데이트와 같다. 운영체제를 모르는 문구는 "Mac" 대신 "서버 컴퓨터"
 
 #### 검증
-- 서버 테스트: 코드 만료·재사용·5회 실패, 기기 토큰 인증과 `--remove` 즉시 반영, `VOXT_TOKEN` 하위 호환, `/v1/pair` 외에는 토큰 필요
+- 서버 테스트: 코드 만료·재사용·5회 실패, 기기 토큰 인증과 `--remove` 즉시 반영, `/v1/pair` 외에는 토큰 필요
 - 앱 테스트: TXT·응답 해석, 설정 저장, 주소 바뀜 → 다시 찾기
 - 실제 기기 (2026-12-16, Mac에 시험 서버를 따로 띄워 확인): Windows가 mDNS로 Mac 서버를 찾음(LAN IP만), 페어링 코드로 기기 토큰 받기 → 그 토큰으로 `/health`, 틀린 토큰 401, Mac의 pair 명령이 "연결됨"을 보여 주고 끝남
 - 실제 기기 (2026-12-17, Windows 데스크톱이 공유하고 Windows 노트북이 연결): 공유 켜기(UAC·방화벽 규칙), 노트북의 찾기에 데스크톱이 보임, 코드만 안내하는 연결 → "연결됨", 노트북에서 받아쓰기, 모델 바꾸기, 끊기, 공유 끄기. 이때 Windows 서버가 mDNS에 따로 지은 호스트 이름을 쓰면 Windows 앱이 찾지 못하는 것을 찾아 고쳤다 (`docs/DECISIONS.md`)
@@ -414,7 +411,7 @@ Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로
 - **업데이트** (구현함): 앱이 시작 30초 뒤, 그다음 6시간마다 GitHub Release를 확인한다(`Updater`). 새 버전이 있으면 트레이 알림을 한 번 띄우고(포커스를 가져가지 않음), 설정 창 맨 위 카드에 "새 버전 … · 업데이트"를 보인다. 누르면 받아서, 앱을 정상 종료(설정 저장·서버 정리)한 뒤 바꾸고 다시 실행한다. 저절로 바꾸지 않는다. 녹음·받아쓰는 중에는 하지 않는다. 설치 파일로 설치하지 않은 실행(개발 빌드)은 확인하지 않는다. "고급 → 버전"에서 지금 버전을 보고 직접 확인할 수 있다
 - **Mac 앱**: 배포하지 않는다 (서명 문제가 풀릴 때까지, `docs/DECISIONS.md` "Mac 앱"). 개발용으로 `tools/mac-app.sh`가 ad-hoc 서명 번들을 만든다
 - **Mac 서버** (구현함): `voxt-server-macos-arm64.tar.gz`(osx-arm64, .NET 런타임 포함, launchd 스크립트, 실행 권한을 넣어 묶음)와 `.sha256`, 한 줄 설치 스크립트 `voxt-server-setup.sh`(저장소의 `server/deploy/macos/setup.sh`)
-  - `curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh`: 받기 → 해시 확인 → `~/voxt-server`에 옆 폴더로 풀고 폴더째 바꾸기 → `install.sh`(사용자 서비스 등록·다시 시작) → 처음이면 바로 페어링 코드. sudo를 묻지 않는다 (예전 시스템 서비스가 있을 때만 한 번)
+  - `curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh`: 받기 → 해시 확인 → `~/voxt-server`에 옆 폴더로 풀고 폴더째 바꾸기 → `install.sh`(사용자 서비스 등록·다시 시작) → 처음이면 바로 페어링 코드. sudo를 묻지 않는다
   - 다시 실행하면 업데이트다. `server.env`·서버 ID·페어링한 기기·모델은 그대로
   - PC 앱의 "서버 업데이트"로도 한다 (§6.7 `POST /v1/update`): 서버가 같은 순서로 받아 폴더를 바꾸고 끝나면 launchd가 새 서버를 띄운다. `install.sh`는 다시 돌리지 않으므로 LaunchAgent(plist)를 바꾸는 릴리스는 한 줄 설치 스크립트로 업데이트해야 한다
   - curl로 받은 파일에는 격리 표시가 붙지 않는다 (브라우저로 받은 묶음은 `install.sh`가 지운다)
@@ -428,8 +425,8 @@ Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로
   - 나중에 서버 카드에서 "이 PC"를 고르면(원격에서 돌아올 때도) 모델이 있으면 바로 바꾸고, 없으면 카드 안에 크기를 보이고 **받기 / 취소**를 묻는다. 고르기 전의 모델 칸(2.0·nano)을 바꾸면 받을 크기도 다시 보인다
   - 받는 중에는 맨 위 카드에 **그만 받기**: 이 PC 서버를 끄고 고르기 전으로 돌아간다. 받은 파일은 남아 다음에 이어 받는다
   - 서버 오류면 맨 위 카드의 원인 옆에 **다시 시도**(서버 다시 띄우기. 받다 멈춘 모델은 이어 받음)
-  - `server.runLocal`이 없는 예전 설정은 true로 읽어 지금처럼 이 PC에서 띄운다. 옛 서버(model-status 없음)면 모른다고 보고 묻지 않는다
-- **아이콘**: exe·설치 파일·시작 메뉴·설정 창·트레이는 같은 그림 `app/Voxt.WinApp/voxt.ico` (예전 WPF 앱이 코드로 그려 만든 파일을 그대로 쓴다)
+  - `server.runLocal`의 기본값은 false(아직 고르지 않음). 첫 실행에 모델이 이미 있고 이 컴퓨터가 서버가 아니면 true로 두고 바로 띄운다
+- **아이콘**: exe·설치 파일·시작 메뉴·설정 창·트레이는 같은 그림 `app/Voxt.WinApp/voxt.ico`
 - **릴리스 스크립트** (`tools/release.ps1`, 구현함): 앱·서버 csproj의 버전이 같은지 확인 → 앱과 서버를 따로 `dotnet publish`(self-contained, publish에는 `BundleServer.targets`가 없으므로) → `.lib`·`.pdb` 빼기 → 라이선스 복사 → 들어 있어야 할 파일 확인 → `vpk pack` → Mac 묶음·해시·설치 스크립트. 결과는 `out/release/dist`. 올리기는 `v*` 태그를 push하면 GitHub Actions가 같은 스크립트로 만들어 초안 릴리스에 올리고, 공개는 사람이 초안을 확인하고 누른다 (`docs/DEVELOPMENT.md` "릴리스 파일"). Velopack의 `releases.win.json`·`*.nupkg`도 함께 올려야 앱이 새 버전을 찾는다
 - **라이선스**: 저장소 루트 `LICENSE`(MIT)와 `THIRD-PARTY-NOTICES.md`(구성 요소, 글꼴, 모델 Apache 2.0). 배포 파일에도 넣는다
 

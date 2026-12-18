@@ -55,7 +55,7 @@ Either way, once the tray on your PC shows "Ready (<model>, <device>, <server na
 2. Paste it into Terminal on the Mac (or over SSH). It installs the server and registers it as a service; when it finishes, your PC finds the server and connects on its own. The command works once, within 30 minutes
    - For a server that's already installed, select **Find**, then **Connect**, and paste the short command shown into the Mac's Terminal
    - Details: [`server/deploy/macos/README.md`](server/deploy/macos/README.md). To run the server from the command line yourself: [`server/README.md`](server/README.md)
-3. Updates: when the server is older than voxt on your PC, a notice appears at the top of Settings. Select **Update server** and the server downloads the new version and restarts. Settings, paired PCs, and models are kept. Older servers without this feature show **Copy command** instead; paste the copied command into the Mac's Terminal
+3. Updates: when the server is older than voxt on your PC, a notice appears at the top of Settings. Select **Update server** and the server downloads the new version and restarts. Settings, paired PCs, and models are kept. If the server was started by hand rather than installed as a service, the button becomes **Copy command**; paste the copied command into the Mac's Terminal
 
 ### A Windows PC as the server
 
