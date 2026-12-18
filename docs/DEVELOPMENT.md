@@ -82,6 +82,8 @@ pwsh tools/release.ps1
 
 올리기는 태그로: 앱(`Voxt.WinApp`·`Voxt.MacApp`)과 서버 csproj의 `<Version>`을 올려 커밋하고 `git tag v<버전> && git push origin v<버전>`. GitHub Actions의 Release 워크플로우(`.github/workflows/release.yml`, Windows)가 테스트 → `release.ps1 -Version <버전>` → **초안(draft)** 릴리스에 파일과 자동 노트를 올린다. GitHub에서 초안의 파일과 노트를 확인하고 "Publish release"를 누르면 공개된다. 앱의 업데이트 확인과 Mac 한 줄 설치는 공개된 "최신 릴리스"만 보므로, 초안인 동안은 사용자에게 나가지 않는다.
 
+노트는 영어, `---` 줄, 한국어 순서로 쓴다. 앱의 업데이트 카드는 화면 언어 부분의 **첫 목록**(`- ` 항목) 3개까지, 항목마다 첫 문장만 보인다. 가장 알려야 할 변화를 첫 목록 앞쪽에, 첫 문장에 담는다.
+
 손으로 올릴 때(워크플로우를 쓸 수 없을 때): `gh release create v<버전> out/release/dist/* --title "voxt <버전>" --draft`.
 
 ## CI
