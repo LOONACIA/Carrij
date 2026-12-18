@@ -240,6 +240,11 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 // 원격 서버가 준비됨: 모델 칸에서 서버의 모델을 고른다
                 SetServerStatus(new ServerStatus(ServerState.Ready, UiText.Current.Ready, "CohereLabs/cohere-transcribe-2.0", "webgpu"));
                 Snap();
+                // 고급의 실행 장치: 원격 서버를 쓰는 동안은 흐리고 그 서버가 정한다고 알린다
+                w.Maintenance.IsExpanded = true;
+                vm.InstalledModels.Show(new InstalledModels("2.0", [new("2.0", 1_660_000_000)]), null); // 미리보기에는 원격 서버가 없다
+                Snap("advanced");
+                w.Maintenance.IsExpanded = false;
                 vm.Server.IsExpanded = true;
                 Snap("expanded");
                 // 유형 칸에서 "이 PC"를 고름 → 받기 확인 (서버 목록 대신). Esc로 원격 그대로
