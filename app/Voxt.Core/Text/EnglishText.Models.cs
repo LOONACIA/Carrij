@@ -44,7 +44,7 @@ public sealed partial class EnglishText
     public override string Offline => "Not connected";
     public override string Connecting => "Connecting";
     public override string StopBlocked => "Can't stop right now";
-    public override string Accurate => "Accurate · Best for powerful desktops";
+    public override string Accurate => "Accurate · Best with a GPU or a fast CPU";
     public override string Fast => "Fast and lightweight · Best for laptops";
     public override string CheckingSize(string? description) => $"{description} · Checking size";
     public override string AlreadyDownloaded(string? description) => $"{description} · Already downloaded, ready to start";

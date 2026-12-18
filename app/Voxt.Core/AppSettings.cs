@@ -212,8 +212,13 @@ public static class SettingsStore
     }
 
     /// <summary>
-    /// 이 PC에 추천하는 모델. Windows에서는 인코더도 CPU로 돌리므로(설계 §4.1) GPU가 아니라 CPU 코어 수로 가른다:
-    /// 8개 이상이면 2.0, 아니면 가벼운 nano. 처음 받기 전에 묻는 창에 "추천"으로 보일 뿐, 사용자가 고른다.
+    /// 이 PC에 추천하는 모델. 서버의 device=auto가 GPU를 쓸 PC(Mac, Vulkan 로더가 있는 x64 Windows. 설계 §4.1)면 2.0,
+    /// 아니면 CPU 코어 수로 가른다: 8개 이상이면 2.0, 아니면 가벼운 nano. 처음 받기 전에 묻는 창에 "추천"으로 보일 뿐, 사용자가 고른다.
     /// </summary>
-    public static string RecommendedLocalModel() => Environment.ProcessorCount >= 8 ? "2.0" : "nano";
+    public static string RecommendedLocalModel() => LikelyGpu() || Environment.ProcessorCount >= 8 ? "2.0" : "nano";
+
+    private static bool LikelyGpu() =>
+        OperatingSystem.IsMacOS()
+        || (OperatingSystem.IsWindows() && System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.X64
+            && File.Exists(Path.Combine(Environment.SystemDirectory, "vulkan-1.dll")));
 }

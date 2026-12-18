@@ -17,6 +17,6 @@ public sealed partial class EnglishText
     public override string Preparing(string? model) => $"The server is preparing {model}. Dictation is unavailable during the first download.";
     public override string SharedModel => "Switching downloads and reloads the model for all PCs using this shared server.";
     public override string RemoteModel => "Switching makes the server download and reload the model for all connected PCs.";
-    public override string AccurateHelp => $"Most accurate model. A faster CPU on {Device} speeds up transcription.";
+    public override string AccurateHelp => $"Most accurate model. Best if {Device} has a GPU or a fast CPU.";
     public override string FastHelp => "Fast and lightweight. Recommended for laptops.";
 }

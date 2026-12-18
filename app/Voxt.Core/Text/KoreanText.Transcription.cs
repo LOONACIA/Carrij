@@ -17,6 +17,6 @@ public sealed partial class KoreanText
     public override string Preparing(string? model) => $"서버가 {model}을 준비하는 중입니다 (처음이면 받는 동안 받아쓸 수 없음)";
     public override string SharedModel => "공유하는 동안은 이 서버를 쓰는 모든 PC에 적용됩니다. 바꾸면 모델을 받아 다시 불러옵니다";
     public override string RemoteModel => "이 서버를 쓰는 모든 PC에 적용됩니다. 바꾸면 서버가 모델을 받아 다시 불러옵니다";
-    public override string AccurateHelp => $"정확합니다. {ThisDevice}의 CPU가 넉넉하면 이쪽";
+    public override string AccurateHelp => $"정확합니다. {ThisDevice}에 GPU가 있거나 CPU가 넉넉하면 이쪽";
     public override string FastHelp => "가볍고 빠릅니다. 노트북이면 이쪽";
 }
