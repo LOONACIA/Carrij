@@ -107,15 +107,15 @@ public sealed class VoxtApp : IDisposable
             if (model is { Ready: false })
             {
                 Log.Info($"처음 실행: 이 PC에 모델 {model.Model}이 없어 받을지 묻습니다 ({model.DownloadBytes / 1e9:0.00}GB)");
-                Settings.Set(["server", "runLocal"], false, s => s.Server.RunLocal = false);
             }
             // 모델이 있어도 이 컴퓨터가 이미 voxt 서버면(서버와 모델 폴더를 같이 쓴다) 모델을 한 번 더 올리기 전에 묻는다.
             // 묻는 창에 "이미 서버로 쓰이고 있습니다" 안내가 뜬다
             else if (model is { Ready: true } && Task.Run(FindThisComputersServerAsync).GetAwaiter().GetResult() is { } local)
             {
                 Log.Info($"처음 실행: 이 컴퓨터가 이미 voxt 서버({local})라 이 PC에서 돌릴지 묻습니다");
-                Settings.Set(["server", "runLocal"], false, s => s.Server.RunLocal = false);
             }
+            else if (model is { Ready: true })
+                Settings.Set(["server", "runLocal"], true, s => s.Server.RunLocal = true);
         }
         _server.Start();
 

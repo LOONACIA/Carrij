@@ -6,7 +6,6 @@ public sealed partial class EnglishText
     public override string UpdatingServer => "Updating server · Reconnecting when done";
     public override string CommandRequired => "Copy the command and run it in Terminal on the Mac to update this server.";
     public override string UpdateCopied => "Command copied · Paste into Terminal on the Mac to update the server";
-    public override string UpdateManually(string? versions) => $"Server update available{versions} · Update on the server computer";
     public override string Notified => "Request sent · Updating voxt on the server PC updates the server too";
     public override string RetryError(string? error) => $"{error} · Try again";
     public override string ServerUpdate(string? versions) => $"Server update available{versions}";

@@ -11,7 +11,7 @@ public sealed partial class EnglishText
     public override string ModelsOn(string? server) => $"Downloaded models · {server}";
     public override string LocalModels => $"Downloaded models · {ThisDevice}";
     public override string Checking => "Checking…";
-    public override string ModelsUnavailable => "Can't check models. The server is missing or out of date.";
+    public override string ModelsUnavailable => "Can't check models.";
     public override string CheckFailed(string? error) => $"Couldn't check: {error}";
     public override string NoModels => "No downloaded models";
     public override string ModelCount(int count, string? size) => $"{count} downloaded · {size}. You can delete unused models and download them again later.";

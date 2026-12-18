@@ -28,8 +28,6 @@ AGENT="$HOME/Library/LaunchAgents/com.voxt.server.plist"
 if [ -f "$AGENT" ] && grep -q "$OUT/run-server.sh" "$AGENT" && launchctl print "gui/$(id -u)/com.voxt.server" >/dev/null 2>&1; then
   launchctl kickstart -k "gui/$(id -u)/com.voxt.server"
   echo "서비스를 새 빌드로 다시 띄웠습니다."
-elif [ -f /Library/LaunchDaemons/com.voxt.server.plist ]; then
-  echo "예전 설치(시스템 서비스)입니다. 사용자 서비스로 옮기기: sh $OUT/install.sh (예전 것을 지울 때 한 번 sudo)"
 else
   echo "서비스 설치(또는 이 폴더로 옮기기): sh $OUT/install.sh"
 fi

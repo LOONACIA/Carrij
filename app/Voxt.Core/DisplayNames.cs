@@ -29,9 +29,7 @@ public static class DisplayNames
     public static string ShortModel(string? model, string? device, string? serverUrl, string? serverName)
     {
         model = ModelName(model);
-        // webgpu: 지금 서버(인코더를 GPU에서). cuda·mps: 예전 Python 서버
-        device = device is { } d && (d.StartsWith("webgpu", StringComparison.OrdinalIgnoreCase)
-                                           || d.StartsWith("cuda", StringComparison.OrdinalIgnoreCase) || d.StartsWith("mps", StringComparison.OrdinalIgnoreCase))
+        device = device?.StartsWith("webgpu", StringComparison.OrdinalIgnoreCase) == true
             ? "GPU" : "CPU";
         if (string.IsNullOrWhiteSpace(serverUrl)) return $"{model}, {device}";
         return $"{model}, {device}, {(string.IsNullOrWhiteSpace(serverName) ? UiText.Current.RemoteServer : serverName)}";

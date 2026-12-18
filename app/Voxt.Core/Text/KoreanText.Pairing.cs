@@ -29,7 +29,6 @@ public sealed partial class KoreanText
     public override string ConfirmDisconnect => "정말 끊기";
     public override string Disconnect => "연결 끊기";
     public override string Unpaired(string? name) => $"{name}와 연결을 끊었습니다 · 서버를 골라 페어링하면 다시 연결됩니다";
-    public override string UnpairedOld(string? name) => $"{ThisDevice}에서 {name}의 연결을 지웠습니다 · 예전 서버라 서버 목록에는 남아 있습니다 (Mac에서 pair --remove)";
     public override string UnpairedOffline(string? name) => $"{name}에 닿지 못해 {ThisDevice}에서만 연결을 지웠습니다 · 서버 목록에서 지우려면 Mac에서 pair --remove";
     public override string Disconnected => "연결을 끊었습니다";
     public override string PreviousServer => "이전 서버";

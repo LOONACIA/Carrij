@@ -29,7 +29,6 @@ internal sealed record HttpOptions(string Host, int Port, string? Token, long Ma
 
 /// <summary>
 /// HTTP API (설계 §6.7). OpenAI 호환 <c>POST /v1/audio/transcriptions</c>, <c>GET /health</c>, 원격 모드의 <c>POST /v1/pair</c>.
-/// 요청·응답 형식은 예전 Python 서버와 같다.
 /// </summary>
 internal static class ServerApp
 {
@@ -85,24 +84,25 @@ internal static class ServerApp
         var state = options.State;
         string? serverId = state?.ServerId();
         int transcribing = 0; // 받아쓰는 중인 요청 수: 업데이트는 이것이 0일 때 서버를 끝낸다
-        byte[]? expected = options.Token is null ? null : Encoding.ASCII.GetBytes($"Bearer {options.Token}");
+        byte[]? expected = options.Token is null || (state is not null && !options.Hosted) ? null : Encoding.ASCII.GetBytes($"Bearer {options.Token}");
 
-        bool Authorized(string auth)
+        bool Authorized(string auth, IPAddress? address)
         {
             var bytes = Encoding.UTF8.GetBytes(auth);
-            if (expected is not null && CryptographicOperations.FixedTimeEquals(bytes, expected)) return true;
+            if (expected is not null && (state is null || (address is not null && IPAddress.IsLoopback(address)))
+                && CryptographicOperations.FixedTimeEquals(bytes, expected)) return true;
             return state is not null && auth.StartsWith("Bearer ", StringComparison.Ordinal) && state.Verify(auth[7..]) is not null;
         }
 
         // 모든 요청의 토큰을 확인하고, 본문을 읽기 전에 크기를 제한한다.
-        // 통과하는 토큰: 실행별 토큰(VOXT_TOKEN) 또는 상태 폴더에 등록된 기기 토큰. 둘 다 없으면 확인하지 않는다 (--no-auth).
+        // 원격 서버는 기기 토큰을 받는다. 앱이 공유한 서버는 이 PC에서만 실행별 토큰도 받는다.
         // 원격 모드면 POST /v1/pair만 토큰 없이 받는다.
         app.Use(async (ctx, next) =>
         {
             var req = ctx.Request;
             bool pairing = state is not null && HttpMethods.IsPost(req.Method) && req.Path == PairPath;
             long maxBody = pairing ? PairMaxBody : options.MaxBody;
-            if ((expected is not null || state is not null) && !pairing && !Authorized(req.Headers.Authorization.ToString()))
+            if ((expected is not null || state is not null) && !pairing && !Authorized(req.Headers.Authorization.ToString(), ctx.Connection.RemoteIpAddress))
             {
                 await Error(ctx, 401, new(
                     "토큰이 없거나 틀렸습니다.",
@@ -141,8 +141,8 @@ internal static class ServerApp
             }
             if (ctx.Response.StatusCode is 404 or 405 && !ctx.Response.HasStarted)
                 await Error(ctx, ctx.Response.StatusCode, ctx.Response.StatusCode == 404
-                    ? new("요청한 경로를 찾을 수 없습니다.", "Not Found", Legacy: "Not Found")
-                    : new("허용되지 않는 요청 방식입니다.", "Method Not Allowed", Legacy: "Method Not Allowed"),
+                    ? new("요청한 경로를 찾을 수 없습니다.", "Not Found")
+                    : new("허용되지 않는 요청 방식입니다.", "Method Not Allowed"),
                     "invalid_request_error");
         });
 
@@ -176,7 +176,7 @@ internal static class ServerApp
                     {
                         code = Str(req, "code");
                         deviceName = Str(req, "device_name");
-                        previousId = Str(req, "previous_device_id"); // 다시 페어링하는 기기가 전에 받은 device_id. 옛 앱은 보내지 않는다
+                        previousId = Str(req, "previous_device_id"); // 다시 페어링하는 기기가 전에 받은 device_id.
                     }
                 }
                 catch (Exception e) when (e is JsonException or InvalidOperationException) // 잘못된 JSON·UTF-8
@@ -206,7 +206,6 @@ internal static class ServerApp
             });
 
             // 앱의 "연결 끊기": 요청한 기기 자신의 페어링만 지운다 (토큰으로 누구인지 안다. 다른 기기는 지울 수 없다).
-            // 옛 서버에는 없다: 앱은 404면 이 PC에서만 잊고 "Mac에서 pair --remove"를 안내한다
             app.MapDelete(PairPath, async (HttpContext ctx) =>
             {
                 var auth = ctx.Request.Headers.Authorization.ToString();
@@ -224,7 +223,6 @@ internal static class ServerApp
         }
 
         // 원격 서버 업데이트 (설계 §6.7): 정해 둔 곳(최신 릴리스)에서 받아 폴더째 바꾸고 끝나면 launchd가 새 서버를 띄운다.
-        // 토큰이 있어야 한다 (위의 확인). 옛 서버에는 없다: 앱은 404면 Mac에서 실행할 명령을 복사하게 한다
         if (state is not null)
         {
             app.MapPost("/v1/update", async (HttpContext ctx) =>
@@ -305,7 +303,7 @@ internal static class ServerApp
             });
         }
 
-        // 원격 서버의 모델 고르기·받은 모델 지우기 (설계 §6.7). 페어링한 기기 토큰이 있어야 한다 (위의 확인). 옛 서버에는 없다: 앱은 404를 "서버 업데이트 필요"로 본다
+        // 원격 서버의 모델 고르기·받은 모델 지우기 (설계 §6.7). 페어링한 기기 토큰이 있어야 한다 (위의 확인).
         if (state is not null && engine is SwitchableEngine switchable)
         {
             app.MapPost("/v1/model", async (HttpContext ctx) =>

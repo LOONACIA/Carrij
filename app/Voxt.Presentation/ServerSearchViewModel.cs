@@ -221,7 +221,6 @@ public sealed partial class ServerSearchViewModel(ServerViewModel serverCard, Ap
         serverCard.ServerNotice = outcome switch
         {
             UnpairOutcome.Removed => UiText.Current.Unpaired(name),
-            UnpairOutcome.Outdated => UiText.Current.UnpairedOld(name),
             _ => UiText.Current.UnpairedOffline(name),
         };
         refreshModelLock();

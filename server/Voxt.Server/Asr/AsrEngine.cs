@@ -8,7 +8,7 @@ internal sealed class ModelException(ServerText text, bool retryable = false) : 
 
 internal sealed record Transcription(string Text, double ProcessingS);
 
-/// <summary><c>GET /health</c>의 모델 부분. 키 이름은 예전 Python 서버와 같다 (앱이 그대로 읽는다).</summary>
+/// <summary><c>GET /health</c>의 모델 부분.</summary>
 internal sealed record EngineHealth(string Status, string Model, string? Device, string? Dtype, double? LoadS, ServerText? Error,
     DownloadProgress? Download = null);
 

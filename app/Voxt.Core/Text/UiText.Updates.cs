@@ -6,7 +6,6 @@ public abstract partial class UiText
     public abstract string UpdatingServer { get; }
     public abstract string CommandRequired { get; }
     public abstract string UpdateCopied { get; }
-    public abstract string UpdateManually(string? versions);
     public abstract string Notified { get; }
     public abstract string RetryError(string? error);
     public abstract string ServerUpdate(string? versions);

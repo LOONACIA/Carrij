@@ -137,7 +137,7 @@ public sealed class PairingTests : IDisposable
         }
         Assert.Equal(401, await Unpair(null));
         Assert.Equal(401, await Unpair("wrong"));
-        Assert.Equal(400, await Unpair(TestServer.Admin)); // 실행 토큰은 기기가 아니다: 아무것도 지우지 않는다
+        Assert.Equal(401, await Unpair(TestServer.Admin));
         Assert.Equal(2, _state.Devices().Count);
 
         Assert.Equal(200, await Unpair(token));
@@ -145,21 +145,6 @@ public sealed class PairingTests : IDisposable
         Assert.Equal(401, await Unpair(token)); // 한 번 끊으면 그 토큰으로 다시 못 한다
         Assert.Equal(["노트북"], _state.Devices().Select(d => d.Name));
         Assert.Equal(200, (await s.GetAsync("health", otherToken)).Status);
-    }
-
-    [Fact]
-    public async Task Run_token_and_device_tokens_both_work_in_remote_mode()
-    {
-        await using var s = await TestServer.StartAsync(state: _state);
-        Assert.Equal(200, (await s.GetAsync("health", TestServer.Admin)).Status);
-        Assert.Equal(401, (await s.GetAsync("health", "wrong")).Status);
-        Assert.Equal(401, (await s.GetAsync("health", null)).Status);
-
-        await using var noAdmin = await TestServer.StartAsync(token: null, state: _state);
-        Assert.Equal(401, (await noAdmin.GetAsync("health", null)).Status);
-        Assert.Equal(401, (await noAdmin.GetAsync("health", "")).Status);
-        var token = (await noAdmin.PairAsync(_state.OpenPairing())).Body.GetProperty("token").GetString();
-        Assert.Equal(200, (await noAdmin.GetAsync("health", token)).Status);
     }
 
     [Fact]

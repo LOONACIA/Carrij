@@ -29,7 +29,6 @@ public sealed partial class EnglishText
     public override string ConfirmDisconnect => "Confirm";
     public override string Disconnect => "Disconnect";
     public override string Unpaired(string? name) => $"Disconnected from {name}. Select the server and pair again to reconnect.";
-    public override string UnpairedOld(string? name) => $"Removed {name} from {Device}. The older server still lists this device. Run pair --remove on the Mac.";
     public override string UnpairedOffline(string? name) => $"Couldn't reach {name}. Removed it from {Device} only. Run pair --remove on the Mac to remove this device.";
     public override string Disconnected => "Disconnected";
     public override string PreviousServer => "Previous server";

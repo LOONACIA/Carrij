@@ -51,7 +51,6 @@ sh ~/voxt-server/install.sh
 - 격리 표시(`com.apple.quarantine`) 지우기, 서버 버전 확인
 - `~/.config/voxt/server.env` 만들기 (토큰 자동 생성, 권한 600). 이미 있으면 그대로 둔다
 - `~/Library/LaunchAgents/com.voxt.server.plist` 등록(사용자 서비스, sudo 없음): 이 사용자가 로그인해 있는 동안 돌고(화면을 잠가도 됨), 비정상 종료면 다시 실행. 서버가 도는 동안 Mac이 잠들지 않는다 (`caffeinate`, 화면은 꺼짐)
-- 예전 설치의 시스템 서비스(`/Library/LaunchDaemons/com.voxt.server.plist`)가 있으면 지운다. 이때만 `sudo` 비밀번호를 한 번 묻는다
 
 재부팅하면 로그인해야 서버가 시작된다. FileVault를 끈 Mac이면 시스템 설정 → 사용자 및 그룹 → **자동 로그인**을 켜 두면 부팅만으로 시작된다. 정전 뒤 Mac이 저절로 켜지게 하려면(선택): `sudo pmset -a autorestart 1`
 
@@ -60,16 +59,13 @@ sh ~/voxt-server/install.sh
 확인:
 
 ```sh
-. ~/.config/voxt/server.env
-curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
-# "status":"ready", "device":"webgpu" (GPU를 못 쓰면 "cpu")
+grep "모델 준비 완료" ~/Library/Logs/voxt-server.log
+# 모델 준비 완료: 2.0 (webgpu, …). GPU를 못 쓰면 cpu
 ```
 
 모델은 PC의 voxt 설정 창 모델 칸에서 바꾼다 (서버가 받아 다시 불러오고, 고른 것은 `~/.config/voxt/server.json`에 남는다). `server.env`의 `VOXT_MODEL`은 처음 값이고, 터미널에서는 `~/voxt-server/voxt-server set-model nano` 뒤 다시 시작한다. 쓰지 않는 모델은 설정 창의 고급 → "받은 모델"에서 지운다.
 
 장치는 기본값(`auto`)이면 인코더를 GPU(WebGPU, Metal)에서, 디코더를 CPU에서 돌린다. 바꾸려면 `server.env`의 `VOXT_DEVICE`(`webgpu`, `cpu`)를 고치고 다시 시작한다 (`launchctl kickstart -k gui/$(id -u)/com.voxt.server`).
-
-예전 Python 서버를 쓰던 Mac이면 새 폴더에서 `install.sh`를 다시 실행하면 된다. `server.env`, 서버 ID와 페어링한 기기(`~/.config/voxt/`)는 그대로 쓰므로 PC를 다시 페어링하지 않아도 된다. 예전 저장소 폴더와 Hugging Face 캐시(`~/.cache/huggingface/`)는 지워도 된다.
 
 ## 3. Windows 연결 (페어링)
 
@@ -88,7 +84,6 @@ curl -H "Authorization: Bearer $VOXT_TOKEN" http://127.0.0.1:8765/health
 - 목록에 없으면 "주소 직접 입력"에 Mac의 LAN IP(`ipconfig getifaddr en0`, Wi-Fi만 쓰면 en1)를 적고 같은 코드로 페어링한다
 - Mac의 IP가 바뀌어도 voxt가 mDNS로 같은 서버를 다시 찾아 새 주소로 붙는다. 공유기에서 IP를 고정하지 않아도 된다
 - 이름(`<mac-이름>.local`)은 쓰지 않는다. 인터넷 회사 DNS가 없는 이름에 엉뚱한 공인 IP를 돌려주면 Windows가 그 답을 먼저 써서 접속이 안 된다
-- 이전처럼 `settings.json`의 `server.url`·`server.token`에 `server.env`의 `VOXT_TOKEN`을 직접 적어도 동작한다
 
 로그(`%LOCALAPPDATA%\voxt\logs\voxt.log`)의 "변환 완료" 줄에서 왕복 − 처리 시간이 네트워크 부담이다.
 

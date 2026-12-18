@@ -19,9 +19,9 @@ public sealed class ServerTextTests
     [InlineData("ko;q=0, en", false)]
     [InlineData("kok", false)]
     [InlineData("", false)]
-    [InlineData(null, true)]
+    [InlineData(null, null)]
     [InlineData("*, ko", false)]
     [InlineData("ko, en", true)]
-    public void RequestLanguageUsesHighestQualitySupportedTag(string? header, bool korean) =>
-        Assert.Equal(korean, ServerText.RequestIsKorean(header));
+    public void RequestLanguageUsesHighestQualitySupportedTag(string? header, bool? korean) =>
+        Assert.Equal(korean ?? (ServerText.Terminal("ko", "en") == "ko"), ServerText.RequestIsKorean(header));
 }

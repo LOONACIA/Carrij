@@ -19,22 +19,22 @@ curl.exe -F file=@<녹음.wav> -F model=voxt http://127.0.0.1:54321/v1/audio/tra
 | 옵션 | 기본값 | |
 |---|---|---|
 | `--model` | `2.0` | `2.0`, `nano` 또는 `onnx/`와 `tokenizer.json`이 있는 변환본 폴더. `fake`: 모델 없이 곧바로 뜨는 가짜 엔진 (확인용) |
-| `--device` | `auto` | 인코더를 돌릴 곳. `auto`(Mac은 WebGPU, 그 밖은 CPU), `webgpu`, `cpu`. 예전 값 `cuda`·`mps`는 `auto`로 본다 |
+| `--device` | `auto` | 인코더를 돌릴 곳. `auto`(Mac은 WebGPU, 그 밖은 CPU), `webgpu`, `cpu` |
 | `--threads` | 코어 수 (최대 8) | CPU 추론 스레드 수 |
 | `--port` | `0` | 0이면 OS가 빈 포트를 고르고 stdout 첫 줄로 알린다 (`--remote`면 8765) |
 | `--host` | `127.0.0.1` | `--remote`면 `0.0.0.0` |
-| `--remote` | | 원격 서버: mDNS로 LAN에 알리고, 페어링한 기기의 토큰을 받는다 (`VOXT_TOKEN`은 선택) |
+| `--remote` | | 원격 서버: mDNS로 LAN에 알리고, 페어링한 기기의 토큰만 받는다 |
 | `--hosted` | | voxt 앱이 띄운 원격 서버 (Windows의 "같은 네트워크에 공유"). mDNS TXT에 `host=app`, 업데이트 요청은 stdout `VOXT_UPDATE_REQUESTED name=…`으로 앱에 알리기만 한다 |
 | `--name` | 컴퓨터 이름 | `--remote`에서 같은 네트워크에 보일 이름 |
 | `--state-dir` | Mac·Linux `~/.config/voxt`, Windows `%LOCALAPPDATA%\voxt\server` | 서버 ID·페어링한 기기 목록 |
 | `--models-dir` | 위 모델 위치 | 모델 파일을 받아 둘 폴더 |
 | `--max-body-mb` | `16` | 요청 크기 제한 |
-| `--no-auth` | | 토큰 확인을 끈다. 없으면 `VOXT_TOKEN` 환경 변수가 필요 (`--remote`는 없어도 됨) |
+| `--no-auth` | | 토큰 확인을 끈다. 없으면 `VOXT_TOKEN` 환경 변수(실행별 토큰)가 필요 (`--remote`는 기기 토큰) |
 | `--version`, `--help` | | 버전, 옵션 목록 |
 
 `voxt-server model-status [--model] [--device] [--models-dir]`는 서버를 띄우지 않고 모델을 다 받아 두었는지와 더 받을 바이트를 JSON 한 줄로 알린다 (`{"model":"2.0","ready":false,"download_bytes":2290000000}`). 앱이 처음 실행에 받을지 물을 때 쓴다.
 
-`--dtype`은 예전 Python 서버와의 호환으로 받기만 한다. 로그는 stderr로 나오고, 받아쓴 내용은 남기지 않는다. `HF_ENDPOINT`로 Hugging Face 미러를 쓸 수 있다.
+로그는 stderr로 나오고, 받아쓴 내용은 남기지 않는다. `HF_ENDPOINT`로 Hugging Face 미러를 쓸 수 있다.
 
 ## 원격 서버로 실행
 
@@ -56,16 +56,12 @@ voxt-server pair
 - Linux에서는 mDNS로 알리지 않는다. PC에서 "주소 직접 입력"을 쓴다
 - Windows에서 손으로 띄운 서버에 다른 PC가 접속하려면 방화벽 규칙이 필요하다 (관리자 PowerShell, 개인 네트워크만. 앱의 공유는 이것을 대신 한다):
   `New-NetFirewallRule -DisplayName "voxt server" -Direction Inbound -Protocol TCP -LocalPort 8765 -Profile Private -Action Allow`
-- 페어링 대신 고정 토큰을 쓰려면 서버에 `VOXT_TOKEN`을 주고, 접속하는 쪽 `settings.json`에 적는다:
-  ```json
-  "server": { "url": "http://<서버 주소>:8765", "token": "<같은 토큰>", ... }
-  ```
 - 평문 HTTP다. 집 LAN 안에서만 쓰고, 공유기 포트 포워딩으로 밖에 열지 않는다
 - **Mac에 상시 서버로 설치**: [`deploy/macos/README.md`](deploy/macos/README.md) (launchd 서비스)
 
 ## API
 
-모든 요청에 `Authorization: Bearer <토큰>`이 필요하다 (`--no-auth` 제외). 토큰은 `VOXT_TOKEN`, 또는 `--remote`에서 페어링으로 받은 기기 토큰.
+모든 요청에 `Authorization: Bearer <토큰>`이 필요하다 (`--no-auth` 제외). 토큰은 `--remote`면 페어링으로 받은 기기 토큰, 아니면 `VOXT_TOKEN` (`--hosted`는 이 PC에서 온 요청만 `VOXT_TOKEN`도).
 
 - `POST /v1/pair` (`--remote`만, 토큰 없이) `{"code": "123456", "device_name": "...", "previous_device_id": "..."}` → `{"token", "device_id", "server_id", "server_name"}`. 코드는 한 번만 쓰이고, 5번 틀리면 폐기
 - `GET /health` → `{"status": "loading" | "ready" | "error", "model", "device", "dtype", "load_s", "error", "version"}`

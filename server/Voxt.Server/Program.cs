@@ -36,7 +36,7 @@ if (opt.ShowVersion)
     return 0;
 }
 
-var token = Environment.GetEnvironmentVariable("VOXT_TOKEN") is { Length: > 0 } t ? t : null;
+var token = (!opt.Remote || opt.Hosted) && Environment.GetEnvironmentVariable("VOXT_TOKEN") is { Length: > 0 } t ? t : null;
 if (token is null && !opt.NoAuth && !opt.Remote)
 {
     Console.Error.WriteLine(ServerText.Terminal(
@@ -158,7 +158,7 @@ if (restartForUpdate)
 }
 return 0;
 
-/// <summary>명령줄 옵션. 예전 Python 서버의 옵션을 그대로 받는다 (--dtype는 받기만 한다).</summary>
+/// <summary>명령줄 옵션.</summary>
 internal sealed record ServerOptions
 {
     public static string Usage => ServerText.Terminal(
@@ -186,7 +186,7 @@ internal sealed record ServerOptions
           --no-auth                   토큰 확인을 끈다 (수동 테스트용)
           --version
 
-        환경 변수: VOXT_TOKEN(실행별 토큰, --remote가 아니면 필요), HF_ENDPOINT(Hugging Face 미러),
+        환경 변수: VOXT_TOKEN(로컬·앱 공유 서버의 실행별 토큰), HF_ENDPOINT(Hugging Face 미러),
                    VOXT_UPDATE_BASE(원격 서버 업데이트를 받을 곳. 시험용, 기본은 GitHub 최신 릴리스)
         """,
         """
@@ -213,7 +213,7 @@ internal sealed record ServerOptions
           --no-auth                   Skip token checks for manual testing
           --version
 
-        Environment: VOXT_TOKEN (required unless using --remote or --no-auth), HF_ENDPOINT (Hugging Face mirror),
+        Environment: VOXT_TOKEN (per-run token for local and app-hosted servers), HF_ENDPOINT (Hugging Face mirror),
                      VOXT_UPDATE_BASE (remote update source for testing, defaults to the latest GitHub release)
         """);
 
@@ -255,19 +255,12 @@ internal sealed record ServerOptions
                 case "--model": o = o with { Model = Value() }; break;
                 case "--device":
                     var device = Value().ToLowerInvariant();
-                    if (device is "cuda" or "mps")
-                    {
-                        // 예전 Python 서버의 값. 설정 파일에 남아 있을 수 있어 받는다
-                        Log.Warn($"--device {device}는 더 쓰지 않습니다. auto로 돌립니다.");
-                        device = "auto";
-                    }
                     if (device is not ("auto" or "webgpu" or "cpu"))
                         throw new ArgumentException(ServerText.Terminal(
                             $"--device는 auto, webgpu, cpu 중 하나: {device}",
                             $"--device must be auto, webgpu, or cpu: {device}"));
                     o = o with { Device = device };
                     break;
-                case "--dtype": Value(); break; // 예전 Python 서버의 옵션 (Mac 서비스 스크립트 호환). 정밀도는 장치에 따라 정해진다
                 case "--threads": o = o with { Threads = Math.Max(1, Int()) }; break;
                 case "--remote": o = o with { Remote = true }; break;
                 case "--hosted": o = o with { Hosted = true }; break;

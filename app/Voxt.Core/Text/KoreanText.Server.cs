@@ -30,7 +30,6 @@ public sealed partial class KoreanText
     public override string DeleteExit(int code) => $"지우지 못했습니다 (코드 {code})";
     public override string CommandFailed(int code) => $"서버 명령이 실패했습니다 (코드 {code})";
     public override string PairUnsupported => "이 서버는 페어링을 지원하지 않습니다. 서버를 --remote로 실행했는지 확인하세요.";
-    public override string OldModelServer => "이 서버는 모델을 바꾸거나 지울 수 없는 예전 버전입니다. 서버를 업데이트하세요.";
     public override string Timeout(double seconds) => $"받아쓰기 시간이 초과됐습니다 ({seconds:0}초).";
     public override string CannotConnect(string? error) => $"서버에 연결할 수 없습니다: {error}";
     public override string InvalidResponse => "서버 응답 형식이 잘못됐습니다.";

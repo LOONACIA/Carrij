@@ -14,7 +14,7 @@ namespace Voxt.Server.Pairing;
 /// <item><c>devices.json</c> {"devices": [{id, name, token_hash, paired_at, last_seen}]} 토큰은 SHA-256 해시만</item>
 /// <item><c>pairing.json</c> {code_hash, expires, attempts} → 쓰이면 {used_by, used_at}</item>
 /// </list>
-/// 형식은 예전 Python 서버와 같다 (이미 페어링한 기기가 그대로 붙도록). 시각은 유닉스 초(실수).
+/// 시각은 유닉스 초(실수).
 /// </summary>
 internal sealed class StateDir
 {

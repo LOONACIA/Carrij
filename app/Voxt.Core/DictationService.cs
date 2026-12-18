@@ -395,7 +395,7 @@ public sealed class DictationService : IDisposable
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(5));
-            health = await _client.GetHealthAsync(new ServerEndpoint(uri, token), cts.Token);
+            health = await _client.GetHealthAsync(new ServerEndpoint(uri, token), cts.Token, remote: true);
         }
         catch (ServerRejectedException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
@@ -431,16 +431,16 @@ public sealed class DictationService : IDisposable
 
     /// <summary>비밀값을 만들어 기다리기 시작한다. 기다리는 중이면 그것을 그대로 (명령을 다시 복사해도 같은 값).</summary>
     /// <param name="target">코드 입력 화면을 연 서버: 찾기에 보이지 않아도 이 주소에는 매번 보내 본다.</param>
-    public ServerInvite StartInvite(Uri? target = null, string? targetName = null)
+    public ServerInvite StartInvite(Uri? target = null)
     {
         if (Invite is { Expired: false } current)
         {
-            if (target is not null) current.AddTarget(target, targetName ?? target.Host);
+            if (target is not null) current.AddTarget(target);
             return current;
         }
         Invite?.Cancel();
         var invite = Invite = new ServerInvite(PairAsync, ct => _discovery.BrowseAsync(ServerInvite.SearchDuration, null, ct));
-        if (target is not null) invite.AddTarget(target, targetName ?? target.Host);
+        if (target is not null) invite.AddTarget(target);
         LastInviteServer = null;
         Log.Info("명령으로 연결: 기다리기 시작");
         InviteChanged?.Invoke();
@@ -466,7 +466,7 @@ public sealed class DictationService : IDisposable
         {
             // 토큰은 이미 받았다. 받아쓰는 중이면 끝난 뒤에 바꾼다 (녹음 중 서버를 바꾸지 않게)
             while (ServerLockReason() is not null) await Task.Delay(500);
-            var name = p.Result.ServerName ?? p.Name;
+            var name = p.Result.ServerName;
             Log.Info($"명령으로 연결: 페어링 완료: {name} ({p.BaseUri})");
             UseServer(p.BaseUri.GetLeftPart(UriPartial.Authority), p.Result.Token, p.Result.ServerId, name, p.Result.DeviceId);
             LastInviteServer = name;
@@ -614,7 +614,7 @@ public sealed class DictationService : IDisposable
 
     /// <summary>
     /// "연결 끊기": 원격 서버에서 이 PC의 페어링을 지우고(되면) 이 PC의 주소·토큰도 지워 고르기 전 상태로.
-    /// 돌려주는 값은 서버 쪽 결과: Removed(지움·이미 해제), Outdated(옛 서버라 이 PC에서만 잊음), Unreachable(서버에 닿지 못해 이 PC에서만 잊음).
+    /// 돌려주는 값은 서버 쪽 결과: Removed(지움·이미 해제), Unreachable(서버에 닿지 못해 이 PC에서만 잊음).
     /// </summary>
     public async Task<UnpairOutcome> DisconnectAsync(CancellationToken ct)
     {
@@ -623,7 +623,8 @@ public sealed class DictationService : IDisposable
         UnpairOutcome outcome;
         try
         {
-            outcome = await _client.UnpairAsync(endpoint, ct) ? UnpairOutcome.Removed : UnpairOutcome.Outdated;
+            await _client.UnpairAsync(endpoint, ct);
+            outcome = UnpairOutcome.Removed;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -637,10 +638,10 @@ public sealed class DictationService : IDisposable
         return outcome;
     }
 
-    /// <summary>연결한 원격 서버의 버전 (<c>/health</c>). 이 PC의 서버거나, 연결이 안 됐거나, 버전을 보내지 않는 옛 서버면 null.</summary>
+    /// <summary>연결한 원격 서버의 버전 (<c>/health</c>). 이 PC의 서버거나, 연결이 안 됐으면 null.</summary>
     public string? RemoteServerVersion => IsRemote ? _server.Status.Version : null;
 
-    /// <summary>원격 서버를 어떻게 업데이트하는지: self, app, manual. 모르면(옛 서버) null.</summary>
+    /// <summary>원격 서버를 어떻게 업데이트하는지: self, app, manual.</summary>
     public string? RemoteServerUpdateMode => IsRemote ? _server.Status.UpdateMode : null;
 
     /// <summary>원격 서버가 스스로 최신 릴리스로 업데이트하게 한다 (설계 §6.7). 다시 시작해 준비되면 다시 알린다.</summary>
@@ -766,4 +767,4 @@ public sealed class DictationService : IDisposable
     }
 }
 
-public enum UnpairOutcome { Removed, Outdated, Unreachable }
+public enum UnpairOutcome { Removed, Unreachable }

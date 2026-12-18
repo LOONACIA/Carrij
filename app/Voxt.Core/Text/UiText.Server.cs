@@ -30,7 +30,6 @@ public abstract partial class UiText
     public abstract string DeleteExit(int code);
     public abstract string CommandFailed(int code);
     public abstract string PairUnsupported { get; }
-    public abstract string OldModelServer { get; }
     public abstract string Timeout(double seconds);
     public abstract string CannotConnect(string? error);
     public abstract string InvalidResponse { get; }

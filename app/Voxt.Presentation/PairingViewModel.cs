@@ -10,7 +10,7 @@ public sealed partial class PairingViewModel(ServerViewModel server, DictationSe
 {
     private const int CodeLength = 6;
     private CancellationTokenSource? _pairCts;
-    private (Uri BaseUri, string Name)? _pairTarget;
+    private Uri? _pairTarget;
     [ObservableProperty] private string _pairTitle = "";
     [ObservableProperty] private bool _pairPanelVisible;
     [ObservableProperty] private bool _isPairing;
@@ -29,7 +29,7 @@ public sealed partial class PairingViewModel(ServerViewModel server, DictationSe
     internal void BeginPairing(Uri baseUri, string name, ServerInvite? preview = null, bool? hostedByApp = false)
     {
         _pairCts?.Cancel();
-        _pairTarget = (baseUri, name);
+        _pairTarget = baseUri;
         PairTitle = UiText.Current.PairTitle(name);
         PairPanelVisible = true;
         ShowPairHint("");
@@ -45,7 +45,7 @@ public sealed partial class PairingViewModel(ServerViewModel server, DictationSe
         PairScriptAfter = parts[1];
         // 코드 대신 붙여 넣을 짧은 명령: 같은 비밀값을 이 서버에 계속 보내 본다 (찾기에 안 보이는 주소여도).
         // 앱이 공유하는 서버에는 명령을 붙여 넣을 터미널이 없으므로 코드만
-        if (hostedByApp != true) server.Invite.Show(preview ?? dictation.StartInvite(baseUri, name), server.Invite.InvitePanelVisible);
+        if (hostedByApp != true) server.Invite.Show(preview ?? dictation.StartInvite(baseUri), server.Invite.InvitePanelVisible);
         Code = "";
         server.RequestFocus(FocusTarget.PairPanel);
     }
@@ -92,11 +92,11 @@ public sealed partial class PairingViewModel(ServerViewModel server, DictationSe
         ShowPairHint(UiText.Current.Pairing);
         try
         {
-            var result = await dictation.PairAsync(target.BaseUri, code, cts.Token);
+            var result = await dictation.PairAsync(target, code, cts.Token);
             if (cts.IsCancellationRequested) return;
-            Log.Info($"페어링 완료: {result.ServerName ?? target.Name} ({target.BaseUri})");
-            dictation.UseServer(target.BaseUri.GetLeftPart(UriPartial.Authority), result.Token, result.ServerId,
-                result.ServerName ?? target.Name, result.DeviceId);
+            Log.Info($"페어링 완료: {result.ServerName} ({target})");
+            dictation.UseServer(target.GetLeftPart(UriPartial.Authority), result.Token, result.ServerId,
+                result.ServerName, result.DeviceId);
             server.IsExpanded = false; // 연결했으니 접는다 (찾기도 멈춘다)
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)

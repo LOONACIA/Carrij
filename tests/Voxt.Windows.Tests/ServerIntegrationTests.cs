@@ -18,7 +18,7 @@ public class ServerIntegrationTests(ITestOutputHelper output)
     [Fact]
     public async Task Server_starts_transcribes_and_dies_with_its_job()
     {
-        var settings = new ServerSettings { Model = Model };
+        var settings = new ServerSettings { Model = Model, RunLocal = true };
         using var client = new TranscriptionClient();
         var host = new ServerHost(settings, client, new JobObjectLauncher(), new ServerDiscovery(new DnsSdBrowser()));
         var sw = Stopwatch.StartNew();
@@ -49,7 +49,7 @@ public class ServerIntegrationTests(ITestOutputHelper output)
     [Fact]
     public async Task Restart_replaces_the_process_tree()
     {
-        var settings = new ServerSettings { Model = Model };
+        var settings = new ServerSettings { Model = Model, RunLocal = true };
         using var client = new TranscriptionClient();
         using var host = new ServerHost(settings, client, new JobObjectLauncher(), new ServerDiscovery(new DnsSdBrowser()));
         var first = await StartAsync(host, () => host.Start());

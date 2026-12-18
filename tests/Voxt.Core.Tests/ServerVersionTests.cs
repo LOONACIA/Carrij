@@ -10,8 +10,7 @@ public sealed class ServerVersionTests
     [InlineData("0.1.9", "0.1.10", true)] // 글자가 아니라 숫자로
     [InlineData("0.2.0+abc1234", "0.2.0", false)] // 같은 버전의 다른 빌드
     [InlineData("0.3.0", "0.2.0", false)]
-    [InlineData(null, "0.2.0", false)] // 버전을 보내지 않는 옛 서버
     [InlineData("dev", "0.2.0", false)]
-    public void Older_only_when_both_parse_and_the_server_is_behind(string? server, string app, bool older) =>
+    public void Older_only_when_both_parse_and_the_server_is_behind(string server, string app, bool older) =>
         Assert.Equal(older, ServerVersion.IsOlder(server, app));
 }

@@ -7,11 +7,10 @@ namespace Voxt.Client;
 
 public sealed record ServerEndpoint(Uri BaseUri, string? Token);
 
-/// <param name="Version">서버 버전 (예: "0.1.0+abc123"). 아주 옛 서버는 보내지 않는다.</param>
-/// <param name="Update">이 서버를 어떻게 업데이트하는지: self(Mac 서비스), app(앱이 공유하는 서버), manual. 옛 서버는 보내지 않는다.</param>
-public sealed record ServerHealth(string Status, string? Model, string? Device, string? Error,
-    string? ServerId = null, string? ServerName = null, DownloadProgress? Download = null, string? Version = null,
-    string? Update = null);
+/// <param name="Version">서버 버전 (예: "0.1.0+abc123").</param>
+/// <param name="Update">이 서버를 어떻게 업데이트하는지: self(Mac 서비스), app(앱이 공유하는 서버), manual.</param>
+public sealed record ServerHealth(string Status, string Model, string? Device, string? Error,
+    string? ServerId, string? ServerName, DownloadProgress? Download, string Version, string? Update);
 
 /// <summary>원격 서버 업데이트를 부탁한 결과 (설계 §6.7 <c>POST /v1/update</c>).</summary>
 public enum ServerUpdateResult
@@ -20,19 +19,17 @@ public enum ServerUpdateResult
     Updating,
     /// <summary>최신 릴리스가 서버보다 새것이 아니다.</summary>
     Current,
-    /// <summary>옛 서버(404)라 앱에서 업데이트할 수 없다: Mac에서 설치 명령으로.</summary>
-    NeedsCommand,
     /// <summary>손으로 띄운 서버(501): 서버 컴퓨터에서 업데이트해야 한다.</summary>
     Manual,
     /// <summary>앱이 공유하는 서버: 그 PC의 앱에 알렸다. 업데이트는 그 PC에서 누를 때.</summary>
     Notified,
 }
 
-/// <summary>서버가 첫 실행에 모델 파일을 받는 중일 때 (바이트). 옛 서버는 보내지 않는다.</summary>
+/// <summary>서버가 첫 실행에 모델 파일을 받는 중일 때 (바이트).</summary>
 public sealed record DownloadProgress(long Done, long Total);
 
 /// <summary>페어링 결과: 이 기기 전용 토큰과 서버 신원.</summary>
-public sealed record PairResult(string Token, string? ServerId, string? ServerName, string? DeviceId = null);
+public sealed record PairResult(string Token, string ServerId, string ServerName, string DeviceId);
 
 /// <summary>서버가 요청을 거절했을 때 (401 토큰, 403 페어링 코드 등). 알려진 오류 유형은 앱 언어로 표시한다.</summary>
 public sealed class ServerRejectedException(string message, HttpStatusCode status, string? type)
@@ -78,7 +75,7 @@ public sealed class TranscriptionClient : IDisposable
         return _http.SendAsync(request, ct);
     }
 
-    public async Task<ServerHealth> GetHealthAsync(ServerEndpoint endpoint, CancellationToken ct)
+    public async Task<ServerHealth> GetHealthAsync(ServerEndpoint endpoint, CancellationToken ct, bool remote = false)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(5));
@@ -89,13 +86,12 @@ public sealed class TranscriptionClient : IDisposable
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, body);
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
-        return new ServerHealth(Str(root, "status") ?? "unknown", Str(root, "model"), Str(root, "device"), Str(root, "error"),
-            Str(root, "server_id"), Str(root, "server_name"),
-            root.TryGetProperty("download", out var dl) && dl.ValueKind == JsonValueKind.Object
-                && dl.TryGetProperty("done", out var done) && done.TryGetInt64(out var dv)
-                && dl.TryGetProperty("total", out var total) && total.TryGetInt64(out var tv)
-                ? new DownloadProgress(dv, tv) : null,
-            Str(root, "version"), Str(root, "update"));
+        remote |= root.TryGetProperty("server_id", out _);
+        return new ServerHealth(Required(root, "status"), Required(root, "model"), Str(root, "device"), Str(root, "error"),
+            remote ? Required(root, "server_id") : null, remote ? Required(root, "server_name") : null,
+            root.TryGetProperty("download", out var dl)
+                ? new DownloadProgress(dl.GetProperty("done").GetInt64(), dl.GetProperty("total").GetInt64()) : null,
+            Required(root, "version"), remote ? Required(root, "update") : null);
     }
 
     /// <summary>
@@ -113,16 +109,20 @@ public sealed class TranscriptionClient : IDisposable
         cts.CancelAfter(TimeSpan.FromMinutes(10));
         using var response = await SendAsync(request, cts.Token);
         var text = await response.Content.ReadAsStringAsync(cts.Token);
-        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return ServerUpdateResult.NeedsCommand;
-        if (response.StatusCode == HttpStatusCode.NotImplemented) return ServerUpdateResult.Manual;
-        if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = Rejected(response.StatusCode, text);
+            if (response.StatusCode == HttpStatusCode.NotImplemented && error.Type == "update_unsupported")
+                return ServerUpdateResult.Manual;
+            throw error;
+        }
         if (response.StatusCode != HttpStatusCode.Accepted) return ServerUpdateResult.Current;
         using var doc = JsonDocument.Parse(text);
-        return Str(doc.RootElement, "status") == "notified" ? ServerUpdateResult.Notified : ServerUpdateResult.Updating;
+        return Required(doc.RootElement, "status") == "notified" ? ServerUpdateResult.Notified : ServerUpdateResult.Updating;
     }
 
     /// <summary>원격 서버에 페어링 코드를 보내 이 기기 전용 토큰을 받는다 (설계 §6.7).</summary>
-    /// <param name="previousDeviceId">이 기기가 전에 받은 ID. 서버는 그 항목을 새 토큰으로 바꾼다 (옛 서버는 무시).</param>
+    /// <param name="previousDeviceId">이 기기가 전에 받은 ID. 서버는 그 항목을 새 토큰으로 바꾼다.</param>
     public async Task<PairResult> PairAsync(Uri baseUri, string code, string deviceName, string? previousDeviceId,
         CancellationToken ct)
     {
@@ -142,12 +142,10 @@ public sealed class TranscriptionClient : IDisposable
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
         using var doc = JsonDocument.Parse(text);
         var root = doc.RootElement;
-        var token = Str(root, "token");
-        if (string.IsNullOrEmpty(token)) throw new JsonException("token 없음");
-        return new PairResult(token, Str(root, "server_id"), Str(root, "server_name"), Str(root, "device_id"));
+        return new PairResult(Required(root, "token"), Required(root, "server_id"), Required(root, "server_name"), Required(root, "device_id"));
     }
 
-    // ---- 원격 서버의 모델 (설계 §6.7). 옛 서버에는 없어 404: 앱은 "서버 업데이트 필요"로 본다 ----
+    // ---- 원격 서버의 모델 (설계 §6.7) ----
 
     /// <summary>원격 서버가 쓸 모델을 바꾼다. 서버는 그 모델을 받아(없으면) 다시 불러온다. 그 서버를 쓰는 모든 PC에 적용된다.</summary>
     public async Task SetModelAsync(ServerEndpoint endpoint, string model, CancellationToken ct)
@@ -165,9 +163,9 @@ public sealed class TranscriptionClient : IDisposable
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint.BaseUri, "v1/models"));
         using var doc = JsonDocument.Parse(await SendModelRequestAsync(request, endpoint, ct));
         var root = doc.RootElement;
-        var current = Str(root, "current");
+        var current = Required(root, "current");
         return new InstalledModels(current, [.. root.GetProperty("models").EnumerateArray()
-            .Select(m => new InstalledModel(Str(m, "model") ?? "?", m.GetProperty("bytes").GetInt64()))]);
+            .Select(m => new InstalledModel(Required(m, "model"), m.GetProperty("bytes").GetInt64()))]);
     }
 
     /// <summary>원격 서버의 받은 모델을 지운다 (지금 쓰는 모델은 서버가 409로 거부).</summary>
@@ -179,19 +177,17 @@ public sealed class TranscriptionClient : IDisposable
 
     /// <summary>
     /// 원격 서버에서 이 PC의 페어링을 지운다 (<c>DELETE /v1/pair</c>, 이 PC의 토큰으로 자기 자신만).
-    /// true: 서버에서 지웠거나 이미 해제돼 있었다(401). false: 옛 서버라 지울 수 없다(404, Mac에서 pair --remove).
+    /// 이미 해제된 경우(401)에도 성공으로 본다.
     /// </summary>
-    public async Task<bool> UnpairAsync(ServerEndpoint endpoint, CancellationToken ct)
+    public async Task UnpairAsync(ServerEndpoint endpoint, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Delete, new Uri(endpoint.BaseUri, "v1/pair"));
         Authorize(request, endpoint);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(TimeSpan.FromSeconds(5));
         using var response = await SendAsync(request, cts.Token);
-        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return false;
-        if (response.StatusCode == HttpStatusCode.Unauthorized) return true;
+        if (response.StatusCode == HttpStatusCode.Unauthorized) return;
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, await response.Content.ReadAsStringAsync(cts.Token));
-        return true;
     }
 
     private async Task<string> SendModelRequestAsync(HttpRequestMessage request, ServerEndpoint endpoint, CancellationToken ct)
@@ -201,9 +197,6 @@ public sealed class TranscriptionClient : IDisposable
         cts.CancelAfter(TimeSpan.FromSeconds(15)); // 지우기는 몇 GB를 지우므로 조금 넉넉히
         using var response = await SendAsync(request, cts.Token);
         var text = await response.Content.ReadAsStringAsync(cts.Token);
-        // 새 서버는 이 경로들에서 404를 내지 않는다 (없는 모델을 지우면 200 deleted=false)
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            throw new ServerRejectedException(UiText.Current.OldModelServer, response.StatusCode, "server_outdated");
         if (!response.IsSuccessStatusCode) throw Rejected(response.StatusCode, text);
         return text;
     }
@@ -239,11 +232,11 @@ public sealed class TranscriptionClient : IDisposable
                 throw new TranscriptionException(Rejected(response.StatusCode, body).Message, unauthorized: response.StatusCode == HttpStatusCode.Unauthorized);
             using var doc = JsonDocument.Parse(body);
             var root = doc.RootElement;
-            return new TranscriptionResult(
-                Str(root, "text") ?? "",
-                root.TryGetProperty("duration", out var d) && d.TryGetDouble(out var dv) ? dv : 0,
-                Str(root, "language") ?? language,
-                root.TryGetProperty("processing_ms", out var p) && p.TryGetInt32(out var pv) ? pv : 0);
+            if (Str(root, "text") is not { } text
+                || !root.TryGetProperty("duration", out var duration) || duration.ValueKind != JsonValueKind.Number || !duration.TryGetDouble(out var seconds)
+                || !root.TryGetProperty("processing_ms", out var processing) || processing.ValueKind != JsonValueKind.Number || !processing.TryGetInt32(out var ms))
+                throw new JsonException();
+            return new TranscriptionResult(text, seconds, Required(root, "language"), ms);
         }
         catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
         {
@@ -314,6 +307,9 @@ public sealed class TranscriptionClient : IDisposable
         }
         return new ServerRejectedException(message is null ? UiText.Current.HttpError((int)status) : $"{message} ({(int)status})", status, type);
     }
+
+    private static string Required(JsonElement e, string name) =>
+        Str(e, name) is { Length: > 0 } value ? value : throw new JsonException($"{name} 없음");
 
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

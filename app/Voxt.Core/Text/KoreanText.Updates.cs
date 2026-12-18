@@ -6,7 +6,6 @@ public sealed partial class KoreanText
     public override string UpdatingServer => "서버를 업데이트하는 중 · 끝나면 다시 연결합니다";
     public override string CommandRequired => "앱에서 업데이트할 수 없는 서버입니다 · 명령을 복사해 Mac 터미널에서 실행하세요";
     public override string UpdateCopied => "명령을 복사했습니다 · Mac 터미널에 붙여 넣으면 서버를 업데이트합니다";
-    public override string UpdateManually(string? versions) => $"서버에 새 버전이 있습니다{versions} · 서버 컴퓨터에서 업데이트하세요";
     public override string Notified => "서버 PC에 알렸습니다 · 그 PC에서 voxt를 업데이트하면 서버도 함께 바뀝니다";
     public override string RetryError(string? error) => $"{error} · 다시 눌러 보세요";
     public override string ServerUpdate(string? versions) => $"서버에 새 버전이 있습니다{versions}";

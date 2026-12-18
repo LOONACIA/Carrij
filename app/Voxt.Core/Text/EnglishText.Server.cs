@@ -30,7 +30,6 @@ public sealed partial class EnglishText
     public override string DeleteExit(int code) => $"Couldn't delete the model (code {code})";
     public override string CommandFailed(int code) => $"Server command failed (code {code})";
     public override string PairUnsupported => "This server doesn't support pairing. Make sure it started with --remote.";
-    public override string OldModelServer => "Update the server to switch or delete models.";
     public override string Timeout(double seconds) => $"Transcription timed out after {seconds:0} seconds.";
     public override string CannotConnect(string? error) => $"Can't connect to the server: {error}";
     public override string InvalidResponse => "Invalid server response.";

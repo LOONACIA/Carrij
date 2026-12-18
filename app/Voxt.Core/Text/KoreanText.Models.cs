@@ -11,7 +11,7 @@ public sealed partial class KoreanText
     public override string ModelsOn(string? server) => $"받은 모델 · {server}";
     public override string LocalModels => $"받은 모델 · {ThisDevice}";
     public override string Checking => "확인하는 중…";
-    public override string ModelsUnavailable => "확인하지 못했습니다 (서버 실행 파일이 없거나 예전 버전)";
+    public override string ModelsUnavailable => "받은 모델을 확인하지 못했습니다";
     public override string CheckFailed(string? error) => $"확인하지 못했습니다: {error}";
     public override string NoModels => "받아 둔 모델이 없습니다";
     public override string ModelCount(int count, string? size) => $"{count}개 · {size}. 쓰지 않는 모델은 지워도 됩니다 (다시 고르면 다시 받습니다)";

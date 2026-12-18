@@ -3,7 +3,7 @@ using System.Net.Http.Headers;
 namespace Voxt.Server;
 
 // 두 언어를 함께 정의하고 출력할 때 고른다. 예외의 Message는 로그용 한국어로 둔다.
-internal sealed record ServerText(string Korean, string English, string? Legacy = null)
+internal sealed record ServerText(string Korean, string English)
 {
     private static bool IsKorean(string language) =>
         language.StartsWith("ko", StringComparison.OrdinalIgnoreCase);
@@ -24,13 +24,12 @@ internal sealed record ServerText(string Korean, string English, string? Legacy 
 
     public string ForTerminal => Terminal(Korean, English);
 
-    // 옛 앱은 헤더 없이 요청하고 message를 그대로 보여 준다.
     public string ForRequest(string? acceptLanguage) =>
-        acceptLanguage is null ? Legacy ?? Korean : RequestIsKorean(acceptLanguage) ? Korean : English;
+        RequestIsKorean(acceptLanguage) ? Korean : English;
 
     internal static bool RequestIsKorean(string? header)
     {
-        if (header is null) return true;
+        if (header is null) return TerminalLanguage == "ko";
         double best = 0;
         bool korean = false;
         foreach (var item in header.Split(','))

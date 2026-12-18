@@ -10,7 +10,7 @@ namespace Voxt.WinApp;
 /// </summary>
 public static class Program
 {
-    // 옛 버전(WPF 앱)과 같은 이름: 함께 뜨지 않는다 (데이터 폴더를 같이 쓴다)
+    // 같은 사용자 세션에서 voxt를 한 번만 실행한다.
     internal const string SingleInstanceName = @"Local\voxt-single-instance";
     internal const string ShowSettingsEventName = @"Local\voxt-show-settings";
 

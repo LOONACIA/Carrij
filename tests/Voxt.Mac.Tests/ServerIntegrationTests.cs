@@ -31,7 +31,7 @@ public sealed class ServerIntegrationTests
                 exec ./real-server "$@"
                 """);
             File.SetUnixFileMode(wrapper, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-            var settings = new ServerSettings { Directory = folder.FullName, Model = "fake" };
+            var settings = new ServerSettings { Directory = folder.FullName, Model = "fake", RunLocal = true };
             using var client = new TranscriptionClient();
             using var host = new ServerHost(settings, client, new MacProcessLauncher(),
                 new ServerDiscovery(new MacDnsSdBrowser()));

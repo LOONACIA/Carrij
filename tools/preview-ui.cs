@@ -149,7 +149,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
 {
     var ports = new PreviewPorts(directory);
     var settings = SettingsStore.Load(ports.SettingsFile, out _);
-    if (scene == "choose") settings.Server.RunLocal = false;
+    settings.Server.RunLocal = scene != "choose";
     if (scene == "share") settings.Server.Share = true;
     if (scene is "remote" or "server-update")
     {
@@ -330,16 +330,17 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 break;
             case "server-update":
             {
-                // 원격 서버가 이 앱보다 예전 버전: 맨 위에 알림 → 업데이트하는 중 → 앱에서 할 수 없는 서버(명령 복사)
-                SetServerStatus(new ServerStatus(ServerState.Ready, UiText.Current.Ready, "CohereLabs/cohere-transcribe-2.0", "webgpu", Version: "0.0.1+abc1234"));
+                // 서비스의 업데이트 알림과 진행 상태, 손으로 띄운 서버의 명령 복사
+                var ready = new ServerStatus(ServerState.Ready, UiText.Current.Ready, "CohereLabs/cohere-transcribe-2.0", "webgpu", Version: "0.0.1+abc1234", UpdateMode: "self");
+                SetServerStatus(ready);
                 Snap("available");
                 var phase = typeof(ServerUpdateViewModel).GetField("_phase", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
-                foreach (var step in new[] { "Updating", "NeedsCommand" })
-                {
-                    phase.SetValue(vm.ServerUpdate, Enum.Parse(phase.FieldType, step));
-                    vm.ServerUpdate.Refresh();
-                    Snap(step.ToLowerInvariant());
-                }
+                phase.SetValue(vm.ServerUpdate, Enum.Parse(phase.FieldType, "Updating"));
+                vm.ServerUpdate.Refresh();
+                Snap("updating");
+                phase.SetValue(vm.ServerUpdate, Enum.Parse(phase.FieldType, "Idle"));
+                SetServerStatus(ready with { UpdateMode = "manual" });
+                Snap("needscommand");
                 break;
             }
             case "share":

@@ -29,7 +29,6 @@ public abstract partial class UiText
     public abstract string ConfirmDisconnect { get; }
     public abstract string Disconnect { get; }
     public abstract string Unpaired(string? name);
-    public abstract string UnpairedOld(string? name);
     public abstract string UnpairedOffline(string? name);
     public abstract string Disconnected { get; }
     public abstract string PreviousServer { get; }

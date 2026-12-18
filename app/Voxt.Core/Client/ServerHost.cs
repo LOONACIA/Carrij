@@ -8,19 +8,18 @@ public enum ServerState { Starting, Loading, Ready, Error, Off }
 
 /// <param name="Downloading">이 PC의 서버가 모델 파일을 받는 중 ("그만 받기"를 보일 때).</param>
 /// <param name="Revoked">원격 서버가 이 PC의 토큰을 받지 않는다 (서버에서 연결을 해제함): 다시 페어링해야 한다.</param>
-/// <param name="Version">원격 서버의 버전 (<c>/health</c>의 <c>version</c>). 이 PC의 서버나 버전을 보내지 않는 옛 서버면 null.</param>
-/// <param name="UpdateMode">원격 서버를 어떻게 업데이트하는지 (<c>/health</c>의 <c>update</c>). 옛 서버면 null.</param>
+/// <param name="Version">원격 서버의 버전 (<c>/health</c>의 <c>version</c>).</param>
+/// <param name="UpdateMode">원격 서버를 어떻게 업데이트하는지 (<c>/health</c>의 <c>update</c>).</param>
 public sealed record ServerStatus(ServerState State, string Message, string? Model = null, string? Device = null, bool Downloading = false,
     bool Revoked = false, string? Version = null, string? UpdateMode = null);
 
-/// <summary>이 PC에 모델을 다 받아 두었는지와 더 받을 바이트 (<c>voxt-server model-status</c>).</summary>
-/// <param name="Installed">이 PC에 받아 둔(받다 만 것 포함) 모델과 크기. 옛 서버 실행 파일은 알려 주지 않아 빈 목록.</param>
 /// <summary>공유하는 서버에 다른 PC를 연결할 코드.</summary>
 public sealed record PairingCode(string Code, DateTimeOffset Expires);
 
 /// <summary>공유하는 서버에 페어링한 PC.</summary>
 public sealed record PairedDevice(string Id, string Name, DateTimeOffset? LastSeen);
 
+/// <summary>이 PC에 모델을 다 받아 두었는지와 더 받을 바이트 (<c>voxt-server model-status</c>).</summary>
 public sealed record LocalModelStatus(string Model, bool Ready, long DownloadBytes, IReadOnlyList<InstalledModel> Installed);
 
 /// <summary>
@@ -296,7 +295,7 @@ public sealed partial class ServerHost : IDisposable
         {
             try
             {
-                var health = await _client.GetHealthAsync(endpoint, ct);
+                var health = await _client.GetHealthAsync(endpoint, ct, remote: true);
                 var status = health.Status switch
                 {
                     "ready" => new ServerStatus(ServerState.Ready, UiText.Current.RemoteReady, health.Model, health.Device),
@@ -350,10 +349,6 @@ public sealed partial class ServerHost : IDisposable
     private static readonly string ServerExeName = OperatingSystem.IsWindows() ? "voxt-server.exe" : "voxt-server";
 
     /// <summary>
-    /// 설정의 server.directory(서버 실행 파일이 있는 폴더)에 있으면 그것, 아니면 voxt.exe 옆 server 폴더.
-    /// 예전 설정은 Python 서버 폴더를 가리킬 수 있어, 거기에 실행 파일이 없으면 기본 위치를 쓴다.
-    /// </summary>
-    /// <summary>
     /// 이 PC에 지금 설정의 모델이 다 있는지 서버 실행 파일에 묻는다 (0.3초쯤). 실행 파일이 없거나 답이 이상하면 null.
     /// </summary>
     /// <param name="model">이 모델을 받으려면 얼마나 받아야 하는지 (생략하면 설정의 모델). 받기 전에 모델을 고를 때 둘 다 묻는다.</param>
@@ -372,14 +367,12 @@ public sealed partial class ServerHost : IDisposable
             if (p.ExitCode != 0) return null;
             using var doc = System.Text.Json.JsonDocument.Parse(output);
             var root = doc.RootElement;
-            IReadOnlyList<InstalledModel> installed = root.TryGetProperty("installed", out var list) && list.ValueKind == System.Text.Json.JsonValueKind.Array
-                ? [.. list.EnumerateArray().Select(m => new InstalledModel(m.GetProperty("model").GetString() ?? "?", m.GetProperty("bytes").GetInt64()))]
-                : [];
+            var installed = root.GetProperty("installed").EnumerateArray()
+                .Select(m => new InstalledModel(m.GetProperty("model").GetString()!, m.GetProperty("bytes").GetInt64())).ToArray();
             return new LocalModelStatus(model, root.GetProperty("ready").GetBoolean(), root.GetProperty("download_bytes").GetInt64(), installed);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            // 옛 서버(model-status 없음)·시간 초과 등: 모른다고 답한다
             Log.Warn($"모델 상태를 확인하지 못함: {ex.Message}");
             return null;
         }
@@ -403,8 +396,7 @@ public sealed partial class ServerHost : IDisposable
         if (!string.IsNullOrWhiteSpace(configured))
         {
             var exe = Path.Combine(Path.GetFullPath(Environment.ExpandEnvironmentVariables(configured)), ServerExeName);
-            if (File.Exists(exe)) return exe;
-            Log.Warn($"server.directory에 {ServerExeName}이 없어 기본 위치를 씁니다: {configured}");
+            return File.Exists(exe) ? exe : null;
         }
         var bundled = Path.Combine(AppContext.BaseDirectory, "server", ServerExeName);
         return File.Exists(bundled) ? bundled : null;

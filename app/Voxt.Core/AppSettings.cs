@@ -60,7 +60,7 @@ public sealed class ServerSettings
     /// <summary>외부 서버 주소. 지정하면 서버를 직접 실행하지 않는다 (예: http://127.0.0.1:8765).</summary>
     public string? Url { get; set; }
 
-    /// <summary>외부 서버의 토큰. 페어링으로 받은 이 기기 전용 토큰, 또는 서버의 VOXT_TOKEN.</summary>
+    /// <summary>외부 서버의 토큰. 페어링으로 받은 이 기기 전용 토큰.</summary>
     public string? Token { get; set; }
 
     /// <summary>페어링한 원격 서버의 ID. 주소가 바뀌면 mDNS로 이 ID를 찾아 다시 붙는다.</summary>
@@ -77,9 +77,9 @@ public sealed class ServerSettings
 
     /// <summary>
     /// 원격 서버(<see cref="Url"/>)를 쓰지 않을 때 이 PC에서 서버를 띄울지. false면 아무 서버도 띄우지 않고 고르기를 기다린다.
-    /// 처음 실행에 이 PC에 모델이 없으면 false로 두고 받을지 묻는다 (설계 §7.2). 이 값이 없는 예전 설정은 지금처럼 띄운다.
+    /// 처음 실행에 이 PC에 모델이 없으면 false로 두고 받을지 묻는다 (설계 §7.2).
     /// </summary>
-    public bool RunLocal { get; set; } = true;
+    public bool RunLocal { get; set; }
 
     /// <summary>
     /// "이 PC"로 바꾸기 전에 쓰던 원격 서버 (주소·토큰). 원격으로 다시 바꾸거나 "그만 받기"를 하면 코드 없이 이것으로 다시 붙는다
@@ -99,7 +99,7 @@ public sealed class ServerSettings
     /// <summary>2.0, nano 또는 ONNX 변환본 폴더 (fake: 확인용 가짜 모델).</summary>
     public string Model { get; set; } = "2.0";
 
-    /// <summary>로컬 서버가 인코더를 돌릴 곳: auto, webgpu, cpu (예전 값 cuda는 auto로 본다).</summary>
+    /// <summary>로컬 서버가 인코더를 돌릴 곳: auto, webgpu, cpu.</summary>
     public string Device { get; set; } = "auto";
 
     public int? Threads { get; set; }

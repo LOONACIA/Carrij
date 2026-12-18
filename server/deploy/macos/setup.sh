@@ -2,7 +2,7 @@
 # voxt 원격 서버를 GitHub Release에서 받아 Mac에 설치하거나 업데이트한다 (설계 §7.2). 저장소나 .NET이 필요 없다.
 #   curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh
 # 처음이면 서비스를 등록하고 바로 페어링 코드를 보여 준다. 다시 실행하면 새 버전으로 바꾸고 서비스를 다시 띄운다
-# (설정·토큰·페어링한 기기·모델은 그대로). sudo가 필요 없다 (예전 시스템 서비스를 지울 때만 한 번).
+# (설정·페어링한 기기·모델은 그대로). sudo가 필요 없다.
 #   VOXT_DIR      설치 폴더 (기본 ~/voxt-server)
 #   VOXT_RELEASE  받을 곳 (기본 최신 릴리스. 예: https://github.com/LOONACIA/voxt/releases/download/v0.1.0)
 #   VOXT_MODEL    서버가 쓸 모델 (2.0|nano). PC의 voxt가 복사해 준 명령에 들어 있다. 나중에는 PC 설정 창의 모델 칸에서 바꾼다
@@ -36,7 +36,7 @@ LABEL="com.voxt.server"
 [ "$(id -u)" -ne 0 ] || { msg "sudo 없이 일반 사용자로 실행하세요." "Run this as a regular user without sudo." >&2; exit 1; }
 
 FIRST=1
-[ -f "$HOME/Library/LaunchAgents/$LABEL.plist" ] || [ -f "/Library/LaunchDaemons/$LABEL.plist" ] && FIRST=0
+[ -f "$HOME/Library/LaunchAgents/$LABEL.plist" ] && FIRST=0
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT

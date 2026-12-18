@@ -1,7 +1,7 @@
 #!/bin/sh
-# Mac에 voxt 원격 서버를 설치한다: 설정 파일(토큰) 생성, launchd 사용자 서비스(LaunchAgent) 등록.
+# Mac에 voxt 원격 서버를 설치한다: 설정 파일 생성, launchd 사용자 서비스(LaunchAgent) 등록.
 # 이 스크립트는 서버 빌드(voxt-server와 라이브러리) 폴더 안에 있고, 그 자리에서 서비스로 돌린다.
-# 일반 사용자로 실행하고 sudo가 필요 없다 (예전 시스템 서비스가 남아 있으면 그것을 지울 때만 한 번 묻는다).
+# 일반 사용자로 실행하고 sudo가 필요 없다.
 # 다시 실행해도 된다 (설정 파일은 그대로 둠).
 # 시험용으로 다른 서비스를 따로 띄울 때만: VOXT_LABEL(서비스 이름), VOXT_SERVER_ENV(설정 파일)
 set -eu
@@ -9,7 +9,6 @@ set -eu
 
 LABEL="${VOXT_LABEL:-com.voxt.server}"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-OLD_PLIST="/Library/LaunchDaemons/$LABEL.plist"  # 예전 설치(시스템 서비스, sudo 필요)
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CONFIG="${VOXT_SERVER_ENV:-$HOME/.config/voxt/server.env}"
 CONFIG_DIR="$(dirname "$CONFIG")"
@@ -33,7 +32,6 @@ if [ ! -f "$CONFIG" ]; then
   umask 077
   cat > "$CONFIG" <<CONF
 # voxt 원격 서버 설정. 바꾼 뒤: launchctl kickstart -k gui/\$(id -u)/$LABEL
-VOXT_TOKEN=$(openssl rand -hex 24)
 # 처음 쓸 모델. 그 뒤로는 PC의 voxt 설정 창 모델 칸(또는 voxt-server set-model)에서 고른 것이 앞선다
 VOXT_MODEL=2.0
 # 같은 네트워크에 보일 이름. 비우면 컴퓨터 이름
@@ -43,19 +41,11 @@ VOXT_DEVICE=auto
 VOXT_HOST=0.0.0.0
 VOXT_PORT=8765
 CONF
-  msg "   새 토큰을 만들었습니다." "   Created a new token."
 else
   msg "   이미 있어 그대로 둡니다." "   Keeping the existing file."
 fi
 chmod 600 "$CONFIG"
 chmod +x "$HERE/run-server.sh"
-
-# 예전 설치의 시스템 서비스(LaunchDaemon)를 지운다. 같은 포트를 쓰므로 둘이 함께 돌 수 없다
-if [ -f "$OLD_PLIST" ]; then
-  msg "== 예전 시스템 서비스를 지웁니다 (이번 한 번만 sudo): $OLD_PLIST" "== Removing the old system service (sudo required once): $OLD_PLIST"
-  sudo launchctl bootout "system/$LABEL" 2>/dev/null || true
-  sudo rm -f "$OLD_PLIST"
-fi
 
 msg "== 3/3 launchd 서비스 등록: $PLIST" "== 3/3 Registering the launchd service: $PLIST"
 # LaunchAgent: 이 사용자가 로그인해 있는 동안 돈다 (FileVault가 켜진 Mac은 시스템 서비스도 로그인해야 떴다).
@@ -107,10 +97,9 @@ else
   STARTED=0
 fi
 
-. "$CONFIG"
 echo
 if [ "$STARTED" -eq 1 ]; then
-  msg "완료. 상태 확인: . $CONFIG && curl -H \"Authorization: Bearer \$VOXT_TOKEN\" http://127.0.0.1:${VOXT_PORT}/health" "Done. Check the server status: . $CONFIG && curl -H \"Authorization: Bearer \$VOXT_TOKEN\" http://127.0.0.1:$VOXT_PORT/health"
+  msg "완료." "Done."
 else
   msg "등록했습니다. 이 사용자가 Mac에 로그인하면 시작됩니다 (지금은 로그인한 세션이 없음)." "Service registered. It will start when this user logs in to the Mac. There's no active session now."
 fi
