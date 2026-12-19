@@ -9,7 +9,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -20,18 +20,19 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 jobs:
-  release:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: test
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: "10.0.x"
-
-      - name: Test
-        run: dotnet test -c Release
 
       # 태그와 csproj 버전이 다르면 release.ps1이 멈춘다 / release.ps1 stops if the tag and csproj versions differ
       - name: Build release files
@@ -40,12 +41,53 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: ./tools/release.ps1 -Version $env:TAG.TrimStart('v')
 
-      - name: Create draft release
+      - name: Smoke test Windows installer and update
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: ./tools/smoke-release-windows.ps1 -Version $env:TAG.TrimStart('v')
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: out/release/dist/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  macos-smoke:
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: out/release/dist
+      - name: Smoke test macOS server bundle
+        env:
+          TAG: ${{ github.ref_name }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: sh tools/smoke-release-macos.sh "${TAG#v}"
+
+  release:
+    needs: [build, macos-smoke]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: out/release/dist
+
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          $tag = $env:TAG
-          $files = Get-ChildItem out/release/dist -File | ForEach-Object FullName
-          gh release create $tag @files --draft --verify-tag --title "Carrij $($tag.TrimStart('v'))" --generate-notes
+          gh release create "$TAG" out/release/dist/* --draft --verify-tag --title "Carrij ${TAG#v}" --generate-notes
