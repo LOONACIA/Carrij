@@ -1,16 +1,16 @@
 <#
-voxt 릴리스 파일을 만든다 (설계 §7.2). 올리지는 않는다.
+Carrij 릴리스 파일을 만든다 (설계 §7.2). 올리지는 않는다.
 
-  pwsh tools/release.ps1                 # 버전은 app/Voxt.WinApp/Voxt.WinApp.csproj의 <Version>
+  pwsh tools/release.ps1                 # 버전은 app/Carrij.WinApp/Carrij.WinApp.csproj의 <Version>
   pwsh tools/release.ps1 -Version 0.2.0  # 앱·서버 csproj의 <Version>도 이 값으로 맞춰 두고 부른다
 
 out/release/dist에 만든다:
-  voxt-app-win-Setup.exe                 Windows 설치 파일 (관리자 권한 없이 %LOCALAPPDATA%\voxt-app에 설치, 시작 메뉴, 제거)
-  voxt-app-win-Portable.zip              설치 없이 풀어 쓰는 묶음
-  voxt-app-<버전>-full.nupkg, releases.win.json, RELEASES   앱이 새 버전을 확인·받는 데 쓴다 (함께 올린다)
-  voxt-server-macos-arm64.tar.gz(.sha256), voxt-server-setup.sh   Mac 원격 서버와 한 줄 설치 스크립트
+  carrij-app-win-Setup.exe                 Windows 설치 파일 (관리자 권한 없이 %LOCALAPPDATA%\carrij-app에 설치, 시작 메뉴, 제거)
+  carrij-app-win-Portable.zip              설치 없이 풀어 쓰는 묶음
+  carrij-app-<버전>-full.nupkg, releases.win.json, RELEASES   앱이 새 버전을 확인·받는 데 쓴다 (함께 올린다)
+  carrij-server-macos-arm64.tar.gz(.sha256), carrij-server-setup.sh   Mac 원격 서버와 한 줄 설치 스크립트
 
-올리기 (GitHub Release, 태그 v<버전>): gh release create v<버전> out/release/dist/* --title "voxt <버전>" --notes-file <노트>
+올리기 (GitHub Release, 태그 v<버전>): gh release create v<버전> out/release/dist/* --title "Carrij <버전>" --notes-file <노트>
 #>
 param([string]$Version)
 
@@ -21,8 +21,8 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 function Get-CsprojVersion([string]$path) { ([xml](Get-Content $path -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
-$appVersion = Get-CsprojVersion 'app/Voxt.WinApp/Voxt.WinApp.csproj'
-$serverVersion = Get-CsprojVersion 'server/Voxt.Server/Voxt.Server.csproj'
+$appVersion = Get-CsprojVersion 'app/Carrij.WinApp/Carrij.WinApp.csproj'
+$serverVersion = Get-CsprojVersion 'server/Carrij.Server/Carrij.Server.csproj'
 if (-not $Version) { $Version = $appVersion }
 if ($appVersion -ne $Version -or $serverVersion -ne $Version) {
     throw "버전이 맞지 않습니다: 앱 $appVersion, 서버 $serverVersion, 릴리스 $Version. 두 csproj의 <Version>을 먼저 맞추세요"
@@ -42,11 +42,11 @@ function Invoke-Checked([string]$what, [scriptblock]$block) {
 }
 
 # 1. Windows: 앱과 서버를 따로 publish해서 앱 옆 server\에 둔다 (빌드와 같은 배치, app/BundleServer.targets)
-Invoke-Checked '앱 publish (win-x64)' { dotnet publish app/Voxt.WinApp -c Release -r win-x64 --self-contained -p:VoxtSkipServer=true -o $win -nologo -v quiet }
-Invoke-Checked '서버 publish (win-x64)' { dotnet publish server/Voxt.Server -c Release -r win-x64 --self-contained -o (Join-Path $win 'server') -nologo -v quiet }
+Invoke-Checked '앱 publish (win-x64)' { dotnet publish app/Carrij.WinApp -c Release -r win-x64 --self-contained -p:CarrijSkipServer=true -o $win -nologo -v quiet }
+Invoke-Checked '서버 publish (win-x64)' { dotnet publish server/Carrij.Server -c Release -r win-x64 --self-contained -o (Join-Path $win 'server') -nologo -v quiet }
 
-# 2. Mac 서버 (launchd 스크립트 포함, Voxt.Server.csproj)
-Invoke-Checked '서버 publish (osx-arm64)' { dotnet publish server/Voxt.Server -c Release -r osx-arm64 --self-contained -o $mac -nologo -v quiet }
+# 2. Mac 서버 (launchd 스크립트 포함, Carrij.Server.csproj)
+Invoke-Checked '서버 publish (osx-arm64)' { dotnet publish server/Carrij.Server -c Release -r osx-arm64 --self-contained -o $mac -nologo -v quiet }
 
 # 개발용 파일은 뺀다: 링크용 .lib(ONNX Runtime 패키지가 넣는다, 수십 MB)와 디버그 기호 .pdb
 Get-ChildItem $win, $mac -Recurse -File -Include *.lib, *.pdb | Remove-Item
@@ -65,9 +65,9 @@ Copy-Item $ortNotices (Join-Path $mac 'ThirdPartyNotices-onnxruntime.txt')
 
 # 4. 들어 있어야 할 파일
 $required = @{
-    $win = 'voxt.exe', 'Velopack.dll', 'Fonts/OFL-CourierPrime.txt', 'Fonts/OFL-MaruBuri.txt', 'Icons/LICENSE-FluentSystemIcons.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
-        'server/voxt-server.exe', 'server/onnxruntime.dll', 'server/ThirdPartyNotices-onnxruntime.txt'
-    $mac = 'voxt-server', 'libonnxruntime.dylib', 'install.sh', 'messages.sh', 'pair.sh', 'run-server.sh', 'uninstall.sh', 'LICENSE',
+    $win = 'carrij.exe', 'Velopack.dll', 'Fonts/OFL-CourierPrime.txt', 'Fonts/OFL-MaruBuri.txt', 'Icons/LICENSE-FluentSystemIcons.txt', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
+        'server/carrij-server.exe', 'server/onnxruntime.dll', 'server/ThirdPartyNotices-onnxruntime.txt'
+    $mac = 'carrij-server', 'libonnxruntime.dylib', 'install.sh', 'messages.sh', 'pair.sh', 'run-server.sh', 'uninstall.sh', 'LICENSE',
         'THIRD-PARTY-NOTICES.md', 'ThirdPartyNotices-onnxruntime.txt'
 }
 foreach ($dir in $required.Keys) {
@@ -77,22 +77,22 @@ foreach ($dir in $required.Keys) {
 foreach ($bad in 'build.sh', 'setup.sh') {
     if (Test-Path (Join-Path $mac $bad)) { throw "Mac 묶음에 $bad가 들어가면 안 됩니다" }
 }
-$serverReported = & (Join-Path $win 'server/voxt-server.exe') --version
+$serverReported = & (Join-Path $win 'server/carrij-server.exe') --version
 if ($serverReported -notmatch [regex]::Escape($Version)) { throw "서버 --version이 $Version이 아닙니다: $serverReported" }
 
 # 5. Windows 설치 파일 (Velopack). 시작 메뉴에만 바로 가기 (트레이 앱이라 바탕 화면은 두지 않는다).
-#    packId가 설치 폴더 이름이고 제거하면 그 폴더를 통째로 지운다: 설정·모델이 있는 %LOCALAPPDATA%\voxt와 겹치지 않게 voxt-app.
+#    packId가 설치 폴더 이름이고 제거하면 그 폴더를 통째로 지운다: 설정·모델이 있는 %LOCALAPPDATA%\carrij와 겹치지 않게 carrij-app.
 #    한번 배포하면 바꾸지 않는다 (바꾸면 업데이트가 끊긴다)
 Invoke-Checked 'Windows 설치 파일 (vpk pack)' {
     dotnet tool restore | Out-Null
-    dotnet vpk pack --packId voxt-app --packVersion $Version --packDir $win --mainExe voxt.exe --packTitle voxt --packAuthors LOONACIA `
-        --icon app/Voxt.WinApp/voxt.ico --shortcuts StartMenuRoot --outputDir $dist --yes
+    dotnet vpk pack --packId carrij-app --packVersion $Version --packDir $win --mainExe carrij.exe --packTitle Carrij --packAuthors LOONACIA `
+        --icon app/Carrij.WinApp/carrij.ico --shortcuts StartMenuRoot --outputDir $dist --yes
 }
 
 # 6. Mac 묶음과 한 줄 설치 스크립트. 실행 파일에 실행 권한(755)을 붙여 묶는다 (Windows의 tar로는 권한을 정할 수 없다)
-$tarName = 'voxt-server-macos-arm64.tar.gz'
+$tarName = 'carrij-server-macos-arm64.tar.gz'
 Write-Host '== Mac 묶음 (tar.gz)'
-$executables = 'voxt-server', 'createdump'
+$executables = 'carrij-server', 'createdump'
 $tarFile = [IO.File]::Create((Join-Path $dist $tarName))
 $gzip = [IO.Compression.GZipStream]::new($tarFile, [IO.Compression.CompressionLevel]::Optimal)
 $tar = [Formats.Tar.TarWriter]::new($gzip, [Formats.Tar.TarEntryFormat]::Pax, $false)
@@ -116,8 +116,8 @@ $hash = (Get-FileHash (Join-Path $dist $tarName) -Algorithm SHA256).Hash.ToLower
 [IO.File]::WriteAllText((Join-Path $dist "$tarName.sha256"), "$hash  $tarName`n")
 # 줄 끝은 LF로 (sh가 CR을 명령의 일부로 읽는다)
 $setup = (Get-Content server/deploy/macos/setup.sh -Raw).Replace("`r`n", "`n")
-[IO.File]::WriteAllText((Join-Path $dist 'voxt-server-setup.sh'), $setup)
+[IO.File]::WriteAllText((Join-Path $dist 'carrij-server-setup.sh'), $setup)
 
 Write-Host ''
-Write-Host "voxt $Version 릴리스 파일: $dist"
+Write-Host "Carrij $Version 릴리스 파일: $dist"
 Get-ChildItem $dist | ForEach-Object { '  {0,-45} {1,8:N1} MB' -f $_.Name, ($_.Length / 1MB) } | Write-Host

@@ -1,0 +1,51 @@
+namespace Carrij;
+
+public sealed partial class EnglishText
+{
+    public override string StopOrCancel(string? key) => $"{key} to finish · Esc to cancel";
+    public override string Canceled => "Canceled";
+    public override string Working => "Transcribing";
+    public override string WaitToRetry => "Try again when it's done";
+    public override string ChooseFirst => "Choose where to transcribe";
+    public override string ChooseInSettings => $"Select {Device} or a remote server in Carrij Settings";
+    public override string ServerError => "Server error";
+    public override string CannotRecord => "Can't record";
+    public override string RecordingDefault => "Recording with the default microphone";
+    public override string Recording => "Recording";
+    public override string TimeLeft(string? clock, double seconds) => $"{clock} · {seconds:0}s left";
+    public override string StopRecording(string? clock, string? key) => $"{clock} · {key} to finish";
+    public override string Interrupted => "Recording interrupted";
+    public override string StopFailed => "Couldn't finish recording";
+    public override string TooShort => "Too short to keep";
+    public override string Transcribing => "Transcribing";
+    public override string ServerNotReady => "Server not ready";
+    public override string TryLater => "Try speaking again in a moment";
+    public override string TimedOut => "Transcription timed out";
+    public override string TranscriptionFailed => "Transcription failed";
+    public override string PairAgain => $"{ThisDevice} was unpaired · Pair again in Carrij Settings";
+    public override string TryAgain(string? error) => $"{error} · Try speaking again";
+    public override string NoSpeech => "No speech detected";
+    public override string Error => "Error";
+    public override string DictationLocked => "Can't change this during dictation";
+    public override string ModelChangeFailed => "Couldn't switch models";
+    public override string Switching => "Switching models";
+    public override string SwitchingDevice => "Switching device";
+    public override string NotRemote => "Not connected to a remote server.";
+    public override string ModelInUse => "Switch to another model before deleting this one.";
+    public override string RemoteConnected => "Connected to remote server";
+    public override string TranscribeOn(string? name) => $"Transcribing on {name}.";
+    public override string LanguageChanged(string? language) => $"Language: {language}";
+    public override string ModeChanged(string? mode) => $"Dictation mode: {mode}";
+    public override string MicChanged(string? name) => $"Microphone: {name}";
+    public override string RecordingLocked => "Can't change this while recording.";
+    public override string AppReady => "Carrij is ready";
+    public override string HoldToTalk(string? key, string? model) => $"Hold {key} to speak · {model}";
+    public override string SleepCancel => "Recording canceled on sleep or lock";
+    public override string ShareChangeFailed => "Couldn't change sharing";
+    public override string ReadyStatus(string? model) => $"Ready · {model}";
+    public override string ReadyTip(string? model) => $"Ready ({model})";
+    public override string Auto => "Auto";
+    public override string Korean => "Korean";
+    public override string Clean => "Clean";
+    public override string Verbatim => "Verbatim";
+}

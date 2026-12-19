@@ -1,0 +1,117 @@
+namespace Carrij.Input;
+
+/// <summary>Mac 키보드 훅은 이 표로 Carbon 키 코드를 Carrij 키 코드로 바꿔 상태 머신에 넘긴다.</summary>
+public static class MacKeyCodes
+{
+    // macOS 27.3 SDK의 HIToolbox/Events.h → Hotkey의 Windows 가상 키 코드.
+    // 표에 없는 키는 null이다. 훅은 이를 “다른 키”로 다뤄야 하며, 처리 방식은 Mac 앱을 만들 때 정한다.
+    public static int? ToCarrij(int macKeyCode) => macKeyCode switch
+    {
+        0x00 => 0x41, // kVK_ANSI_A → A
+        0x01 => 0x53, // kVK_ANSI_S → S
+        0x02 => 0x44, // kVK_ANSI_D → D
+        0x03 => 0x46, // kVK_ANSI_F → F
+        0x04 => 0x48, // kVK_ANSI_H → H
+        0x05 => 0x47, // kVK_ANSI_G → G
+        0x06 => 0x5A, // kVK_ANSI_Z → Z
+        0x07 => 0x58, // kVK_ANSI_X → X
+        0x08 => 0x43, // kVK_ANSI_C → C
+        0x09 => 0x56, // kVK_ANSI_V → V
+        0x0B => 0x42, // kVK_ANSI_B → B
+        0x0C => 0x51, // kVK_ANSI_Q → Q
+        0x0D => 0x57, // kVK_ANSI_W → W
+        0x0E => 0x45, // kVK_ANSI_E → E
+        0x0F => 0x52, // kVK_ANSI_R → R
+        0x10 => 0x59, // kVK_ANSI_Y → Y
+        0x11 => 0x54, // kVK_ANSI_T → T
+        0x12 => 0x31, // kVK_ANSI_1 → 1
+        0x13 => 0x32, // kVK_ANSI_2 → 2
+        0x14 => 0x33, // kVK_ANSI_3 → 3
+        0x15 => 0x34, // kVK_ANSI_4 → 4
+        0x16 => 0x36, // kVK_ANSI_6 → 6
+        0x17 => 0x35, // kVK_ANSI_5 → 5
+        0x18 => 0xBB, // kVK_ANSI_Equal → Equals
+        0x19 => 0x39, // kVK_ANSI_9 → 9
+        0x1A => 0x37, // kVK_ANSI_7 → 7
+        0x1B => 0xBD, // kVK_ANSI_Minus → Minus
+        0x1C => 0x38, // kVK_ANSI_8 → 8
+        0x1D => 0x30, // kVK_ANSI_0 → 0
+        0x1E => 0xDD, // kVK_ANSI_RightBracket → RBracket
+        0x1F => 0x4F, // kVK_ANSI_O → O
+        0x20 => 0x55, // kVK_ANSI_U → U
+        0x21 => 0xDB, // kVK_ANSI_LeftBracket → LBracket
+        0x22 => 0x49, // kVK_ANSI_I → I
+        0x23 => 0x50, // kVK_ANSI_P → P
+        0x24 => 0x0D, // kVK_Return → Enter
+        0x25 => 0x4C, // kVK_ANSI_L → L
+        0x26 => 0x4A, // kVK_ANSI_J → J
+        0x27 => 0xDE, // kVK_ANSI_Quote → Quote
+        0x28 => 0x4B, // kVK_ANSI_K → K
+        0x29 => 0xBA, // kVK_ANSI_Semicolon → Semicolon
+        0x2A => 0xDC, // kVK_ANSI_Backslash → Backslash
+        0x2B => 0xBC, // kVK_ANSI_Comma → Comma
+        0x2C => 0xBF, // kVK_ANSI_Slash → Slash
+        0x2D => 0x4E, // kVK_ANSI_N → N
+        0x2E => 0x4D, // kVK_ANSI_M → M
+        0x2F => 0xBE, // kVK_ANSI_Period → Period
+        0x30 => 0x09, // kVK_Tab → Tab
+        0x31 => 0x20, // kVK_Space → Space
+        0x32 => 0xC0, // kVK_ANSI_Grave → Backtick
+        0x33 => 0x08, // kVK_Delete → Backspace
+        0x35 => 0x1B, // kVK_Escape → Esc
+        0x36 => 0x5C, // kVK_RightCommand → RWin
+        0x37 => 0x5B, // kVK_Command → LWin
+        0x38 => 0xA0, // kVK_Shift → LShift
+        0x39 => 0x14, // kVK_CapsLock → CapsLock
+        0x3A => 0xA4, // kVK_Option → LAlt
+        0x3B => 0xA2, // kVK_Control → LCtrl
+        0x3C => 0xA1, // kVK_RightShift → RShift
+        0x3D => 0xA5, // kVK_RightOption → RAlt
+        0x3E => 0xA3, // kVK_RightControl → RCtrl
+        0x40 => 0x80, // kVK_F17 → F17
+        0x41 => 0x6E, // kVK_ANSI_KeypadDecimal → NumDecimal
+        0x43 => 0x6A, // kVK_ANSI_KeypadMultiply → NumMultiply
+        0x45 => 0x6B, // kVK_ANSI_KeypadPlus → NumPlus
+        0x4B => 0x6F, // kVK_ANSI_KeypadDivide → NumDivide
+        0x4E => 0x6D, // kVK_ANSI_KeypadMinus → NumMinus
+        0x4F => 0x81, // kVK_F18 → F18
+        0x50 => 0x82, // kVK_F19 → F19
+        0x52 => 0x60, // kVK_ANSI_Keypad0 → Num0
+        0x53 => 0x61, // kVK_ANSI_Keypad1 → Num1
+        0x54 => 0x62, // kVK_ANSI_Keypad2 → Num2
+        0x55 => 0x63, // kVK_ANSI_Keypad3 → Num3
+        0x56 => 0x64, // kVK_ANSI_Keypad4 → Num4
+        0x57 => 0x65, // kVK_ANSI_Keypad5 → Num5
+        0x58 => 0x66, // kVK_ANSI_Keypad6 → Num6
+        0x59 => 0x67, // kVK_ANSI_Keypad7 → Num7
+        0x5A => 0x83, // kVK_F20 → F20
+        0x5B => 0x68, // kVK_ANSI_Keypad8 → Num8
+        0x5C => 0x69, // kVK_ANSI_Keypad9 → Num9
+        0x60 => 0x74, // kVK_F5 → F5
+        0x61 => 0x75, // kVK_F6 → F6
+        0x62 => 0x76, // kVK_F7 → F7
+        0x63 => 0x72, // kVK_F3 → F3
+        0x64 => 0x77, // kVK_F8 → F8
+        0x65 => 0x78, // kVK_F9 → F9
+        0x67 => 0x7A, // kVK_F11 → F11
+        0x69 => 0x7C, // kVK_F13 → F13
+        0x6A => 0x7F, // kVK_F16 → F16
+        0x6B => 0x7D, // kVK_F14 → F14
+        0x6D => 0x79, // kVK_F10 → F10
+        0x6F => 0x7B, // kVK_F12 → F12
+        0x71 => 0x7E, // kVK_F15 → F15
+        0x73 => 0x24, // kVK_Home → Home
+        0x74 => 0x21, // kVK_PageUp → PageUp
+        0x75 => 0x2E, // kVK_ForwardDelete → Delete
+        0x76 => 0x73, // kVK_F4 → F4
+        0x77 => 0x23, // kVK_End → End
+        0x78 => 0x71, // kVK_F2 → F2
+        0x79 => 0x22, // kVK_PageDown → PageDown
+        0x7A => 0x70, // kVK_F1 → F1
+        0x7B => 0x25, // kVK_LeftArrow → Left
+        0x7C => 0x27, // kVK_RightArrow → Right
+        0x7D => 0x28, // kVK_DownArrow → Down
+        0x7E => 0x26, // kVK_UpArrow → Up
+        _ => null,
+    };
+}

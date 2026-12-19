@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows 앱: Avalonia 공용 화면(Carrij.Ui)과 Windows 구현(Carrij.Windows)을 조립한다 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Carrij.WinApp</RootNamespace>
+    <AssemblyName>carrij</AssemblyName>
+    <Version>0.2.0</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>carrij.ico</ApplicationIcon>
+    <StartupObject>Carrij.WinApp.Program</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="10.0.16" />
+    <ProjectReference Include="..\Carrij.Ui\Carrij.Ui.csproj" />
+    <ProjectReference Include="..\Carrij.Windows\Carrij.Windows.csproj" />
+    <!-- 트레이·창 아이콘 -->
+    <None Include="carrij.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="..\BundleServer.targets" />
+</Project>

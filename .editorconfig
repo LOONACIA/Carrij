@@ -17,6 +17,6 @@ indent_size = 2
 trim_trailing_whitespace = false
 
 # 글꼴 라이선스 원문은 받은 그대로 둔다
-[app/Voxt/Fonts/OFL-*.txt]
+[app/Carrij.Ui/Fonts/OFL-*.txt]
 insert_final_newline = unset
 trim_trailing_whitespace = unset

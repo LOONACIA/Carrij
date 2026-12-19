@@ -1,5 +1,5 @@
 name: 버그 신고 / Bug report
-description: voxt가 예상대로 동작하지 않을 때 / Something in voxt doesn't work as expected
+description: Carrij가 예상대로 동작하지 않을 때 / Something in Carrij doesn't work as expected
 labels: [bug]
 body:
   - type: markdown
@@ -30,7 +30,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: voxt 버전 / voxt version
+      label: Carrij 버전 / Carrij version
       description: 설정 창 → 고급 → 버전 / Settings → Advanced → Version
       placeholder: "0.2.0"
     validations:
@@ -52,7 +52,7 @@ body:
     id: os
     attributes:
       label: 운영체제 / Operating system
-      description: voxt를 쓰는 PC의 Windows 버전, 원격 서버면 서버의 운영체제도 / Windows version of the PC running voxt, plus the server's OS if you use a remote server
+      description: Carrij를 쓰는 PC의 Windows 버전, 원격 서버면 서버의 운영체제도 / Windows version of the PC running Carrij, plus the server's OS if you use a remote server
       placeholder: "Windows 11 24H2, macOS 15.2 (Mac mini M4)"
     validations:
       required: true
@@ -64,8 +64,8 @@ body:
       description: |
         문제가 생긴 때 앞뒤의 줄을 붙여 주세요. 기기 토큰은 가려져 있지만, 붙이기 전에 한 번 확인하세요.
         Paste the lines around when the problem happened. Device tokens are masked, but check before posting.
-        - voxt 앱 / voxt app: `%LOCALAPPDATA%\voxt\logs\` (설정 창 → 고급 → 로그 폴더 / Settings → Advanced → Log folder)
-        - Mac 서버 / Mac server: `~/Library/Logs/voxt-server.log`
+        - Carrij 앱 / Carrij app: `%LOCALAPPDATA%\carrij\logs\` (설정 창 → 고급 → 로그 폴더 / Settings → Advanced → Log folder)
+        - Mac 서버 / Mac server: `~/Library/Logs/carrij-server.log`
       render: text
     validations:
       required: false

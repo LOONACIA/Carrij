@@ -4,7 +4,7 @@
     <IsTestProject>false</IsTestProject>
   </PropertyGroup>
   <Target Name="Build">
-    <Message Importance="high" Text="$(MSBuildProjectName): $(VoxtPlatform) 전용이라 건너뜀 (함께 빌드하려면 -p:VoxtAllPlatforms=true)" />
+    <Message Importance="high" Text="$(MSBuildProjectName): $(CarrijPlatform) 전용이라 건너뜀 (함께 빌드하려면 -p:CarrijAllPlatforms=true)" />
   </Target>
   <Target Name="VSTest" />
 </Project>

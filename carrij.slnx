@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/app/">
+    <Project Path="app/Carrij.Core/Carrij.Core.csproj" />
+    <Project Path="app/Carrij.Presentation/Carrij.Presentation.csproj" />
+    <Project Path="app/Carrij.Ui/Carrij.Ui.csproj" />
+    <Project Path="app/Carrij.Mac/Carrij.Mac.csproj" />
+    <Project Path="app/Carrij.MacApp/Carrij.MacApp.csproj" />
+    <Project Path="app/Carrij.Windows/Carrij.Windows.csproj" />
+    <Project Path="app/Carrij.WinApp/Carrij.WinApp.csproj" />
+  </Folder>
+  <Folder Name="/server/">
+    <Project Path="server/Carrij.Server/Carrij.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Carrij.Core.Tests/Carrij.Core.Tests.csproj" />
+    <Project Path="tests/Carrij.Mac.Tests/Carrij.Mac.Tests.csproj" />
+    <Project Path="tests/Carrij.Server.Tests/Carrij.Server.Tests.csproj" />
+    <Project Path="tests/Carrij.Windows.Tests/Carrij.Windows.Tests.csproj" />
+  </Folder>
+</Solution>

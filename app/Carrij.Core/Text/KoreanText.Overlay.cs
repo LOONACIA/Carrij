@@ -1,0 +1,51 @@
+namespace Carrij;
+
+public sealed partial class KoreanText
+{
+    public override string StopOrCancel(string? key) => $"{key}로 끝내기 · Esc 취소";
+    public override string Canceled => "취소됨";
+    public override string Working => "받아쓰는 중입니다";
+    public override string WaitToRetry => "끝나면 다시 눌러 주세요";
+    public override string ChooseFirst => "받아쓸 곳을 아직 고르지 않았습니다";
+    public override string ChooseInSettings => $"설정 창에서 {ThisDevice} 또는 원격 서버를 고르세요";
+    public override string ServerError => "서버 오류";
+    public override string CannotRecord => "녹음할 수 없음";
+    public override string RecordingDefault => "기본 마이크로 녹음 중";
+    public override string Recording => "녹음 중";
+    public override string TimeLeft(string? clock, double seconds) => $"{clock} · {seconds:0}초 남음";
+    public override string StopRecording(string? clock, string? key) => $"{clock} · {key}로 끝내기";
+    public override string Interrupted => "녹음이 중단됨";
+    public override string StopFailed => "녹음을 마치지 못함";
+    public override string TooShort => "너무 짧아서 버림";
+    public override string Transcribing => "받아쓰는 중";
+    public override string ServerNotReady => "서버가 준비되지 않음";
+    public override string TryLater => "잠시 뒤 다시 말해 주세요";
+    public override string TimedOut => "받아쓰기 시간 초과";
+    public override string TranscriptionFailed => "받아쓰기 실패";
+    public override string PairAgain => $"{ThisDevice}의 연결이 해제됐습니다 · 설정 창에서 다시 페어링해 주세요";
+    public override string TryAgain(string? error) => $"{error} · 다시 말해 주세요";
+    public override string NoSpeech => "인식된 말이 없음";
+    public override string Error => "오류";
+    public override string DictationLocked => "받아쓰는 중에는 바꿀 수 없음";
+    public override string ModelChangeFailed => "모델을 바꾸지 못함";
+    public override string Switching => "모델 바꾸는 중";
+    public override string SwitchingDevice => "실행 장치 바꾸는 중";
+    public override string NotRemote => "원격 서버에 연결돼 있지 않습니다.";
+    public override string ModelInUse => "지금 쓰는 모델은 지울 수 없습니다. 다른 모델로 바꾼 뒤 지우세요.";
+    public override string RemoteConnected => "원격 서버에 연결했습니다";
+    public override string TranscribeOn(string? name) => $"{name}에서 받아씁니다.";
+    public override string LanguageChanged(string? language) => $"언어: {language}";
+    public override string ModeChanged(string? mode) => $"받아쓰기 방식: {mode}";
+    public override string MicChanged(string? name) => $"마이크: {name}";
+    public override string RecordingLocked => "녹음 중에는 바꿀 수 없습니다.";
+    public override string AppReady => "Carrij 준비됨";
+    public override string HoldToTalk(string? key, string? model) => $"{key} 누른 채 말하기 · {model}";
+    public override string SleepCancel => "절전·잠금으로 녹음 취소";
+    public override string ShareChangeFailed => "공유를 바꾸지 못함";
+    public override string ReadyStatus(string? model) => $"준비됨 · {model}";
+    public override string ReadyTip(string? model) => $"준비됨 ({model})";
+    public override string Auto => "자동";
+    public override string Korean => "한국어";
+    public override string Clean => "정리";
+    public override string Verbatim => "그대로";
+}

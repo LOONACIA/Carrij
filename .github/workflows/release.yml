@@ -48,4 +48,4 @@ jobs:
         run: |
           $tag = $env:TAG
           $files = Get-ChildItem out/release/dist -File | ForEach-Object FullName
-          gh release create $tag @files --draft --verify-tag --title "voxt $($tag.TrimStart('v'))" --generate-notes
+          gh release create $tag @files --draft --verify-tag --title "Carrij $($tag.TrimStart('v'))" --generate-notes

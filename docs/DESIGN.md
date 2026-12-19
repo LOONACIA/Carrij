@@ -1,4 +1,4 @@
-# voxt 설계안
+# Carrij 설계안
 
 > 작성일: 2026-12-09 · 결정과 그 이유: `docs/DECISIONS.md`
 > 상태: 핵심 흐름·편의 기능·설정 창·원격 서버(Mac, 페어링) 구현 완료, 추론 서버는 C#(ONNX Runtime, §4.1), LLM 정리 보류(§4.3). 배포 파일(§7.2: Windows 설치 파일, Mac 서버 한 줄 설치) 구현 완료, 첫 릴리스 전
@@ -23,8 +23,8 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 모델은 처음 받기 전에 사용자가 고른다 (이 PC: "어디서 받아쓸까요?", 원격 서버: 설치 명령과 설정 창의 모델 칸). 추천만 한다: 서버의 `auto`가 GPU를 쓸 컴퓨터(Mac, Vulkan 로더가 있는 x64 Windows)거나 CPU 코어가 8개 이상이면 2.0, 아니면 nano.
 | 원격 서버 | macOS, 모니터 없이 상시 가동 | Apple Silicon Mac | `cohere-transcribe-2.0` (2B) | 인코더 GPU(WebGPU) + 디코더 CPU (§4.1) |
 
-**원격 모드**: 음성 인식 엔진은 원격 서버(Mac)에서 상시 실행하고, 데스크톱과 노트북의 voxt는 녹음한 WAV를 서버로 보내 텍스트를 받아 붙여넣는다.
-- 로컬 모드(voxt가 서버를 자식 프로세스로 실행)도 있다. `settings.json`의 `server.url`이 있으면 원격, 없으면 로컬
+**원격 모드**: 음성 인식 엔진은 원격 서버(Mac)에서 상시 실행하고, 데스크톱과 노트북의 Carrij는 녹음한 WAV를 서버로 보내 텍스트를 받아 붙여넣는다.
+- 로컬 모드(Carrij가 서버를 자식 프로세스로 실행)도 있다. `settings.json`의 `server.url`이 있으면 원격, 없으면 로컬
 - Windows PC도 원격 서버가 될 수 있다: 로컬 모드의 앱이 "같은 네트워크에 공유"로 자기 서버를 다른 PC에 나눠 준다 (§6.7). Windows용 서버 설치 묶음은 따로 없다
 - 원격 서버가 꺼져 있을 때 로컬로 자동 전환하지 않는다 (설정 창에서 "이 PC"로 바꾼다)
 
@@ -41,8 +41,8 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - 스트리밍 미지원: 녹음 종료 후 한 번에 변환
 - 커스텀 어휘·프롬프트 미지원 (language, transcript_mode만 제어 가능)
 - 4초 미만 클립은 자동 감지 대신 언어 지정 권장 (모델 카드)
-- 긴 오디오는 조용한 지점에서 나눠 받아쓴다 (공식 구현은 transformers. voxt 서버는 같은 방식을 직접 구현, §4.1)
-- 2.0은 2026-12-07 공개. voxt는 onnx-community의 ONNX 변환본을 쓴다 (§4.1)
+- 긴 오디오는 조용한 지점에서 나눠 받아쓴다 (공식 구현은 transformers. Carrij 서버는 같은 방식을 직접 구현, §4.1)
+- 2.0은 2026-12-07 공개. Carrij는 onnx-community의 ONNX 변환본을 쓴다 (§4.1)
 - 라이선스: Apache 2.0
 - 출처: https://docs.cohere.com/docs/transcribe , https://huggingface.co/CohereLabs/cohere-transcribe-2.0 , https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
 
@@ -62,15 +62,15 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 ### 4.1 추론 서버
 
-`server/Voxt.Server` (C#, ASP.NET Core Kestrel, ONNX Runtime). 측정과 이유는 `docs/DECISIONS.md` "모델과 추론 서버".
-- 로컬 모드는 `127.0.0.1`에만 바인딩. 앱을 빌드하면 출력 폴더의 `server\voxt-server.exe`로 함께 빌드되고, 앱이 그것을 띄운다 (설정 `server.directory`로 다른 폴더를 줄 수 있음)
-- **포트와 신원 확인**: OS가 고른 빈 포트(port 0)에 바인딩하고, 정해진 형식의 첫 줄(예: `VOXT_LISTENING port=12345`)을 stdout에 출력해 UI에 포트를 알린다. 포트는 모델 로딩 전에 연다. UI는 실행마다 무작위 토큰을 환경 변수로 넘기고, 서버는 모든 요청에서 `Authorization: Bearer <토큰>`을 확인한다. 이전 실행의 서버를 새 서버로 오인하지 않게 하기 위함. 로그는 stderr(`시각 수준 voxt: 메시지`)
+`server/Carrij.Server` (C#, ASP.NET Core Kestrel, ONNX Runtime). 측정과 이유는 `docs/DECISIONS.md` "모델과 추론 서버".
+- 로컬 모드는 `127.0.0.1`에만 바인딩. 앱을 빌드하면 출력 폴더의 `server\carrij-server.exe`로 함께 빌드되고, 앱이 그것을 띄운다 (설정 `server.directory`로 다른 폴더를 줄 수 있음)
+- **포트와 신원 확인**: OS가 고른 빈 포트(port 0)에 바인딩하고, 정해진 형식의 첫 줄(예: `CARRIJ_LISTENING port=12345`)을 stdout에 출력해 UI에 포트를 알린다. 포트는 모델 로딩 전에 연다. UI는 실행마다 무작위 토큰을 환경 변수로 넘기고, 서버는 모든 요청에서 `Authorization: Bearer <토큰>`을 확인한다. 이전 실행의 서버를 새 서버로 오인하지 않게 하기 위함. 로그는 stderr(`시각 수준 carrij: 메시지`)
 - **엔드포인트**
   - `POST /v1/audio/transcriptions`: OpenAI 호환 multipart (`file`, `model`), 확장 필드 `language`(`auto`|`ko`|...), `transcript_mode`(`clean`|`verbatim`). 오디오는 WAV(PCM·float, 다채널은 평균, 16kHz가 아니면 Hann 창 sinc로 다시 표본화)
   - `GET /health`: 상태(`loading`/`ready`/`error`), 모델, 장치(`webgpu`/`cpu`), 모델을 받는 중이면 진행(§6.7)
 - **오디오는 메모리에서만 처리**: 요청 크기를 파싱 전에 제한(16MB, 5분 16kHz mono PCM16 WAV는 약 9.6MB)하고 오디오 길이도 10분까지(표본화율이 낮으면 작은 파일도 길어지므로), multipart가 디스크 임시 파일로 넘어가는 기준 크기를 이보다 크게 올린다. 텍스트도 디스크에 저장하지 않음
 - 모델은 시작 시 로딩해 상주 (유휴 언로드 없음). 모델 전환 시 UI가 서버 프로세스를 재시작. 첫 추론이 느려서 로딩 끝에 무음 1초로 한 번 돌린다
-- **모델**: `onnx-community/cohere-transcribe-2.0-ONNX`(nano는 `-nano-ONNX`)를 첫 실행 때 받는다. 리비전을 고정하고 파일마다 크기와 SHA-256(LFS)·git blob SHA-1(tokenizer.json)을 확인한다. 받는 중에는 `.part`로 두고 다 받은 뒤 이름을 바꾸며, 끊기면 이어 받는다(`Range`): 네트워크 오류는 그칠 때까지 다시 시도하고(간격 최대 1분), 60초 동안 아무것도 오지 않으면 끊긴 것으로 본다. 꺼졌다 켜져도 `.part`에서 이어 받는다. 위치: Windows `%LOCALAPPDATA%\voxt\models`, Mac·Linux `~/.cache/voxt/models`. 필요한 파일만 받는다 (인코더 q4f16(WebGPU) 또는 q4(CPU), 디코더 q4, tokenizer.json. 2.0 GPU 약 1.7GB, CPU 약 2.3GB). GPU로 불러오지 못해 CPU로 내려가면 그때 q4 인코더를 더 받는다. GPU로 첫 추론까지 성공하면 받아 둔 q4 인코더(`.part`, `.a4.onnx` 포함)를 지운다. 반대로 CPU일 때 q4f16은 지우지 않는다
+- **모델**: `onnx-community/cohere-transcribe-2.0-ONNX`(nano는 `-nano-ONNX`)를 첫 실행 때 받는다. 리비전을 고정하고 파일마다 크기와 SHA-256(LFS)·git blob SHA-1(tokenizer.json)을 확인한다. 받는 중에는 `.part`로 두고 다 받은 뒤 이름을 바꾸며, 끊기면 이어 받는다(`Range`): 네트워크 오류는 그칠 때까지 다시 시도하고(간격 최대 1분), 60초 동안 아무것도 오지 않으면 끊긴 것으로 본다. 꺼졌다 켜져도 `.part`에서 이어 받는다. 위치: Windows `%LOCALAPPDATA%\carrij\models`, Mac·Linux `~/.cache/carrij/models`. 필요한 파일만 받는다 (인코더 q4f16(WebGPU) 또는 q4(CPU), 디코더 q4, tokenizer.json. 2.0 GPU 약 1.7GB, CPU 약 2.3GB). GPU로 불러오지 못해 CPU로 내려가면 그때 q4 인코더를 더 받는다. GPU로 첫 추론까지 성공하면 받아 둔 q4 인코더(`.part`, `.a4.onnx` 포함)를 지운다. 반대로 CPU일 때 q4f16은 지우지 않는다
   - 4비트 행렬곱(`MatMulNBits`)의 `accuracy_level`을 4로 바꾼 그래프 사본(`*.a4.onnx`, 수 MB)을 받은 파일 옆에 만들어 CPU 세션에 쓴다. protobuf에서 필요한 필드(그래프 → 노드 → 속성, If 노드의 서브그래프)만 읽어 고친다. 가중치(`.onnx_data`)는 받은 그대로
   - 개발용으로 `--model <변환본 폴더>`도 받는다
 - **실행 장치**: 인코더는 WebGPU 또는 CPU, 디코더는 늘 CPU(int8 계산). `auto`면 Mac은 WebGPU(Metal), Windows는 시스템에 Vulkan 로더(`System32\vulkan-1.dll`, GPU 드라이버가 설치)가 있으면 WebGPU(Vulkan), 없으면 CPU. x64 서버가 ARM PC에서 에뮬레이션으로 돌면 CPU
@@ -83,7 +83,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
   - 30초를 넘으면 35초마다 끝 5초 안의 0.1초 창 중 가장 조용한 곳에서 나눠 차례로 받아쓰고 공백으로 잇는다
   - 프롬프트 `▁ <|startofcontext|> <|startoftranscript|> <|pnc|> <|clean·verbatim|> <|언어 또는 unklang|>`, 탐욕 디코딩(512 토큰까지, `present.*` 캐시를 다음 호출의 `past_key_values.*`로), BPE 토큰 복원(`▁` → 공백, `<0xNN>` 바이트, 특수 토큰 빼기)
   - 추론은 한 번에 한 건. 앱이 기다리지 않고 요청을 끊으면(시간 초과) 차례를 기다리던 것은 빠지고, 돌던 것은 지금 조각까지만 하고 멈춘다 (뒤의 요청이 기다리지 않게). `InferenceSession.Run`에 넘기는 `RunOptions`는 필드로 붙잡아 둔다 (호출마다 새로 만들면 네이티브 호출 중에 GC가 정리해 프로세스가 죽었다)
-- **명령줄**: `server/README.md`. `voxt-server pair`로 페어링 코드(§6.7)
+- **명령줄**: `server/README.md`. `carrij-server pair`로 페어링 코드(§6.7)
 
 ### 4.1.1 원격 모드 서버 (Mac)
 
@@ -98,21 +98,21 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 #### 코드 구조
 - 세 층으로 나눈다. Windows 앱과 macOS 앱이 아래 두 층을 같이 쓰고 화면과 운영체제 구현만 따로 둔다
-  - `app/Voxt.Core` (net10.0): 운영체제와 무관한 로직. 설정(`SettingsService`, 주석을 지키는 쓰기), 단축키 해석과 상태 머신, 오디오 변환, 서버 관리·찾기·페어링·명령으로 연결, 업데이트(Velopack), 받아쓰기 흐름(`DictationService`)과 앱 시작·종료(`VoxtApp`). 오버레이·트레이에 보일 문구도 여기서 정한다
-  - `app/Voxt.Presentation` (net10.0, CommunityToolkit.Mvvm): 설정 창의 ViewModel. 무엇을 보일지(글, 쓸 수 있는지, 안내 줄)와 사용자가 바꾼 값을 적용하는 일
-  - `app/Voxt.Windows` (net10.0-windows, WPF·WinForms 없음): 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기·클립보드, Job 객체, dnsapi, 자동 실행, 경로)
-  - `app/Voxt.WinApp` (net10.0-windows, Avalonia, 실행 파일 `voxt`): Voxt.Ui와 Voxt.Windows의 조립(`WinApp`), Velopack 진입점(`Program`), 알림 영역 아이콘, 오버레이 창의 Windows 설정
-  - `app/Voxt.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 색·글꼴·아이콘·공용 컨트롤). 종이·타자기 인상: 책상 색 바탕에 아이보리 종이 카드(어두운 테마는 밤의 수첩), 빨강(타자기 리본)은 녹음·켜짐·주요 단추에만, 포커스 테두리는 파랑, 오버레이는 테마와 관계없이 아이보리 종이 쪽지. 같은 ViewModel에 바인딩한다. Windows 앱과 macOS 앱이 같이 쓴다
-  - `app/Voxt.Mac` (net10.0, macOS): 포트의 macOS 구현 — 경로(`~/Library/Application Support/voxt`, 로그 `~/Library/Logs/voxt`), 자동 실행(LaunchAgent), 서버 프로세스, mDNS(dns_sd), 마이크 목록·녹음(CoreAudio·AudioQueue), 붙여넣기(NSPasteboard + ⌘V), 키보드 훅(CGEventTap). 외부 바인딩 패키지 없이 P/Invoke로
-  - `app/Voxt.MacApp` (macOS 앱, 실행 파일 `voxt`): Voxt.Ui와 Voxt.Mac의 조립(`MacApp`), 메뉴 막대, 오버레이 창의 macOS 설정. 앱 번들은 `tools/mac-app.sh`
-- 의존은 화면·운영체제 층(Voxt.Ui, Voxt.Windows, Voxt.WinApp, Voxt.Mac, Voxt.MacApp) → Presentation → Core 한 방향. Core·Presentation·Voxt.Ui는 운영체제 API를 부르지 않는다 (Voxt.Ui에서 운영체제마다 다른 창 일은 포트로: 오버레이의 `IOverlayPlatform`)
+  - `app/Carrij.Core` (net10.0): 운영체제와 무관한 로직. 설정(`SettingsService`, 주석을 지키는 쓰기), 단축키 해석과 상태 머신, 오디오 변환, 서버 관리·찾기·페어링·명령으로 연결, 업데이트(Velopack), 받아쓰기 흐름(`DictationService`)과 앱 시작·종료(`CarrijApp`). 오버레이·트레이에 보일 문구도 여기서 정한다
+  - `app/Carrij.Presentation` (net10.0, CommunityToolkit.Mvvm): 설정 창의 ViewModel. 무엇을 보일지(글, 쓸 수 있는지, 안내 줄)와 사용자가 바꾼 값을 적용하는 일
+  - `app/Carrij.Windows` (net10.0-windows, WPF·WinForms 없음): 포트의 Windows 구현(키보드 훅, WASAPI 녹음, 붙여넣기·클립보드, Job 객체, dnsapi, 자동 실행, 경로)
+  - `app/Carrij.WinApp` (net10.0-windows, Avalonia, 실행 파일 `carrij`): Carrij.Ui와 Carrij.Windows의 조립(`WinApp`), Velopack 진입점(`Program`), 알림 영역 아이콘, 오버레이 창의 Windows 설정
+  - `app/Carrij.Ui` (net10.0, Avalonia): Mac·Windows 공용 화면(설정 창, 서버 고르기 대화 상자, 오버레이, 색·글꼴·아이콘·공용 컨트롤). 종이·타자기 인상: 책상 색 바탕에 아이보리 종이 카드(어두운 테마는 밤의 수첩), 빨강(타자기 리본)은 녹음·켜짐·주요 단추에만, 포커스 테두리는 파랑, 오버레이는 테마와 관계없이 아이보리 종이 쪽지. 같은 ViewModel에 바인딩한다. Windows 앱과 macOS 앱이 같이 쓴다
+  - `app/Carrij.Mac` (net10.0, macOS): 포트의 macOS 구현 — 경로(`~/Library/Application Support/carrij`, 로그 `~/Library/Logs/carrij`), 자동 실행(LaunchAgent), 서버 프로세스, mDNS(dns_sd), 마이크 목록·녹음(CoreAudio·AudioQueue), 붙여넣기(NSPasteboard + ⌘V), 키보드 훅(CGEventTap). 외부 바인딩 패키지 없이 P/Invoke로
+  - `app/Carrij.MacApp` (macOS 앱, 실행 파일 `carrij`): Carrij.Ui와 Carrij.Mac의 조립(`MacApp`), 메뉴 막대, 오버레이 창의 macOS 설정. 앱 번들은 `tools/mac-app.sh`
+- 의존은 화면·운영체제 층(Carrij.Ui, Carrij.Windows, Carrij.WinApp, Carrij.Mac, Carrij.MacApp) → Presentation → Core 한 방향. Core·Presentation·Carrij.Ui는 운영체제 API를 부르지 않는다 (Carrij.Ui에서 운영체제마다 다른 창 일은 포트로: 오버레이의 `IOverlayPlatform`)
 - 운영체제가 하는 일은 Core의 포트(`Ports/`의 인터페이스)로만 부른다: UI 스레드로 넘기기, 데이터 경로, 오버레이, 트레이 상태, 녹음기와 마이크 목록, 붙여넣기, 키보드 훅, 서버 프로세스 띄우기, mDNS 찾기, 자동 실행, 파일 열기. 설정 창만 쓰는 클립보드 복사와 대화 상자는 Presentation의 포트
 - 오버레이는 무엇을 보일지(그림, 음량 눈금, 저절로 숨기기)를 Core의 `OverlayPresenter`가 정하고, 창은 그리기 포트 `IOverlayView`만 구현한다 (색, 애니메이션, 자리 잡기, 포커스를 뺏지 않는 창)
-- 설정 창 ViewModel은 `SettingsViewModel.Create(VoxtApp, SettingsPlatform)`로 만든다. 앱이 따로 주는 것은 자동 실행·파일 열기·클립보드·녹음기·업데이트 적용뿐이다
-- 운영체제마다 다른 표시와 제한은 `PlatformConventions`(Windows·macOS)로: 단축키 보조키의 화면 이름(macOS는 Control·Command·Option), 운영체제가 쓰는 조합, 기본 마이크 이름, 자동 실행 카드 제목·설명·알림, 서버 폴더 안내, 이 컴퓨터의 이름("이 PC" / "이 Mac", 조사 붙인 형태까지). 앱이 `VoxtPlatform.Conventions`로 넘긴다 (없으면 Windows)
-- 키는 운영체제와 관계없이 Windows 가상 키 코드를 voxt 키 코드로 쓴다. macOS 키보드 훅은 `MacKeyCodes`로 바꿔 상태 머신에 넘긴다. 설정 파일의 단축키 이름은 표준 이름(`Ctrl`·`Win`·`Alt`·`Shift`, macOS에서 Win = Command, Alt = Option)이고, 별칭 `Cmd`·`Command`·`Option`·`Opt`도 읽는다
+- 설정 창 ViewModel은 `SettingsViewModel.Create(CarrijApp, SettingsPlatform)`로 만든다. 앱이 따로 주는 것은 자동 실행·파일 열기·클립보드·녹음기·업데이트 적용뿐이다
+- 운영체제마다 다른 표시와 제한은 `PlatformConventions`(Windows·macOS)로: 단축키 보조키의 화면 이름(macOS는 Control·Command·Option), 운영체제가 쓰는 조합, 기본 마이크 이름, 자동 실행 카드 제목·설명·알림, 서버 폴더 안내, 이 컴퓨터의 이름("이 PC" / "이 Mac", 조사 붙인 형태까지). 앱이 `CarrijPlatform.Conventions`로 넘긴다 (없으면 Windows)
+- 키는 운영체제와 관계없이 Windows 가상 키 코드를 Carrij 키 코드로 쓴다. macOS 키보드 훅은 `MacKeyCodes`로 바꿔 상태 머신에 넘긴다. 설정 파일의 단축키 이름은 표준 이름(`Ctrl`·`Win`·`Alt`·`Shift`, macOS에서 Win = Command, Alt = Option)이고, 별칭 `Cmd`·`Command`·`Option`·`Opt`도 읽는다
 - 앱마다 따로 만드는 것: 트레이(Windows 알림 영역, macOS 메뉴 막대), 단일 실행·설정 창 열기 신호, 절전·잠금 이벤트, 오버레이 창의 운영체제 설정
-- macOS 앱 (`Voxt.MacApp`):
+- macOS 앱 (`Carrij.MacApp`):
   - 메뉴 막대 아이콘: 메뉴는 Windows 트레이와 같은 설정·종료 두 줄. 템플릿 이미지(메뉴 막대의 밝은·어두운 모양을 macOS가 칠함). 지금 상태는 마우스를 올렸을 때의 글자, 알림은 알림 센터(앱 번들로 실행할 때만, 처음에 허용을 물음). Dock과 앱 전환기에는 나오지 않는다(`LSUIElement`)
   - 한 번에 하나만: 번들을 다시 열면 macOS가 실행 중인 앱에 알려 설정 창을 연다. 실행 파일을 또 띄우면 데이터 폴더의 잠금 파일(`app.lock`)로 막는다
   - 잠자기·화면 잠금·사용자 전환: NSWorkspace·화면 잠금 알림으로 Windows와 같은 처리(녹음 취소, 깨어나면 훅 다시 설치)
@@ -126,8 +126,8 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
     - 보안 입력 중에는 macOS가 이 Mac 키보드의 키를 훅에 보내지 않아 단축키가 시작되지 않는다 (원격 데스크톱처럼 만든 키 입력은 온다). 비밀번호 칸에 받아쓰지 않는 것이 맞으므로 따로 처리하지 않는다
   - 놓친 키 정리(키를 뗀 알림을 놓쳐 눌린 채로 남은 키 지우기)는 세션 키 상태로 확인한다. 하드웨어 키 상태는 원격 데스크톱·키보드 공유 앱이 넣은 키를 모르므로, 그것으로 보면 원격으로 누른 보조키가 지워져 단축키가 되지 않는다
   - 업데이트: 아직 없음 (Velopack 배포는 Windows만)
-- Windows 앱 (`Voxt.WinApp`): 한 번에 하나만(이름 있는 뮤텍스. 다시 실행하면 이름 있는 이벤트로 실행 중인 앱에 설정 창을 열라고 알림), 절전·세션 이벤트(`SystemEvents`), Velopack 진입점
-  - 트레이: `Shell_NotifyIcon`을 직접 쓴다. 아이콘을 누르면 운영체제 기본 메뉴(설정·종료), 두 번 누르면 설정 창(두 번 누르기를 기다렸다가 메뉴를 띄움), 마우스를 올리면 지금 상태, 알림은 풍선(누르면 설정 창). 키보드로 아이콘을 고르고 Enter·메뉴 키로도 메뉴. 탐색기가 다시 시작되면 아이콘을 다시 단다. 아이콘 그림은 `voxt.ico`
+- Windows 앱 (`Carrij.WinApp`): 한 번에 하나만(이름 있는 뮤텍스. 다시 실행하면 이름 있는 이벤트로 실행 중인 앱에 설정 창을 열라고 알림), 절전·세션 이벤트(`SystemEvents`), Velopack 진입점
+  - 트레이: `Shell_NotifyIcon`을 직접 쓴다. 아이콘을 누르면 운영체제 기본 메뉴(설정·종료), 두 번 누르면 설정 창(두 번 누르기를 기다렸다가 메뉴를 띄움), 마우스를 올리면 지금 상태, 알림은 풍선(누르면 설정 창). 키보드로 아이콘을 고르고 Enter·메뉴 키로도 메뉴. 탐색기가 다시 시작되면 아이콘을 다시 단다. 아이콘 그림은 `carrij.ico`
   - 오버레이: `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT`에 `WS_EX_LAYERED`를 더한다 (다른 프로세스의 창으로 클릭이 통과하려면 layered여야 한다). Avalonia는 창을 보일 때마다 확장 스타일을 처음부터 다시 계산하므로 `Win32Properties.AddWindowStylesCallback`으로 그 계산에 더하고, 첫 표시 전(생성자)에도 바로 적용한다. DirectComposition 창(`WS_EX_NOREDIRECTIONBITMAP`)에는 `SetLayeredWindowAttributes`를 부르지 않는다.
   - 설정 창의 제목 표시줄은 Avalonia의 확장 클라이언트 영역(머리줄이 제목 표시줄 역할: 끌기·두 번 눌러 최대화). 테두리만 있는 창에는 시스템 메뉴가 빠지므로 `WS_SYSMENU`를 더해 Alt+Space를 살린다
   - 트레이 메뉴는 떠 있는 동안이나 닫힌 직후(300ms)에는 다시 열지 않는다 (Enter는 선택 알림을 두 번 보내고, 메뉴를 닫으려고 아이콘을 누르면 다시 열리므로)
@@ -135,7 +135,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 
 #### 서버 프로세스 관리
 - Windows: 시작 시 서버를 `CREATE_SUSPENDED`로 생성 → `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` Job Object에 넣음 → 재개. Job 핸들은 UI만 보유해서, UI가 강제 종료돼도 서버와 그 하위 프로세스가 함께 종료되고 포트·VRAM이 해제된다
-- macOS: 작은 감시 프로그램(`voxt-watch`, C)이 서버를 새 프로세스 그룹으로 띄운다. 앱과 이은 파이프가 닫히면(앱 종료·강제 종료) 그룹 전체에 SIGTERM, 1초 안에 안 끝나면 SIGKILL. 실행 파일이 없거나 실행할 수 없으면 띄우기 전에 오류. 앱의 Dispose는 최대 3초 기다린다
+- macOS: 작은 감시 프로그램(`carrij-watch`, C)이 서버를 새 프로세스 그룹으로 띄운다. 앱과 이은 파이프가 닫히면(앱 종료·강제 종료) 그룹 전체에 SIGTERM, 1초 안에 안 끝나면 SIGKILL. 실행 파일이 없거나 실행할 수 없으면 띄우기 전에 오류. 앱의 Dispose는 최대 3초 기다린다
 - `/health`가 `ready`가 될 때까지 녹음 시작을 막고 오버레이와 트레이에 "로딩 중"을 표시. 로딩 실패도 즉시 표시
 - 설정에 원격 서버 주소가 있으면 서버를 실행하지 않고 그 주소에 연결
 
@@ -170,7 +170,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 #### 결과 입력 (클립보드 경유 붙여넣기)
 1. 주입 직전 Ctrl·Win 등 보조키가 모두 떼어졌는지 확인 (눌린 채로 Ctrl+V를 보내면 다른 단축키가 됨)
 2. 변환 완료 시점에 포커스된 창이 대상. 녹음을 시작한 창은 추적하지 않음
-3. **관리자 권한 창 확인**: 대상 창 프로세스의 무결성 수준이 voxt보다 높으면(관리자 권한 Terminal 등) Windows 보안 정책(UIPI) 때문에 입력이 막히고, 막혀도 `SendInput`의 반환값으로는 알 수 없다. 이때는 주입하지 않고 결과를 클립보드에 남긴 채 "클립보드에 복사됨, 직접 붙여넣기"를 표시
+3. **관리자 권한 창 확인**: 대상 창 프로세스의 무결성 수준이 Carrij보다 높으면(관리자 권한 Terminal 등) Windows 보안 정책(UIPI) 때문에 입력이 막히고, 막혀도 `SendInput`의 반환값으로는 알 수 없다. 이때는 주입하지 않고 결과를 클립보드에 남긴 채 "클립보드에 복사됨, 직접 붙여넣기"를 표시
 4. 클립보드 백업: 표준 형식(텍스트, 이미지, 파일 목록)만 백업·복원. 그 외 형식은 복원되지 않을 수 있음 (검증 단계에서 확인). 클립보드 잠금 재시도에는 횟수 상한을 둠
 5. 결과 텍스트를 클립보드에 넣을 때 Win+V 기록과 클라우드 동기화에서 제외하는 형식(`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory`=0, `CanUploadToCloudClipboard`=0)을 함께 설정
 6. `SendInput`으로 Ctrl+V 전송
@@ -181,7 +181,7 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 #### 상태 표시
 - **오버레이**: 포커스된 창이 있는 모니터의 하단 중앙. 모니터별 DPI 대응. 녹음 중 음량 막대 / 받아쓰는 중 / 완료·오류·"클립보드에 복사됨"
   - 포커스를 뺏지 않도록 `ShowActivated=false`이고, 운영체제별로 활성화하지 않고 클릭이 아래 창으로 통과하게 설정한다 (Windows는 §4.2 "Windows 앱", macOS는 "macOS 앱")
-- **트레이 아이콘**: 상태와 관계없이 한 그림(타자기 키 위에 말소리 획과 밑줄 커서). Windows는 `voxt.ico`(16~256px, 32px보다 작으면 둥근 끝의 세 획과 커서), macOS 메뉴 막대는 템플릿 그림. 지금 상태는 마우스를 올렸을 때의 글자로(서버 시작 중·녹음 중·받아쓰는 중·서버 상태), 녹음·받아쓰기·오류는 오버레이로 본다
+- **트레이 아이콘**: 상태와 관계없이 한 그림(타자기 키 위에 말소리 획과 밑줄 커서). Windows는 `carrij.ico`(16~256px, 32px보다 작으면 둥근 끝의 세 획과 커서), macOS 메뉴 막대는 템플릿 그림. 지금 상태는 마우스를 올렸을 때의 글자로(서버 시작 중·녹음 중·받아쓰는 중·서버 상태), 녹음·받아쓰기·오류는 오버레이로 본다
 
 #### 트레이 메뉴와 설정
 - 트레이 메뉴: **설정·종료 두 줄**짜리 운영체제 기본 메뉴 (Windows 알림 영역, macOS 메뉴 막대). 아이콘을 누르면(Windows는 왼쪽·오른쪽 모두) 아이콘 옆에 뜬다
@@ -191,11 +191,11 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 - 마이크: Windows 기본 입력 장치, 또는 설정 창에서 고른 장치 (§6.5)
 
 #### 화면 언어 (한국어·영어)
-- 사용자에게 보이는 문구(화면, 자동화 이름, 오버레이, 트레이, 서버 상태, 화면에 나오는 오류)는 모두 `app/Voxt.Core/Text/`의 `UiText`에서 온다. 구현은 `KoreanText`·`EnglishText` 둘이고, 문장 하나가 추상 멤버 하나라 번역이 빠지면 빌드가 실패한다. 운영체제마다 다른 문구("이 PC"/"이 Mac")는 텍스트 인스턴스가 운영체제를 알고 만든다. 문장을 조각으로 이어 붙이지 않는다 (어순과 조사가 다르다)
+- 사용자에게 보이는 문구(화면, 자동화 이름, 오버레이, 트레이, 서버 상태, 화면에 나오는 오류)는 모두 `app/Carrij.Core/Text/`의 `UiText`에서 온다. 구현은 `KoreanText`·`EnglishText` 둘이고, 문장 하나가 추상 멤버 하나라 번역이 빠지면 빌드가 실패한다. 운영체제마다 다른 문구("이 PC"/"이 Mac")는 텍스트 인스턴스가 운영체제를 알고 만든다. 문장을 조각으로 이어 붙이지 않는다 (어순과 조사가 다르다)
 - 로그는 언어와 관계없이 한국어
 - 언어: 설정 `uiLanguage` = `system`(기본) | `ko` | `en`. `system`이면 운영체제 표시 언어가 한국어일 때 한국어, 그 밖에는 영어. Windows는 `CurrentUICulture`, macOS는 `CFLocaleCopyPreferredLanguages`의 첫 항목 (Finder·로그인으로 띄우면 `LANG`이 없다)
 - 시작할 때 설정을 읽은 직후 한 번 정하고, 실행 중에는 바꾸지 않는다. "고급 → 화면 언어"(시스템 / 한국어 / English)에서 바꾸면 저장하고 **지금 다시 시작**을 보인다. 다시 시작한 앱은 설정 창을 연다
-- 서버가 보낸 오류(`error.message`, `/health`의 `error`)는 그대로 보인다. 앱은 서버 요청에 `Accept-Language`(지금 화면 언어)를 보내 서버가 그 언어로 답하게 하고, 자기가 띄우는 모든 서버 프로세스(서버, `pair`·`set-model`·모델 지우기 같은 명령)에는 `VOXT_LANG`을 넘긴다 (§6.7)
+- 서버가 보낸 오류(`error.message`, `/health`의 `error`)는 그대로 보인다. 앱은 서버 요청에 `Accept-Language`(지금 화면 언어)를 보내 서버가 그 언어로 답하게 하고, 자기가 띄우는 모든 서버 프로세스(서버, `pair`·`set-model`·모델 지우기 같은 명령)에는 `CARRIJ_LANG`을 넘긴다 (§6.7)
 - 화면 미리보기는 `--lang ko|en`으로 두 언어를 캡처한다
 
 ### 4.3 로컬 LLM 정리 (보류)
@@ -222,13 +222,13 @@ AI 에이전트(Claude Code 등)에 프롬프트를 음성으로 입력하기 �
 ## 5. 폴더 구조
 
 ```
-voxt/
-├── server/     # 추론 서버: Voxt.Server(C#), deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
-├── app/        # Voxt.Core(로직·포트), Voxt.Presentation(설정 창 ViewModel), Voxt.Ui(Avalonia 공용 화면), Voxt.Windows(Windows 구현), Voxt.WinApp(Windows 앱: 조립·트레이, Velopack 진입점), Voxt.Mac(macOS 구현), Voxt.MacApp(Mac 앱)
-├── tests/      # Voxt.Core.Tests, Voxt.Windows.Tests, Voxt.Mac.Tests, Voxt.Server.Tests
+Carrij/
+├── server/     # 추론 서버: Carrij.Server(C#), deploy/macos(launchd 설치, 한 줄 설치 setup.sh)
+├── app/        # Carrij.Core(로직·포트), Carrij.Presentation(설정 창 ViewModel), Carrij.Ui(Avalonia 공용 화면), Carrij.Windows(Windows 구현), Carrij.WinApp(Windows 앱: 조립·트레이, Velopack 진입점), Carrij.Mac(macOS 구현), Carrij.MacApp(Mac 앱)
+├── tests/      # Carrij.Core.Tests, Carrij.Windows.Tests, Carrij.Mac.Tests, Carrij.Server.Tests
 ├── tools/      # 화면 미리보기(preview-ui.cs), 릴리스 파일 만들기(release.ps1), Mac 앱 번들(mac-app.sh)
 ├── docs/
-├── voxt.slnx               # 앱·서버·테스트를 묶는 솔루션
+├── carrij.slnx               # 앱·서버·테스트를 묶는 솔루션
 ├── Directory.Build.props, build/   # 운영체제 전용 프로젝트는 그 운영체제에서만 빌드
 ├── dotnet-tools.json        # vpk (Velopack 설치 파일 만들기)
 ├── LICENSE, THIRD-PARTY-NOTICES.md
@@ -273,7 +273,7 @@ voxt/
 - 앱에서 바꾼 값은 `settings.json`에 바로 저장한다. 사용자가 적은 주석과 서식을 지키려고 문서를 다시 쓰지 않고 해당 값의 글자만 바꾸거나 끼워 넣는다
 - 언어 메뉴: 자동 감지(짧은 녹음은 `shortClipLanguage`) / 한국어 / English. 짧은 녹음 규칙은 `auto`일 때만 적용 (언어를 고정하면 짧은 녹음도 그 언어)
 - 모델 전환은 녹음·받아쓰는 중과 원격 서버(`server.url`) 사용 중에는 막는다. 전환하면 서버 프로세스 트리를 종료하고 새 모델로 시작 (2.0 → nano 약 6초)
-- 자동 실행: `HKCU\...\Run`의 `voxt` 값. 작업 관리자에서 "사용 안 함"으로 꺼 둔 상태(`StartupApproved`)와 다른 위치의 voxt가 등록된 상태도 메뉴에 표시하고, 켜면 둘 다 바로잡는다
+- 자동 실행: `HKCU\...\Run`의 `Carrij` 값. 작업 관리자에서 "사용 안 함"으로 꺼 둔 상태(`StartupApproved`)와 다른 위치의 Carrij가 등록된 상태도 메뉴에 표시하고, 켜면 둘 다 바로잡는다
 
 ### 6.4 4단계: 로컬 LLM 정리 (보류)
 
@@ -282,13 +282,13 @@ voxt/
 ### 6.5 추가 기능: 마이크 선택, 설정 창
 
 - **마이크 선택**: 설정 창에서 고른다. `settings.json`의 `microphone: { id, name }`에 저장하고, `id`가 없으면 Windows 기본 장치. 녹음할 때마다 ID로 장치를 열고, 없으면 같은 이름의 활성 장치(USB 포트를 바꾸면 ID가 바뀔 수 있음), 그것도 없으면 기본 장치로 녹음하면서 오버레이에 "기본 마이크"를 표시한다
-- **설정 창** (Avalonia, 운영체제의 밝게/어둡게를 따른다. 겉모습은 §4.2 `Voxt.Ui`)
+- **설정 창** (Avalonia, 운영체제의 밝게/어둡게를 따른다. 겉모습은 §4.2 `Carrij.Ui`)
   - 범위: 단축키, 홀드 기준, 모델, 언어, 받아쓰기 방식, 자동 실행, 마이크(입력 장치, 테스트), 녹음(최대·최소 길이, 짧은 녹음 기준·언어), 붙여넣기(자동 붙여넣기, 클립보드 복원·대기 시간). 서버 경로·장치·시간 제한은 `settings.json`에서만 (서버 주소·토큰은 §6.7의 서버 카드)
   - 구성은 중요도 순: 맨 위 카드에 단축키(키캡 모양)와 마이크(오버레이와 같은 자 눈금 음량, 소리가 나면 빨강)와 서버 상태 → 받아쓰기(모델·언어·방식, 몇 개 중 하나라 버튼 묶음) → 동작(켬/끔은 빨간 펜 체크) → 접힌 "세부 조정"(받아쓰기 동작의 숫자 값. 슬라이더 대신 − 값 + 로 한 눈금씩) → 접힌 "고급"(화면 언어, 문제가 생겼을 때, 실행 장치, 받은 모델, 버전, settings.json 열기). 둘은 한 카드에 나란히
   - 제목 표시줄: 기본 제목 표시줄 대신 머리줄이 위까지 이어진다(확장 클라이언트 영역). 왼쪽에 "설정", 오른쪽에 서버 상태(누르면 서버 카드로)와 Windows에서는 —·× 단추(최대화 단추는 없음). macOS는 운영체제의 신호등 단추. 끌기·두 번 눌러 최대화·Alt+Space 메뉴·가장자리 크기 조절은 운영체제 그대로
   - 바꾸는 즉시 적용·저장 (저장 버튼 없음, Esc로 닫기). − + 를 누르고 있을 때처럼 값이 연달아 바뀌는 경우를 위해 파일 쓰기는 0.4초 모아서 한다. 앱 전체가 같은 `SettingsService`를 써서 다른 곳에서 바뀐 값도 열린 창에 바로 반영
-  - 여는 방법: 트레이 메뉴의 "설정"(아이콘 두 번 누르기), 또는 실행 중에 `voxt.exe`를 다시 실행 (두 번째 실행이 첫 번째에 이벤트로 알림)
-- **단축키 입력**: 버튼을 누르고 원하는 조합을 누른 뒤 모두 떼면 기록. 입력하는 동안 키보드 훅이 모든 키를 가로채서 시작 메뉴·앱 단축키가 동작하지 않고 voxt 단축키도 멈춘다. Esc 취소, 창이 비활성화되거나 10초가 지나면 자동 취소(키보드가 막힌 채로 남지 않게)
+  - 여는 방법: 트레이 메뉴의 "설정"(아이콘 두 번 누르기), 또는 실행 중에 `carrij.exe`를 다시 실행 (두 번째 실행이 첫 번째에 이벤트로 알림)
+- **단축키 입력**: 버튼을 누르고 원하는 조합을 누른 뒤 모두 떼면 기록. 입력하는 동안 키보드 훅이 모든 키를 가로채서 시작 메뉴·앱 단축키가 동작하지 않고 Carrij 단축키도 멈춘다. Esc 취소, 창이 비활성화되거나 10초가 지나면 자동 취소(키보드가 막힌 채로 남지 않게)
   - 허용 조합: 보조키 두 개 이상(Alt+Shift는 Windows 입력 언어 전환과 겹쳐 거부), 보조키 + 일반 키 하나(Ctrl·Win·Alt 중 하나 이상 포함. Shift만이면 대문자 입력이 막혀 거부), 또는 F13~F24 단독. Esc(녹음 취소 키)와 Windows 단축키(Alt+Tab, Alt+F4, Win+L, Ctrl+Alt+Delete, Win+Space)는 거부. 좌우 보조키는 구분하지 않는다
   - 마우스 측면 버튼, 일반 키 단독(Caps Lock 하나만), 좌우 보조키 구분은 받지 않는다
   - 녹음·받아쓰는 중에는 입력을 시작하지 않는다 (끝내는 조합이 바뀌면 안 되고, 입력하는 동안 키를 가로채 녹음을 끝낼 수 없으므로)
@@ -299,15 +299,15 @@ voxt/
 서버로 쓸 Mac이 준비되기 전에 Mac과 관계없는 부분부터 검증한다.
 
 #### 6.6.1 원격 구조 검증 (맥 없이)
-데스크톱에서 서버를 `--host 0.0.0.0 --port 8765`와 고정 토큰으로 띄우고, 노트북과 데스크톱의 voxt가 `server.url`로 접속한다. 지금은 앱의 "같은 네트워크에 공유"(§6.7)가 같은 구성을 만든다.
+데스크톱에서 서버를 `--host 0.0.0.0 --port 8765`와 고정 토큰으로 띄우고, 노트북과 데스크톱의 Carrij가 `server.url`로 접속한다. 지금은 앱의 "같은 네트워크에 공유"(§6.7)가 같은 구성을 만든다.
 - 노트북 → 데스크톱 LAN 연결: 방화벽, 토큰 인증, 서버를 껐다 켤 때 상태 표시와 복구
 - 지연: 왕복 시간과 서버 처리 시간(`processing_ms`)의 차이로 네트워크 부담을 잰다 (앱 로그에 둘 다 기록)
 - 녹음 → 원격 변환 → 붙여넣기 전체 흐름, 긴 녹음(5분, 약 9.6MB) 전송
 - 받아쓰는 중 네트워크가 끊길 때: 시간 초과 후 대기 상태로 돌아가고 다시 말하면 받아써지는지
 
 #### 6.6.2 Mac 서비스 — 2026-12-16 완료
-- 사용자는 한 줄(`curl … voxt-server-setup.sh | sh`, §7.2)로 릴리스의 빌드를 `~/voxt-server`에 받고, 그 폴더의 `install.sh`가 launchd 서비스로 설치한다. 개발할 때는 Mac에서 `build.sh`로 빌드해 같은 자리에 둔다. 안내는 `server/deploy/macos/README.md`
-- LaunchAgent(`~/Library/LaunchAgents/com.voxt.server.plist`, 이 사용자가 로그인해 있는 동안. 화면을 잠그거나 SSH로만 써도 돈다)가 `run-server.sh`를 실행하고, 설정은 `~/.config/voxt/server.env`(권한 600)에서 읽는다. 페어링한 기기의 토큰은 같은 폴더의 `devices.json`에 해시로만 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄). 설치·업데이트·제거에 sudo가 필요 없다
+- 사용자는 한 줄(`curl … carrij-server-setup.sh | sh`, §7.2)로 릴리스의 빌드를 `~/carrij-server`에 받고, 그 폴더의 `install.sh`가 launchd 서비스로 설치한다. 개발할 때는 Mac에서 `build.sh`로 빌드해 같은 자리에 둔다. 안내는 `server/deploy/macos/README.md`
+- LaunchAgent(`~/Library/LaunchAgents/com.carrij.server.plist`, 이 사용자가 로그인해 있는 동안. 화면을 잠그거나 SSH로만 써도 돈다)가 `run-server.sh`를 실행하고, 설정은 `~/.config/carrij/server.env`(권한 600)에서 읽는다. 페어링한 기기의 토큰은 같은 폴더의 `devices.json`에 해시로만 둔다. 비정상 종료만 재시작 (SIGTERM은 서버가 0으로 끝냄). 설치·업데이트·제거에 sudo가 필요 없다
 - `run-server.sh`가 `caffeinate -ims -w <서버 PID>`로 서버가 도는 동안 시스템·디스크 잠자기를 막는다 (화면은 꺼져도 됨). 정전 뒤 자동 켜짐(`pmset autorestart`)은 sudo가 필요해 선택으로 안내한다
 - 인코더는 WebGPU(Metal)를 쓴다. 재부팅하면 로그인해야 서버가 시작된다. FileVault가 켜진 Mac은 어차피 로그인해야 디스크가 열린다. FileVault를 끈 Mac이면 자동 로그인을 켜 두면 부팅만으로 시작된다
 - 처음에는 Python 서버(MPS)로 측정했고, 이후 C# 서버로 바꿨다. 측정 결과와 이유는 `docs/DECISIONS.md` "모델과 추론 서버"
@@ -319,40 +319,40 @@ voxt/
 
 #### 서버
 - **`--remote` 플래그**: 원격 서버로 실행. 기본값을 `--host 0.0.0.0 --port 8765`로 바꾸고, 아래 광고·페어링·기기 토큰을 켠다. 앱이 띄우는 로컬 서버(`127.0.0.1`, 실행별 토큰)는 지금과 같다
-- **상태 폴더**: 서버 ID(처음 실행 때 만든 무작위 값, 바뀌지 않음), 페어링한 기기 목록, 대기 중인 페어링 코드를 둔다. Mac `~/.config/voxt/`(지금의 `server.env`와 같은 곳), Windows `%LOCALAPPDATA%\voxt\server\`. `--state-dir`로 바꿀 수 있음. 파일 권한 600
-- **mDNS 광고**: `_voxt._tcp.local`, 인스턴스 이름은 서버 이름(기본값: 컴퓨터 이름, `.`은 `-`로). TXT에 `id`(서버 ID), `v`(서버 버전), `model`, 앱이 띄운 공유 서버면 `host=app`. 광고는 서버가 사는 동안만. 운영체제의 mDNS 응답기에 맡긴다
+- **상태 폴더**: 서버 ID(처음 실행 때 만든 무작위 값, 바뀌지 않음), 페어링한 기기 목록, 대기 중인 페어링 코드를 둔다. Mac `~/.config/carrij/`(지금의 `server.env`와 같은 곳), Windows `%LOCALAPPDATA%\carrij\server\`. `--state-dir`로 바꿀 수 있음. 파일 권한 600
+- **mDNS 광고**: `_carrij._tcp.local`, 인스턴스 이름은 서버 이름(기본값: 컴퓨터 이름, `.`은 `-`로). TXT에 `id`(서버 ID), `v`(서버 버전), `model`, 앱이 띄운 공유 서버면 `host=app`. 광고는 서버가 사는 동안만. 운영체제의 mDNS 응답기에 맡긴다
   - macOS: 시스템 mDNSResponder에 `dns-sd -R`로 등록 (자식 프로세스, 죽으면 30초 안에 다시 실행). mDNSResponder는 IP가 바뀌어도 알아서 다시 알린다
   - Windows: `DnsServiceRegister`(dnsapi.dll). 호스트 이름은 이 PC의 이름(`<호스트 이름>.local`): Windows 응답기는 그 이름에만 주소(A·AAAA)를 답한다. 사설 LAN 주소(10/8, 172.16/12, 192.168/16)가 있으면 그것을 알린다(VPN 주소는 LAN의 PC에서 닿지 않음). 30초마다 주소를 확인해 바뀌면 다시 등록한다. 2026-12-16 Mac의 `dns-sd -B`·`-L`에서 찾고 TXT까지 읽음, 서버를 끄면 사라짐
   - Linux: 알리지 않는다 (앱에서 주소 직접 입력)
-- **언어**: HTTP 오류의 `error.message`와 `/health`의 `error`(모델 로딩·받기 오류)는 요청의 `Accept-Language`로 고른다: q 값이 가장 큰 `ko`/`ko-*`면 한국어, 그 밖이면 영어, 헤더가 없으면 서버의 언어(아래 터미널 출력과 같은 판정). 앱은 늘 화면 언어로 헤더를 보낸다. 서버가 내는 문구는 두 언어를 함께 들고 있다가 요청마다 고른다. .NET·ONNX Runtime의 시스템 예외 문구는 그대로. `error.type`·상태 코드는 언어와 관계없다. 터미널 출력(`pair` 등)은 `VOXT_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG` → 운영체제 언어(Windows `GetUserDefaultUILanguage`, macOS 선호 언어. 서버는 `InvariantGlobalization`이라 .NET 문화로는 알 수 없다) 순. Mac 설치 스크립트도 같은 순서(마지막은 `defaults read -g AppleLanguages`). 로그는 한국어
-- **페어링 코드**: 서버 컴퓨터의 터미널에서 `voxt-server pair` (Mac은 `sh pair.sh`로 감쌈)
+- **언어**: HTTP 오류의 `error.message`와 `/health`의 `error`(모델 로딩·받기 오류)는 요청의 `Accept-Language`로 고른다: q 값이 가장 큰 `ko`/`ko-*`면 한국어, 그 밖이면 영어, 헤더가 없으면 서버의 언어(아래 터미널 출력과 같은 판정). 앱은 늘 화면 언어로 헤더를 보낸다. 서버가 내는 문구는 두 언어를 함께 들고 있다가 요청마다 고른다. .NET·ONNX Runtime의 시스템 예외 문구는 그대로. `error.type`·상태 코드는 언어와 관계없다. 터미널 출력(`pair` 등)은 `CARRIJ_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG` → 운영체제 언어(Windows `GetUserDefaultUILanguage`, macOS 선호 언어. 서버는 `InvariantGlobalization`이라 .NET 문화로는 알 수 없다) 순. Mac 설치 스크립트도 같은 순서(마지막은 `defaults read -g AppleLanguages`). 로그는 한국어
+- **페어링 코드**: 서버 컴퓨터의 터미널에서 `carrij-server pair` (Mac은 `sh pair.sh`로 감쌈)
   - 6자리 숫자를 만들어 해시와 만료 시각(5분)을 상태 폴더에 쓰고, 코드를 크게 보여 준 뒤 기기가 페어링될 때까지 기다린다(연결된 기기 이름을 보여 주고 끝남). 실행 중인 서버와 따로 통신하지 않고 파일로만 주고받는다. 상태 폴더에 쓸 수 있는 사람(서버 컴퓨터의 그 사용자)만 페어링을 열 수 있다는 점이 보안의 근거
   - `POST /v1/pair` `{code, device_name, previous_device_id?}` → `{token, device_id, server_id, server_name}`. 토큰 없이 부를 수 있는 유일한 엔드포인트. 코드는 한 번 쓰면 끝, 틀리면 5번까지(넘으면 그 코드 폐기), 만료되면 거부
   - 기기별 토큰: 무작위 32바이트. 서버는 SHA-256 해시만 저장. 기기 목록 `{id, name, token_hash, paired_at, last_seen}`. 앱은 토큰을 로그에 남기지 않는다
   - 실행 중인 서버와 `pair` 명령이 `devices.json`을 고쳐 쓸 때는 잠금 파일(`.devices.lock`)로 한 번에 하나만 (서로 옛 목록을 덮어쓰면 끊은 기기가 되살아난다)
   - 다시 페어링: 앱은 받은 `device_id`를 `settings.json`의 `server.deviceId`에 두었다가 다음 페어링에 `previous_device_id`로 보낸다. 서버는 그 ID가 목록에 있으면 같은 ID의 항목을 새 이름·토큰으로 바꾸고(이전 토큰은 끊김), 없으면 새로 더한다. 코드가 맞아야 하므로 남의 항목을 지울 수 없다. "이 PC"로 바꿔도 `deviceId`는 지우지 않는다
   - **명령으로 연결** (`pair --accept <비밀값>`): 앱이 만든 무작위 값(헷갈리는 글자를 뺀 32자에서 20자, 100비트)을 6자리 코드와 같은 자리(`pairing.json`의 해시)에 30분 동안 연다. 한 번만 쓰이고 틀린 횟수도 함께 센다. 영문·숫자 16자 이상만 받는다(30분 동안 맞히기 쉬운 값이 되지 않게). `/v1/pair`는 그대로다
-    - 한 줄 설치(`voxt-server-setup.sh`)는 `VOXT_PAIR` 환경 변수가 있으면 설치 뒤 `pair --accept`를 실행한다
+    - 한 줄 설치(`carrij-server-setup.sh`)는 `CARRIJ_PAIR` 환경 변수가 있으면 설치 뒤 `pair --accept`를 실행한다
   - `pair --list`로 기기 목록, `pair --remove <이름>`으로 연결 끊기. 서버는 목록 파일이 바뀌면 다시 읽어 재시작 없이 반영
   - 상태 파일(`server.json`, `devices.json`)이 깨져 있으면 덮어쓰지 않는다: 페어링·`--remove`는 오류로 멈추고 기기 토큰은 받지 않는다 (덮어쓰면 다른 기기의 연결과 서버 ID를 잃는다). `pairing.json`은 잃어도 되므로 깨지면 닫힌 것으로 본다
-- **연결 끊기** (2026-12-16): `DELETE /v1/pair` (기기 토큰) → `{device_id, removed}`. 서버는 그 토큰의 기기만 목록에서 지운다 (다른 기기는 지울 수 없음). 실행 토큰(`VOXT_TOKEN`)은 기기가 아니라 400 `not_a_device`, 토큰이 없거나 틀리면 401
+- **연결 끊기** (2026-12-16): `DELETE /v1/pair` (기기 토큰) → `{device_id, removed}`. 서버는 그 토큰의 기기만 목록에서 지운다 (다른 기기는 지울 수 없음). 실행 토큰(`CARRIJ_TOKEN`)은 기기가 아니라 400 `not_a_device`, 토큰이 없거나 틀리면 401
   - 앱: 서버 찾기 목록에서 지금 쓰는 서버의 단추는 "연결 끊기"(한 번 더 눌러 "정말 끊기"). 끊으면 서버에 지워 달라고 하고(닿지 못해도) 이 PC의 주소·토큰·기억을 지워 **고르기 전 상태**가 된다(이 PC 서버도 켜지 않는다). 서버 찾기는 펼친 채로 두어 다른 서버를 고를 수 있다. 지금 쓰는 서버가 찾은 목록에 없으면(주소로 연결했거나 못 찾음) 목록 맨 위에 따로 보인다
   - 서버가 이 PC의 토큰을 받지 않으면(401, 서버에서 해제) 그 단추는 "다시 페어링"이다
-- **원격 서버의 모델 고르기** (2026-12-16): `POST /v1/model` `{model: "2.0"|"nano"}` → `{model, status, changed}`. 페어링한 기기 토큰이 있어야 한다. 서버는 새 모델을 만들어 로딩(없으면 받기)을 시작하고, 옛 모델은 돌던 받아쓰기가 끝나면 닫아 메모리를 돌려준다(받던 것은 멈추고 `.part`는 남김). 바꾸는 동안 `/health`는 새 모델의 `loading`(받는 중이면 `download`). 고른 모델은 상태 폴더의 `server.json`(`model`)에 남아, 다시 시작하면 `--model`보다 앞선다 (`--model`·`server.env`의 `VOXT_MODEL`은 처음 값). mDNS TXT의 `model`도 바꿔 다시 알린다. 잘못된 모델은 400 `invalid_model`
+- **원격 서버의 모델 고르기** (2026-12-16): `POST /v1/model` `{model: "2.0"|"nano"}` → `{model, status, changed}`. 페어링한 기기 토큰이 있어야 한다. 서버는 새 모델을 만들어 로딩(없으면 받기)을 시작하고, 옛 모델은 돌던 받아쓰기가 끝나면 닫아 메모리를 돌려준다(받던 것은 멈추고 `.part`는 남김). 바꾸는 동안 `/health`는 새 모델의 `loading`(받는 중이면 `download`). 고른 모델은 상태 폴더의 `server.json`(`model`)에 남아, 다시 시작하면 `--model`보다 앞선다 (`--model`·`server.env`의 `CARRIJ_MODEL`은 처음 값). mDNS TXT의 `model`도 바꿔 다시 알린다. 잘못된 모델은 400 `invalid_model`
   - `GET /v1/models` → `{current, choices, models: [{model, bytes, in_use}]}` (받아 둔·받다 만 모델과 크기). `DELETE /v1/models/{model}` → `{model, deleted}`, 지금 쓰는 모델은 409 `model_in_use`. 둘 다 토큰 필요
-  - 명령줄: `voxt-server set-model <모델>`(다음 시작부터, 한 줄 설치의 `VOXT_MODEL`이 부른다), `voxt-server model-delete <모델>`(이 PC의 앱이 받은 모델을 지울 때), `model-status`의 `installed`(받아 둔 모델과 크기)
+  - 명령줄: `carrij-server set-model <모델>`(다음 시작부터, 한 줄 설치의 `CARRIJ_MODEL`이 부른다), `carrij-server model-delete <모델>`(이 PC의 앱이 받은 모델을 지울 때), `model-status`의 `installed`(받아 둔 모델과 크기)
 - **원격 서버 업데이트** (2026-12-17): `POST /v1/update` (빈 본문, 기기 토큰 필요). PC에서 Mac 서버를 업데이트한다. 서버가 한 줄 설치 스크립트가 하던 일을 스스로 한다
-  - 받는 곳은 서버에 정해 둔다: 이 저장소의 GitHub 최신 릴리스(`voxt-server-macos-arm64.tar.gz`와 `.sha256`). 요청으로는 바꿀 수 없어, 토큰이 새도 할 수 있는 일은 "공식 최신 버전으로"뿐이다. 시험할 때만 `server.env`의 `VOXT_UPDATE_BASE`로 바꾼다 (Mac 사용자만 쓸 수 있는 파일)
-  - 순서: 받기 → 해시 확인 → 설치 폴더 옆(`~/voxt-server.new`)에 풀기 → 그 안의 `voxt-server --version`이 지금보다 새것이면 폴더째 바꾸기(이전 것은 `.old`) → 응답 → 종료 코드 75로 끝남 → launchd(`KeepAlive`: 비정상 종료면 다시 띄움)가 새 폴더의 서버를 띄운다. 설정(`server.env`)·서버 ID·기기·모델은 설치 폴더 밖이라 그대로
+  - 받는 곳은 서버에 정해 둔다: 이 저장소의 GitHub 최신 릴리스(`carrij-server-macos-arm64.tar.gz`와 `.sha256`). 요청으로는 바꿀 수 없어, 토큰이 새도 할 수 있는 일은 "공식 최신 버전으로"뿐이다. 시험할 때만 `server.env`의 `CARRIJ_UPDATE_BASE`로 바꾼다 (Mac 사용자만 쓸 수 있는 파일)
+  - 순서: 받기 → 해시 확인 → 설치 폴더 옆(`~/carrij-server.new`)에 풀기 → 그 안의 `carrij-server --version`이 지금보다 새것이면 폴더째 바꾸기(이전 것은 `.old`) → 응답 → 종료 코드 75로 끝남 → launchd(`KeepAlive`: 비정상 종료면 다시 띄움)가 새 폴더의 서버를 띄운다. 설정(`server.env`)·서버 ID·기기·모델은 설치 폴더 밖이라 그대로
   - 응답(Mac 서버): 202 `{status: "updating", from, to}`, 200 `{status: "current", version}`(최신 릴리스가 지금보다 새것이 아님), 409 `busy`(받아쓰는 중)·`update_in_progress`, 501 `update_unsupported`(launchd 서비스로 설치한 Mac 서버가 아님: 손으로 띄운 서버, Windows), 502 `update_failed`(받기·해시·풀기 실패. 설치 폴더는 그대로), 401
   - 받는 동안 응답을 붙잡아 두므로(묶음 약 70MB) 앱은 넉넉히 기다린다
-  - 앱: `/health`의 `version`을 읽어, 원격 서버가 앱보다 예전 버전이면 앱 업데이트와 같은 흐름으로 알린다 (§7.2). 서버 버전마다 트레이 알림을 한 번(포커스를 가져가지 않음), 설정 창 맨 위 카드에 "서버 새 버전 … 사용 가능 (지금 …)", 그 릴리스 노트 요약과 "변경 사항 전체 보기", "서버 업데이트" 단추. 갈 버전은 이 앱과 최신 릴리스 중 새것(서버는 최신 릴리스를 받는다). 이 PC가 녹음·받아쓰는 중이면 요청하지 않고 이유를 알린다 ("서버 PC에 알리기"는 다시 시작하지 않아 막지 않음). 서버가 이 앱과 같은 버전이지만 새 릴리스보다 예전이면 서버 카드는 없고, 앱 카드에 "서버도 업데이트가 필요합니다 · voxt를 업데이트하면 이 자리에서 이어서"를 붙인다. 누르면 `POST /v1/update`, 서버가 새 버전으로 다시 붙을 때까지 "업데이트하는 중" (3분이 지나도 안 붙으면 실패로 알림). 501 `update_unsupported`(손으로 띄운 서버)면 단추가 Mac에서 실행할 업데이트 명령(`curl … voxt-server-setup.sh | sh`)의 "명령 복사"가 된다. 200 `current`면 알림을 닫는다. 저절로 업데이트하지 않는다 (앱 업데이트와 같이 알리기만).
+  - 앱: `/health`의 `version`을 읽어, 원격 서버가 앱보다 예전 버전이면 앱 업데이트와 같은 흐름으로 알린다 (§7.2). 서버 버전마다 트레이 알림을 한 번(포커스를 가져가지 않음), 설정 창 맨 위 카드에 "서버 새 버전 … 사용 가능 (지금 …)", 그 릴리스 노트 요약과 "변경 사항 전체 보기", "서버 업데이트" 단추. 갈 버전은 이 앱과 최신 릴리스 중 새것(서버는 최신 릴리스를 받는다). 이 PC가 녹음·받아쓰는 중이면 요청하지 않고 이유를 알린다 ("서버 PC에 알리기"는 다시 시작하지 않아 막지 않음). 서버가 이 앱과 같은 버전이지만 새 릴리스보다 예전이면 서버 카드는 없고, 앱 카드에 "서버도 업데이트가 필요합니다 · Carrij를 업데이트하면 이 자리에서 이어서"를 붙인다. 누르면 `POST /v1/update`, 서버가 새 버전으로 다시 붙을 때까지 "업데이트하는 중" (3분이 지나도 안 붙으면 실패로 알림). 501 `update_unsupported`(손으로 띄운 서버)면 단추가 Mac에서 실행할 업데이트 명령(`curl … carrij-server-setup.sh | sh`)의 "명령 복사"가 된다. 200 `current`면 알림을 닫는다. 저절로 업데이트하지 않는다 (앱 업데이트와 같이 알리기만).
 - **`GET /health`의 `download`**: 첫 실행에 모델 파일을 받는 동안 `{"done": 받은 바이트, "total": 전체 바이트}`를 더한다 (2026-12-16, C# 서버). 앱은 이것으로 "모델 받는 중 (1.2/2.3GB, 52%)"을 보여 준다. 받는 중이 아니면 없다
-- **인증**: 원격 서버(`--remote`)는 페어링한 기기 토큰만 받는다. 앱이 띄운 서버는 실행별 토큰(`VOXT_TOKEN`)을 받고, 공유 중(`--hosted`)이면 그 토큰은 이 PC(루프백)에서 온 요청에만 통한다
+- **인증**: 원격 서버(`--remote`)는 페어링한 기기 토큰만 받는다. 앱이 띄운 서버는 실행별 토큰(`CARRIJ_TOKEN`)을 받고, 공유 중(`--hosted`)이면 그 토큰은 이 PC(루프백)에서 온 요청에만 통한다
 - 평문 HTTP라 같은 LAN에서 페어링 순간을 엿보면 코드를 가로챌 수 있다. LAN만 쓰는 전제에서 지금의 고정 토큰과 같은 수준으로 보고 받아들인다
 
 #### 앱
-- **서버 찾기**: Windows의 mDNS(`DnsServiceBrowse`, dnsapi.dll), macOS의 dns_sd(모든 인터페이스의 주소를 모아 한 번에)로 `_voxt._tcp`를 찾는다. 시스템 mDNS를 쓰므로 5353 포트를 직접 열지 않고 방화벽 확인 창도 뜨지 않는다. 일반 DNS를 거치지 않아 `.local` 가로채기 문제가 없다. 찾기 응답에 함께 오는 SRV·TXT·A 레코드에서 주소를 읽고, 없을 때만 `DnsServiceResolve`로 묻는다 (시험에서 `DnsServiceResolve`는 응답하지 않는 경우가 있었다). 주소가 여러 개면 사설 LAN 주소를 고르고 IPv4로 저장
+- **서버 찾기**: Windows의 mDNS(`DnsServiceBrowse`, dnsapi.dll), macOS의 dns_sd(모든 인터페이스의 주소를 모아 한 번에)로 `_carrij._tcp`를 찾는다. 시스템 mDNS를 쓰므로 5353 포트를 직접 열지 않고 방화벽 확인 창도 뜨지 않는다. 일반 DNS를 거치지 않아 `.local` 가로채기 문제가 없다. 찾기 응답에 함께 오는 SRV·TXT·A 레코드에서 주소를 읽고, 없을 때만 `DnsServiceResolve`로 묻는다 (시험에서 `DnsServiceResolve`는 응답하지 않는 경우가 있었다). 주소가 여러 개면 사설 LAN 주소를 고르고 IPv4로 저장
 - **설정**: `server`에 `id`·`name`을 더한다 (`url`·`token`은 그대로). 페어링하면 앱이 `url`(IP)·`token`·`id`·`name`을 쓴다. 손으로 `url`만 적은 기존 방식도 계속 동작
 - **주소가 바뀌었을 때**: 원격 서버에 연결이 안 되고 `id`가 있으면 mDNS로 같은 `id`를 찾아 새 주소로 바꾸고 저장한다. 그래서 공유기에서 IP를 고정하지 않아도 된다
 - **401**: "이 PC의 연결이 해제됐습니다, 다시 페어링해 주세요"로 표시 (서버에서 `--remove`했거나 서버를 새로 설치한 경우)
@@ -366,9 +366,9 @@ voxt/
   - **실행 장치** (고급): 이 PC의 서버가 인코더를 돌릴 곳 "자동 / CPU" (`server.device`의 `auto`·`cpu`, §4.1). 바꾸면 모델을 바꿀 때처럼 묻지 않고 저장한 뒤 서버를 다시 띄운다. 그 장치에 맞는 인코더가 없으면 서버가 받고(2.0 CPU 약 2.1GB), 받는 동안은 진행을 보인다. 원격 서버를 쓰는 동안은 그 서버가 정하므로 흐리게 하고 이유를 적는다. 녹음·변환 중에는 막는다. `settings.json`에 `webgpu`가 있으면 어느 쪽도 고르지 않은 채 그 값을 설명에 보인다
   - **받은 모델** (고급): 이 PC(원격이면 그 서버)에 받아 둔 모델과 크기. 지금 쓰는 모델은 "쓰는 중", 나머지는 "지우기"를 두 번 눌러(두 번째는 "정말 지우기") 지운다. 이 PC는 서버 실행 파일의 `model-status`·`model-delete`로(서버가 꺼져 있어도, 받다 만 것도), 원격은 `/v1/models`로. 고급을 펼칠 때 확인
   - 원격 서버에서 "이 PC"로 바꿀 때의 받기 확인 줄에도 받을 모델(2.0 / nano)을 고르는 칸이 있다 (그동안 모델 칸은 원격 서버의 모델이므로)
-  - **이 컴퓨터가 이미 voxt 서버면** (운영체제가 아니라 역할로 본다): 처음 실행에 모델이 이미 있어도 이 컴퓨터의 voxt 서버가 보이면(3초 찾기, 못 찾으면 `127.0.0.1:8765/health`에 토큰 없이 물어 voxt 형식의 401이나 `server_id`가 든 200이면 서버로 본다. macOS는 로컬 네트워크 허용 전에는 mDNS가 아무것도 보지 못하지만 같은 컴퓨터 안의 통신은 막지 않는다) 서버를 띄우지 않고 첫 실행 대화 상자로 묻는다 (서버와 모델 폴더를 같이 쓰므로 그냥 두면 묻지 않고 모델을 한 번 더 올린다). "이 PC"를 고르는 화면(첫 실행 대화 상자, 받기 확인 줄)이 보일 때 같은 네트워크를 찾아, 찾은 voxt 서버가 알린 주소 중 하나가 이 컴퓨터의 주소(루프백 제외)면 "이 PC는 이미 voxt 서버로 쓰이고 있습니다 (‘이름’). 같은 모델을 한 번 더 올리지 않으려면 서버 목록에서 이 서버에 연결하세요"를 보인다. "이 PC"는 막지 않는다 (모델을 한 번 더 올려 메모리를 더 쓴다). 앱이 띄우는 서버는 LAN에 알리지 않으므로 해당 없음
+  - **이 컴퓨터가 이미 Carrij 서버면** (운영체제가 아니라 역할로 본다): 처음 실행에 모델이 이미 있어도 이 컴퓨터의 Carrij 서버가 보이면(3초 찾기, 못 찾으면 `127.0.0.1:8765/health`에 토큰 없이 물어 Carrij 형식의 401이나 `server_id`가 든 200이면 서버로 본다. macOS는 로컬 네트워크 허용 전에는 mDNS가 아무것도 보지 못하지만 같은 컴퓨터 안의 통신은 막지 않는다) 서버를 띄우지 않고 첫 실행 대화 상자로 묻는다 (서버와 모델 폴더를 같이 쓰므로 그냥 두면 묻지 않고 모델을 한 번 더 올린다). "이 PC"를 고르는 화면(첫 실행 대화 상자, 받기 확인 줄)이 보일 때 같은 네트워크를 찾아, 찾은 Carrij 서버가 알린 주소 중 하나가 이 컴퓨터의 주소(루프백 제외)면 "이 PC는 이미 Carrij 서버로 쓰이고 있습니다 (‘이름’). 같은 모델을 한 번 더 올리지 않으려면 서버 목록에서 이 서버에 연결하세요"를 보인다. "이 PC"는 막지 않는다 (모델을 한 번 더 올려 메모리를 더 쓴다). 앱이 띄우는 서버는 LAN에 알리지 않으므로 해당 없음
   - **찾은 서버에서 "연결"** (코드 입력 화면): 맨 위에 그 서버에 붙여 넣을 짧은 명령(`pair.sh --accept …`)과 "복사", 그 아래 "또는 `pair.sh`가 보여 주는 숫자 6자리" 칸. 화면을 열면 비밀값 기다리기를 시작하고(이미 기다리는 중이면 같은 값) 그 서버 주소를 찾기 결과와 함께 매번 보내 볼 곳에 더한다 (주소로 연결한 서버처럼 찾기에 안 보여도). 명령이든 코드든 먼저 되는 쪽으로 연결하고, 화면을 닫으면(취소·코드로 연결) 그 기다리기도 거둔다 ("명령 복사"로 설치 명령 칸을 열어 두었으면 둔다). 고전 방법도 어차피 Mac 터미널에 가야 하므로, 그 자리에서 더 쉬운 길을 보인다
-  - **Mac에 새로 설치** ("명령 한 줄로 연결"): 서버 찾기 맨 위의 "명령 복사"는 비밀값과 서버가 쓸 모델(옆의 2.0 / nano, 기본 2.0. `VOXT_MODEL`)이 든 한 줄 설치 명령을 복사하고, 이미 설치한 서버용 짧은 명령(`sh ~/voxt-server/pair.sh --accept …`)도 함께 보인다. 기다리는 동안(30분) 앱은 3초씩 찾고 찾은 서버마다 그 값으로 `/v1/pair`를 보낸다(2초 쉼). 아직 명령 전이면 서버가 "열려 있지 않음"으로 답하고 횟수를 세지 않는다. 다른 코드가 열린 서버에는 두 번까지만 보낸다(남의 페어링의 틀린 횟수를 다 쓰지 않게). 기다리기는 컨트롤러가 가져 설정 창을 닫아도 계속되고, 연결되면 트레이 알림
+  - **Mac에 새로 설치** ("명령 한 줄로 연결"): 서버 찾기 맨 위의 "명령 복사"는 비밀값과 서버가 쓸 모델(옆의 2.0 / nano, 기본 2.0. `CARRIJ_MODEL`)이 든 한 줄 설치 명령을 복사하고, 이미 설치한 서버용 짧은 명령(`sh ~/carrij-server/pair.sh --accept …`)도 함께 보인다. 기다리는 동안(30분) 앱은 3초씩 찾고 찾은 서버마다 그 값으로 `/v1/pair`를 보낸다(2초 쉼). 아직 명령 전이면 서버가 "열려 있지 않음"으로 답하고 횟수를 세지 않는다. 다른 코드가 열린 서버에는 두 번까지만 보낸다(남의 페어링의 틀린 횟수를 다 쓰지 않게). 기다리기는 컨트롤러가 가져 설정 창을 닫아도 계속되고, 연결되면 트레이 알림
   - 카드는 펼치는 줄(`SettingExpander`)이다. "원격 서버"일 때만 ▾가 있다. 원격에 연결해 둔 채 창을 열면 접혀 있고, 페어링이 끝나면 접는다. 아래 "세부 조정"·"고급"도 같은 컨트롤
   - "원격 서버"를 고르면 아래로 서버 찾기가 펼쳐진다: "찾기"를 누르면 같은 네트워크에서 5초 동안 찾은 서버 목록(이름, 모델, 주소, 고른 서버의 실제 연결 상태). 찾는 것은 단추를 누를 때만 → "연결"을 누르면 페어링 칸(여섯 칸, 숫자만, 붙여넣기 가능, 여섯 자리가 차면 바로 페어링) → 저장 → 바로 연결. "주소 직접 입력"(mDNS가 막힌 네트워크용. IP나 `IP:포트`, 포트가 없으면 8765. 같은 페어링 코드를 씀)도 여기에
   - 페어링 전에는 설정이 그대로 이 PC라서, 카드 설명이 "지금은 이 PC에서 실행"이라고 알리고 모델 카드는 "연결 전"으로 고를 수 없다
@@ -378,16 +378,16 @@ voxt/
 - §6.5의 "서버 주소·토큰은 `settings.json`에서만"은 이 카드로 바뀐다. 서버 폴더·장치·시간 제한은 계속 파일에서만
 
 #### Windows PC가 서버를 공유 (2026-12-17)
-voxt를 쓰는 Windows PC가 자기 서버를 같은 네트워크의 다른 PC에도 나눠 준다. 서버만 켜 두는 Windows 컴퓨터도 앱을 설치하고 공유를 켠다 (따로 설치하는 Windows 서버 묶음은 없다, `docs/DECISIONS.md`).
+Carrij를 쓰는 Windows PC가 자기 서버를 같은 네트워크의 다른 PC에도 나눠 준다. 서버만 켜 두는 Windows 컴퓨터도 앱을 설치하고 공유를 켠다 (따로 설치하는 Windows 서버 묶음은 없다, `docs/DECISIONS.md`).
 - **설정**: `server.share` (기본 꺼짐). "이 PC"에서 서버를 띄울 때만 뜻이 있다 (원격 서버를 쓰거나 고르지 않았으면 흐리게). Windows 앱에만 보인다
-- **서버 실행**: 공유를 켜면 앱이 띄우는 서버에 `--remote --hosted --port 8765`를 더한다 (`--remote`라 `0.0.0.0`에서 듣는다). 실행별 토큰(`VOXT_TOKEN`)으로 이 PC가 붙고(루프백에서만), 다른 PC는 페어링한 기기 토큰으로 붙는다. 상태 폴더는 `%LOCALAPPDATA%\voxt\server\`. 공유를 켜고 끄면 서버를 다시 띄운다 (녹음·받아쓰는 중에는 막음). 8765 포트를 이미 쓰고 있으면 서버 오류로 보인다
+- **서버 실행**: 공유를 켜면 앱이 띄우는 서버에 `--remote --hosted --port 8765`를 더한다 (`--remote`라 `0.0.0.0`에서 듣는다). 실행별 토큰(`CARRIJ_TOKEN`)으로 이 PC가 붙고(루프백에서만), 다른 PC는 페어링한 기기 토큰으로 붙는다. 상태 폴더는 `%LOCALAPPDATA%\carrij\server\`. 공유를 켜고 끄면 서버를 다시 띄운다 (녹음·받아쓰는 중에는 막음). 8765 포트를 이미 쓰고 있으면 서버 오류로 보인다
 - **모델**: 공유하는 동안 모델은 원격 서버처럼 서버(상태 폴더의 `server.json`)가 정한다. 이 PC의 모델 칸도 서버를 다시 띄우지 않고 `POST /v1/model`을 보낸다. 다른 PC가 바꾼 모델은 이 PC의 `server.model`에도 옮겨 적어, 공유를 꺼도 같은 모델로 뜬다. 공유를 켤 때 서버를 띄우기 전에 `set-model <server.model>`로 지금 모델을 맞춘다
-- **방화벽**: 공유를 켤 때 관리자 확인(UAC) 한 번으로 규칙 "voxt server"(들어오는 TCP 8765, 개인 프로필만)를 더하고, 끌 때 같은 방법으로 지운다. 관리자 확인을 취소하면 공유를 켜지 않는다. 지금 연결된 네트워크가 "공용"이면(Windows 네트워크 목록 관리자) 다른 PC가 닿지 못한다고 공유 줄의 설명 아래에 경고 색으로 알리고, 개인 네트워크로 바꾸는 곳을 안내한다
-- **다른 PC 연결**: 이 PC의 설정 창(공유 줄 아래)에 "PC 연결" 단추. 누르면 `voxt-server pair --open --json`이 코드를 열고 `{code, expires}`를 돌려준다(기다리지 않고 끝남). 6자리를 크게 5분 동안 보이고, 연결한 PC 목록(`pair --list --json`)은 코드를 보이는 동안 3초마다 다시 읽는다. 목록의 PC마다 "끊기"(`pair --remove <ID>`)
-- **mDNS TXT `host=app`**: 앱이 띄운 서버. 다른 PC는 이 서버에 "연결"을 누르면 Mac의 `pair.sh` 명령 대신 "서버 PC의 voxt 설정 창 → PC 연결의 숫자 6자리"를 안내한다. 주소를 직접 입력하면 찾기 목록에서 같은 주소·포트의 서버를 찾아 따르고, 목록에 없어 모르면 Mac 명령과 Windows PC의 "PC 연결"을 함께 안내한다
+- **방화벽**: 공유를 켤 때 관리자 확인(UAC) 한 번으로 규칙 "Carrij server"(들어오는 TCP 8765, 개인 프로필만)를 더하고, 끌 때 같은 방법으로 지운다. 관리자 확인을 취소하면 공유를 켜지 않는다. 지금 연결된 네트워크가 "공용"이면(Windows 네트워크 목록 관리자) 다른 PC가 닿지 못한다고 공유 줄의 설명 아래에 경고 색으로 알리고, 개인 네트워크로 바꾸는 곳을 안내한다
+- **다른 PC 연결**: 이 PC의 설정 창(공유 줄 아래)에 "PC 연결" 단추. 누르면 `carrij-server pair --open --json`이 코드를 열고 `{code, expires}`를 돌려준다(기다리지 않고 끝남). 6자리를 크게 5분 동안 보이고, 연결한 PC 목록(`pair --list --json`)은 코드를 보이는 동안 3초마다 다시 읽는다. 목록의 PC마다 "끊기"(`pair --remove <ID>`)
+- **mDNS TXT `host=app`**: 앱이 띄운 서버. 다른 PC는 이 서버에 "연결"을 누르면 Mac의 `pair.sh` 명령 대신 "서버 PC의 Carrij 설정 창 → PC 연결의 숫자 6자리"를 안내한다. 주소를 직접 입력하면 찾기 목록에서 같은 주소·포트의 서버를 찾아 따르고, 목록에 없어 모르면 Mac 명령과 Windows PC의 "PC 연결"을 함께 안내한다
 - **`/health`의 `update`**: 이 서버를 어떻게 업데이트하는지. `self`(launchd 서비스로 설치한 Mac 서버, `POST /v1/update`로 스스로), `app`(앱이 띄운 서버, 그 PC의 앱 업데이트로), `manual`(손으로 띄운 서버)
-- **원격 업데이트 요청** (`--hosted` 서버의 `POST /v1/update`): 서버는 스스로 바꾸지 않고 stdout에 `VOXT_UPDATE_REQUESTED name=<기기 이름>`을 써서 자기를 띄운 앱에 알린 뒤 202 `{status: "notified"}`. 그 PC의 앱은 트레이 알림(포커스를 가져가지 않음) "<기기 이름>에서 서버 업데이트를 요청했습니다"를 띄우고 업데이트를 확인한다. 실제 업데이트는 그 PC에서 누를 때만 (그 PC를 쓰는 사람이 모르는 사이 앱이 다시 시작하지 않게)
-- **업데이트를 부탁한 PC**: `update`가 `app`이면 단추는 "서버 PC에 알리기", 알린 뒤 "서버 PC에 알렸습니다 · 그 PC에서 voxt를 업데이트하면 서버도 함께 바뀝니다". `manual`이면(또는 서버가 501로 답하면) 단추 없이 "서버에 새 버전이 있습니다 (…) · 서버 컴퓨터에서 업데이트하세요". Mac 서버(`self`, 또는 없음)는 앞의 원격 서버 업데이트와 같다. 운영체제를 모르는 문구는 "Mac" 대신 "서버 컴퓨터"
+- **원격 업데이트 요청** (`--hosted` 서버의 `POST /v1/update`): 서버는 스스로 바꾸지 않고 stdout에 `CARRIJ_UPDATE_REQUESTED name=<기기 이름>`을 써서 자기를 띄운 앱에 알린 뒤 202 `{status: "notified"}`. 그 PC의 앱은 트레이 알림(포커스를 가져가지 않음) "<기기 이름>에서 서버 업데이트를 요청했습니다"를 띄우고 업데이트를 확인한다. 실제 업데이트는 그 PC에서 누를 때만 (그 PC를 쓰는 사람이 모르는 사이 앱이 다시 시작하지 않게)
+- **업데이트를 부탁한 PC**: `update`가 `app`이면 단추는 "서버 PC에 알리기", 알린 뒤 "서버 PC에 알렸습니다 · 그 PC에서 Carrij를 업데이트하면 서버도 함께 바뀝니다". `manual`이면(또는 서버가 501로 답하면) 단추 없이 "서버에 새 버전이 있습니다 (…) · 서버 컴퓨터에서 업데이트하세요". Mac 서버(`self`, 또는 없음)는 앞의 원격 서버 업데이트와 같다. 운영체제를 모르는 문구는 "Mac" 대신 "서버 컴퓨터"
 
 #### 검증
 - 서버 테스트: 코드 만료·재사용·5회 실패, 기기 토큰 인증과 `--remove` 즉시 반영, `/v1/pair` 외에는 토큰 필요
@@ -406,32 +406,32 @@ voxt를 쓰는 Windows PC가 자기 서버를 같은 네트워크의 다른 PC�
 
 ### 7.2 배포 파일 (GitHub Release)
 Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로 끝나게 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` "배포"). 앱과 서버는 같은 버전 번호를 쓴다.
-- **Windows 설치 파일** (`voxt-app-win-Setup.exe`, Velopack. 구현함): `voxt.exe`와 서버(`server\`, 둘 다 .NET 런타임 포함, win-x64), 라이선스. 관리자 권한 없이 `%LOCALAPPDATA%\voxt-app`에 설치하고 시작 메뉴 바로 가기와 "설치된 앱"의 제거 항목을 만든 뒤 바로 실행한다
-  - 설치 폴더는 데이터 폴더(`%LOCALAPPDATA%\voxt`: 설정, 모델, 로그)와 따로 둔다. 제거하면 설치 폴더를 통째로 지우므로 같으면 모델(수 GB)과 설정까지 지워진다. packId `voxt-app`은 바꾸지 않는다 (바꾸면 업데이트가 끊긴다)
+- **Windows 설치 파일** (`carrij-app-win-Setup.exe`, Velopack. 구현함): `carrij.exe`와 서버(`server\`, 둘 다 .NET 런타임 포함, win-x64), 라이선스. 관리자 권한 없이 `%LOCALAPPDATA%\carrij-app`에 설치하고 시작 메뉴 바로 가기와 "설치된 앱"의 제거 항목을 만든 뒤 바로 실행한다
+  - 설치 폴더는 데이터 폴더(`%LOCALAPPDATA%\carrij`: 설정, 모델, 로그)와 따로 둔다. 제거하면 설치 폴더를 통째로 지우므로 같으면 모델(수 GB)과 설정까지 지워진다. packId `carrij-app`은 바꾸지 않는다 (바꾸면 업데이트가 끊긴다)
   - 제거할 때 자동 실행 등록을 지운다 (`Program.Main`의 Velopack 훅). 데이터 폴더는 남긴다
   - 진입점은 `Program.Main`: Velopack이 설치·업데이트·제거 때 부르면 그 일만 하고 끝난다. 그 밖에는 Avalonia 앱
-  - 설치 없이 쓰는 `voxt-app-win-Portable.zip`도 함께 낸다
+  - 설치 없이 쓰는 `carrij-app-win-Portable.zip`도 함께 낸다
   - 서명하지 않는다: 처음에 SmartScreen 경고가 뜬다 (README에 안내)
 - **업데이트** (구현함): 앱이 시작 3초 뒤, 그다음 6시간마다 GitHub Release를 확인한다(`Updater`). 설정 창을 열 때 확인한 지 1시간이 넘었으면(또는 아직 확인하지 않았거나 실패했으면) 다시 확인한다. 새 버전이 있으면 트레이 알림을 한 번 띄우고(포커스를 가져가지 않음), 설정 창 맨 위 카드에 "새 버전 … · 업데이트"를 보인다.
   - 카드에는 그 릴리스 노트의 요약과 "변경 사항 전체 보기"(브라우저로 릴리스 페이지)를 함께 보인다. 요약은 GitHub API(`/repos/…/releases/tags/v<버전>`)의 본문에서 화면 언어 부분(영어 `---` 한국어)의 첫 목록 항목을 3개까지, 항목마다 첫 문장만 마크다운 없이 뽑는다(`ReleaseNotes`). 노트를 받지 못하면 요약 없이 알린다 누르면 받아서, 앱을 정상 종료(설정 저장·서버 정리)한 뒤 바꾸고 다시 실행한다. 저절로 바꾸지 않는다. 녹음·받아쓰는 중에는 하지 않는다. 설치 파일로 설치하지 않은 실행(개발 빌드)은 확인하지 않는다. "고급 → 버전"에서 지금 버전을 보고 직접 확인할 수 있다
 - **Mac 앱**: 배포하지 않는다 (서명 문제가 풀릴 때까지, `docs/DECISIONS.md` "Mac 앱"). 개발용으로 `tools/mac-app.sh`가 ad-hoc 서명 번들을 만든다
-- **Mac 서버** (구현함): `voxt-server-macos-arm64.tar.gz`(osx-arm64, .NET 런타임 포함, launchd 스크립트, 실행 권한을 넣어 묶음)와 `.sha256`, 한 줄 설치 스크립트 `voxt-server-setup.sh`(저장소의 `server/deploy/macos/setup.sh`)
-  - `curl -fsSL https://github.com/LOONACIA/voxt/releases/latest/download/voxt-server-setup.sh | sh`: 받기 → 해시 확인 → `~/voxt-server`에 옆 폴더로 풀고 폴더째 바꾸기 → `install.sh`(사용자 서비스 등록·다시 시작) → 처음이면 바로 페어링 코드. sudo를 묻지 않는다
+- **Mac 서버** (구현함): `carrij-server-macos-arm64.tar.gz`(osx-arm64, .NET 런타임 포함, launchd 스크립트, 실행 권한을 넣어 묶음)와 `.sha256`, 한 줄 설치 스크립트 `carrij-server-setup.sh`(저장소의 `server/deploy/macos/setup.sh`)
+  - `curl -fsSL https://github.com/LOONACIA/Carrij/releases/latest/download/carrij-server-setup.sh | sh`: 받기 → 해시 확인 → `~/carrij-server`에 옆 폴더로 풀고 폴더째 바꾸기 → `install.sh`(사용자 서비스 등록·다시 시작) → 처음이면 바로 페어링 코드. sudo를 묻지 않는다
   - 다시 실행하면 업데이트다. `server.env`·서버 ID·페어링한 기기·모델은 그대로
   - PC 앱의 "서버 업데이트"로도 한다 (§6.7 `POST /v1/update`): 서버가 같은 순서로 받아 폴더를 바꾸고 끝나면 launchd가 새 서버를 띄운다. `install.sh`는 다시 돌리지 않으므로 LaunchAgent(plist)를 바꾸는 릴리스는 한 줄 설치 스크립트로 업데이트해야 한다
   - curl로 받은 파일에는 격리 표시가 붙지 않는다 (브라우저로 받은 묶음은 `install.sh`가 지운다)
 - **모델**: 첫 실행 때 서버가 Hugging Face에서 받는다 (§4.1, 구현함)
 - **첫 실행**: 설정 창을 열어 진행 상황(모델 받는 중 → 준비됨)과 단축키 안내를 보여 준다. 사용자가 방금 설치하거나 exe를 실행한 직후라 포커스를 가져가도 된다. 설정 파일이 없던 실행을 첫 실행으로 본다 (구현함)
 - **모델 받기는 묻고 나서** (구현함): 원격 서버를 쓸 사람이 모르는 사이 수 GB를 받지 않게 한다
-  - 첫 실행에 앱이 `voxt-server model-status`(모델을 다 받았는지와 더 받을 바이트, 받다 만 `.part`는 뺌, JSON 한 줄)로 묻고, 모델이 없으면 `server.runLocal`을 false로 두고 서버를 띄우지 않는다 (상태 `Off`, "받아쓸 곳을 고르지 않음"). 이미 받아 둔 모델이 있으면 묻지 않고 띄운다
-  - 설정 창 위에 대화 상자 "어디서 받아쓸까요?"(`ServerChoiceDialog`): **이 PC에서**(누르면 같은 창에서 받을 모델 2.0 / nano를 고른다: 모델마다 받을 크기나 "이미 받아 둠", CPU 코어 8개 이상이면 2.0, 아니면 nano에 "이 PC에 추천". Esc·"뒤로"는 앞 단계로) / **voxt 서버에 연결**(서버 카드의 원격 서버 고르기를 펼치고 같은 네트워크를 한 번 찾음) / 나중에(Esc). 떠 있는 동안 뒤의 설정 창은 어둡게 덮는다. 고르지 않은 채 설정 창을 다시 열면 다시 묻는다. "그만 받기"로 돌아온 때는 묻지 않는다 (서버 카드에서 고른다). 서버 카드의 유형 칸은 비어 있다
+  - 첫 실행에 앱이 `carrij-server model-status`(모델을 다 받았는지와 더 받을 바이트, 받다 만 `.part`는 뺌, JSON 한 줄)로 묻고, 모델이 없으면 `server.runLocal`을 false로 두고 서버를 띄우지 않는다 (상태 `Off`, "받아쓸 곳을 고르지 않음"). 이미 받아 둔 모델이 있으면 묻지 않고 띄운다
+  - 설정 창 위에 대화 상자 "어디서 받아쓸까요?"(`ServerChoiceDialog`): **이 PC에서**(누르면 같은 창에서 받을 모델 2.0 / nano를 고른다: 모델마다 받을 크기나 "이미 받아 둠", CPU 코어 8개 이상이면 2.0, 아니면 nano에 "이 PC에 추천". Esc·"뒤로"는 앞 단계로) / **Carrij 서버에 연결**(서버 카드의 원격 서버 고르기를 펼치고 같은 네트워크를 한 번 찾음) / 나중에(Esc). 떠 있는 동안 뒤의 설정 창은 어둡게 덮는다. 고르지 않은 채 설정 창을 다시 열면 다시 묻는다. "그만 받기"로 돌아온 때는 묻지 않는다 (서버 카드에서 고른다). 서버 카드의 유형 칸은 비어 있다
   - 서버 카드에서 "원격 서버"를 고를 때도 같은 네트워크를 한 번(5초) 찾는다. 그 뒤로는 "찾기"를 누를 때만
   - 이 상태에서 단축키를 누르면 오버레이로 "받아쓸 곳을 아직 고르지 않았습니다"
   - 나중에 서버 카드에서 "이 PC"를 고르면(원격에서 돌아올 때도) 모델이 있으면 바로 바꾸고, 없으면 카드 안에 크기를 보이고 **받기 / 취소**를 묻는다. 고르기 전의 모델 칸(2.0·nano)을 바꾸면 받을 크기도 다시 보인다
   - 받는 중에는 맨 위 카드에 **그만 받기**: 이 PC 서버를 끄고 고르기 전으로 돌아간다. 받은 파일은 남아 다음에 이어 받는다
   - 서버 오류면 맨 위 카드의 원인 옆에 **다시 시도**(서버 다시 띄우기. 받다 멈춘 모델은 이어 받음)
   - `server.runLocal`의 기본값은 false(아직 고르지 않음). 첫 실행에 모델이 이미 있고 이 컴퓨터가 서버가 아니면 true로 두고 바로 띄운다
-- **아이콘**: exe·설치 파일·시작 메뉴·설정 창·트레이는 같은 그림 `app/Voxt.WinApp/voxt.ico`
+- **아이콘**: exe·설치 파일·시작 메뉴·설정 창·트레이는 같은 그림 `app/Carrij.WinApp/carrij.ico`
 - **릴리스 스크립트** (`tools/release.ps1`, 구현함): 앱·서버 csproj의 버전이 같은지 확인 → 앱과 서버를 따로 `dotnet publish`(self-contained, publish에는 `BundleServer.targets`가 없으므로) → `.lib`·`.pdb` 빼기 → 라이선스 복사 → 들어 있어야 할 파일 확인 → `vpk pack` → Mac 묶음·해시·설치 스크립트. 결과는 `out/release/dist`. 올리기는 `v*` 태그를 push하면 GitHub Actions가 같은 스크립트로 만들어 초안 릴리스에 올리고, 공개는 사람이 초안을 확인하고 누른다 (`docs/DEVELOPMENT.md` "릴리스 파일"). Velopack의 `releases.win.json`·`*.nupkg`도 함께 올려야 앱이 새 버전을 찾는다
 - **라이선스**: 저장소 루트 `LICENSE`(MIT)와 `THIRD-PARTY-NOTICES.md`(구성 요소, 글꼴, 모델 Apache 2.0). 배포 파일에도 넣는다
 

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- macOS 앱: Avalonia 공용 화면(Carrij.Ui)과 macOS 구현(Carrij.Mac)을 조립한다. 앱 번들은 tools/mac-app.sh -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Carrij.MacApp</RootNamespace>
+    <AssemblyName>carrij</AssemblyName>
+    <Version>0.2.0</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <ProjectReference Include="../Carrij.Ui/Carrij.Ui.csproj" />
+    <ProjectReference Include="../Carrij.Mac/Carrij.Mac.csproj" />
+    <None Include="Info.plist" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>macos</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <!-- macOS가 권한 대화 상자에서 앱 코드와 별개로 읽는 문구. 번들로 내보낼 때만 복사한다. -->
+  <Target Name="PublishUsageDescriptions" AfterTargets="Publish"
+          Condition="$([System.String]::Copy('$(PublishDir)').TrimEnd('/').EndsWith('.app/Contents/MacOS'))">
+    <ItemGroup>
+      <UsageDescription Include="Resources/**/InfoPlist.strings" />
+    </ItemGroup>
+    <Copy SourceFiles="@(UsageDescription)" DestinationFiles="@(UsageDescription->'$(PublishDir)/../%(Identity)')" />
+  </Target>
+  <Import Project="../BundleServer.targets" />
+</Project>

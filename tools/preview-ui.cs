@@ -8,10 +8,10 @@
 // permission 단축키 권한 없음(macOS 27.3 안내). permission-override: 오버라이드만 남음(다시 여는 안내 없음).
 // overlay 오버레이는 테마 구분 없이 overlay-<상태>.png
 // <장면>[-<단계>]-<Light|Dark>.png 및 a11y[-controls|-models|-servers|-pair].txt
-#:project ../app/Voxt.Ui/Voxt.Ui.csproj
+#:project ../app/Carrij.Ui/Carrij.Ui.csproj
 #:package Avalonia.Headless@12.2.2
 #:package Avalonia.Skia@12.2.2
-#:property AssemblyName=voxt-preview
+#:property AssemblyName=carrij-preview
 #:property PublishAot=false
 #:property NuGetAudit=false
 
@@ -28,17 +28,17 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
-using Voxt.Presentation;
-using Voxt.Ui;
-using Voxt.Ui.Controls;
+using Carrij.Presentation;
+using Carrij.Ui;
+using Carrij.Ui.Controls;
 
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
-using Voxt;
-using Voxt.Audio;
-using Voxt.Input;
-using Voxt.Output;
-using Voxt.Client;
+using Carrij;
+using Carrij.Audio;
+using Carrij.Input;
+using Carrij.Output;
+using Carrij.Client;
 
 string[] all = ["controls", "local", "remote", "pending", "status", "choose", "update", "server-update", "share", "combo", "caption", "a11y", "overlay", "permission", "permission-override"];
 var options = args.ToList();
@@ -134,7 +134,7 @@ void Overlay()
 
 void RunScene(string scene, ThemeVariant theme)
 {
-    var dir = Directory.CreateTempSubdirectory("voxt-preview-");
+    var dir = Directory.CreateTempSubdirectory("carrij-preview-");
     try
     {
         OpenSettings(scene, theme, dir.FullName);
@@ -250,7 +250,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 // 유형 칸에서 "이 PC"를 고름 → 받기 확인 (서버 목록 대신). Esc로 원격 그대로
                 vm.Server.ServerKindIndex = 0;
                 Snap("local");
-                // 이 컴퓨터에서 voxt 서버가 이미 돌고 있음을 찾은 뒤: 원격으로 연결하라는 안내 (가짜 찾기 결과)
+                // 이 컴퓨터에서 Carrij 서버가 이미 돌고 있음을 찾은 뒤: 원격으로 연결하라는 안내 (가짜 찾기 결과)
                 vm.Server.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer(UiText.Current.PreviewInstance, UiText.Current.PreviewMac, null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
                 Snap("local-server");
                 vm.Server.HandleEscape();
@@ -304,7 +304,7 @@ void OpenSettings(string scene, ThemeVariant theme, string directory)
                 var dialog = new ServerChoiceDialog(choice) { RequestedThemeVariant = theme, Background = w.Background };
                 dialog.Show();
                 Snap("dialog", dialog);
-                // 이 컴퓨터에서 voxt 서버가 이미 돌고 있음을 찾은 뒤 (가짜 찾기 결과)
+                // 이 컴퓨터에서 Carrij 서버가 이미 돌고 있음을 찾은 뒤 (가짜 찾기 결과)
                 choice.LocalServerHint = vm.Server.Search.LocalServerHint(new DiscoveredServer(UiText.Current.PreviewInstance, UiText.Current.PreviewMac, null, System.Net.IPAddress.Parse("192.168.0.10"), 8765, "2.0", null) { IsLocal = true });
                 Snap("dialog-local-server", dialog);
                 choice.LocalServerHint = Hint.Empty;
@@ -444,7 +444,7 @@ static void Settle() => Dispatcher.UIThread.RunJobs();
 // 0.2.0 릴리스 노트에서 뽑은 요약 (ReleaseNotes.Summarize). 미리보기는 GitHub에 묻지 않는다
 static IReadOnlyList<string> PreviewNotes() => UiText.Current.LanguageCode == "ko"
     ? ["Windows GPU: GPU 드라이버가 Vulkan을 지원하면 GPU(NVIDIA, AMD, Intel)로 모델을 돌립니다.", "장치 고르기: 설정 → 고급 → 실행 장치에서 자동 / CPU를 고릅니다.", "GPU가 있는 PC에는 2.0 모델을 추천합니다"]
-    : ["GPU on Windows: if your GPU driver supports Vulkan, voxt runs the model on the GPU (NVIDIA, AMD, or Intel).", "Choose the device: Settings → Advanced → Run on: Auto / CPU.", "PCs with a GPU are now recommended the 2.0 model"];
+    : ["GPU on Windows: if your GPU driver supports Vulkan, Carrij runs the model on the GPU (NVIDIA, AMD, or Intel).", "Choose the device: Settings → Advanced → Run on: Auto / CPU.", "PCs with a GPU are now recommended the 2.0 model"];
 
 static void SetUpdate(SettingsViewModel vm, Updater u, UpdatePhase phase, string version, int percent)
 {
@@ -578,7 +578,7 @@ sealed class PreviewPorts(string directory) : IAppPaths, IUiDispatcher, IAutosta
     public AutostartState GetState() => _state;
     public void Enable() => _state = AutostartState.On;
     public void Disable() => _state = AutostartState.Off;
-    public string Command => "voxt";
+    public string Command => "carrij";
     public string? Opened { get; private set; }
     public void Open(string path) => Opened = path;
     public string? Clipboard { get; private set; }

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Carrij.Core/Carrij.Core.csproj" />
+    <ProjectReference Include="../Carrij.Presentation/Carrij.Presentation.csproj" />
+    <InternalsVisibleTo Include="Carrij.Mac.Tests" />
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>macos</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+    <None Include="$(IntermediateOutputPath)carrij-watch" Link="carrij-watch" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="BuildWatcher" BeforeTargets="CoreCompile" Condition="$([MSBuild]::IsOSPlatform('OSX'))"
+          Inputs="watch.c" Outputs="$(IntermediateOutputPath)carrij-watch">
+    <Exec Command="clang -Wall -Wextra -O2 watch.c -o &quot;$(IntermediateOutputPath)carrij-watch&quot;" />
+  </Target>
+</Project>

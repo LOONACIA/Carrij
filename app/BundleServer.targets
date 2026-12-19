@@ -1,19 +1,19 @@
 <Project>
   <!--
-    빌드할 때 추론 서버(server/Voxt.Server)를 함께 빌드해 출력 폴더의 server\ 아래에 둔다.
-    앱(ServerHost)은 실행 파일 옆 server\voxt-server.exe를 띄운다. 배포 zip도 같은 배치 (설계 §7.2).
+    빌드할 때 추론 서버(server/Carrij.Server)를 함께 빌드해 출력 폴더의 server\ 아래에 둔다.
+    앱(ServerHost)은 실행 파일 옆 server\carrij-server.exe를 띄운다. 배포 zip도 같은 배치 (설계 §7.2).
     -o로 다른 폴더에 빌드해도 그 폴더의 server\로 간다.
   -->
   <PropertyGroup>
-    <VoxtServerProject>$(MSBuildThisFileDirectory)..\server\Voxt.Server\Voxt.Server.csproj</VoxtServerProject>
+    <CarrijServerProject>$(MSBuildThisFileDirectory)..\server\Carrij.Server\Carrij.Server.csproj</CarrijServerProject>
   </PropertyGroup>
 
-  <Target Name="BuildVoxtServer" AfterTargets="Build" Condition="'$(VoxtSkipServer)' != 'true' and '$(VoxtOtherPlatform)' != 'true'">
+  <Target Name="BuildCarrijServer" AfterTargets="Build" Condition="'$(CarrijSkipServer)' != 'true' and '$(CarrijOtherPlatform)' != 'true'">
     <PropertyGroup>
-      <_VoxtServerOut>$([System.IO.Path]::GetFullPath('$(OutDir)'))server\</_VoxtServerOut>
+      <_CarrijServerOut>$([System.IO.Path]::GetFullPath('$(OutDir)'))server\</_CarrijServerOut>
     </PropertyGroup>
     <!-- 복원은 따로 평가해야 해서 속성을 하나 다르게 준다 -->
-    <MSBuild Projects="$(VoxtServerProject)" Targets="Restore" Properties="Configuration=$(Configuration);_VoxtRestore=true" />
-    <MSBuild Projects="$(VoxtServerProject)" Targets="Build" Properties="Configuration=$(Configuration);OutDir=$(_VoxtServerOut)" />
+    <MSBuild Projects="$(CarrijServerProject)" Targets="Restore" Properties="Configuration=$(Configuration);_CarrijRestore=true" />
+    <MSBuild Projects="$(CarrijServerProject)" Targets="Build" Properties="Configuration=$(Configuration);OutDir=$(_CarrijServerOut)" />
   </Target>
 </Project>

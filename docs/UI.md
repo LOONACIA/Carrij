@@ -1,13 +1,13 @@
 # 화면 지침
 
-앱의 화면(Mac·Windows 공용 Avalonia `app/Voxt.Ui/`, 트레이·오버레이 창 설정은 `app/Voxt.WinApp`·`app/Voxt.MacApp`)을 바꿀 때 읽는다. 화면마다의 설계는 `docs/DESIGN.md` §4.2·§6.5·§6.7, 그렇게 정한 이유와 바뀐 이력은 `docs/DECISIONS.md`.
+앱의 화면(Mac·Windows 공용 Avalonia `app/Carrij.Ui/`, 트레이·오버레이 창 설정은 `app/Carrij.WinApp`·`app/Carrij.MacApp`)을 바꿀 때 읽는다. 화면마다의 설계는 `docs/DESIGN.md` §4.2·§6.5·§6.7, 그렇게 정한 이유와 바뀐 이력은 `docs/DECISIONS.md`.
 
 ## 인상: 종이와 타자기
 
 - 책상 색 바탕(`CanvasBg`)에 모서리가 거의 각진 아이보리 종이 카드(`SurfaceBg`). 어두운 테마는 밤의 수첩. 맨 위 단축키·마이크 카드는 괘선과 빨간 여백 줄이 있는 공책 한 장
 - 단축키는 둥근 타자기 키, 음량은 자 눈금, 켬/끔은 빨간 펜 체크, 고른 선택지는 잉크 밑줄. 오버레이는 테마와 관계없이 아이보리 종이 쪽지
-- 색·글꼴은 `VoxtTheme.cs`가 밝은·어두운 `ThemeDictionaries`에 같은 키로 넣는다 (`CanvasBg`·`SurfaceBg`·`TextPrimary`·`TextSecondary`·`TextMuted`·`Accent`·`FocusRing`·`Status*` 등, Fluent 기본 키도 덮어씀). XAML에서는 `DynamicResource`로만 가리킨다
-- 공용 스타일은 `VoxtStyles.axaml` (주요 단추 `PrimaryButton`, 보조 단추 `ActionButton`, 선택지 `Segment`, 켬/끔 체크 `Switch`, 고르기 목록 ComboBox, 키캡, 포커스 테두리). 새 창도 이것을 쓴다
+- 색·글꼴은 `CarrijTheme.cs`가 밝은·어두운 `ThemeDictionaries`에 같은 키로 넣는다 (`CanvasBg`·`SurfaceBg`·`TextPrimary`·`TextSecondary`·`TextMuted`·`Accent`·`FocusRing`·`Status*` 등, Fluent 기본 키도 덮어씀). XAML에서는 `DynamicResource`로만 가리킨다
+- 공용 스타일은 `CarrijStyles.axaml` (주요 단추 `PrimaryButton`, 보조 단추 `ActionButton`, 선택지 `Segment`, 켬/끔 체크 `Switch`, 고르기 목록 ComboBox, 키캡, 포커스 테두리). 새 창도 이것을 쓴다
 - 글꼴: 본문 `BodyFont`(Windows는 Segoe UI Variable·맑은 고딕, macOS는 Apple SD Gothic Neo), 제목·장 제목·오버레이 주 문구는 마루 부리 `SerifFont`, 키캡·명령·숫자는 Courier Prime `MonoFont`. 작은 본문에는 마루 부리를 쓰지 않는다(한 굵기뿐이라 위계가 흐려짐)
 
 ## 색
@@ -34,7 +34,7 @@
 
 ## 코드
 
-- 무엇을 보일지(글·쓸 수 있는지·안내)와 바꾼 값을 적용하는 일은 `app/Voxt.Presentation`의 ViewModel에 두고, 화면은 바인딩과 그리기만 한다 (구조는 설계 §4.2 "코드 구조")
+- 무엇을 보일지(글·쓸 수 있는지·안내)와 바꾼 값을 적용하는 일은 `app/Carrij.Presentation`의 ViewModel에 두고, 화면은 바인딩과 그리기만 한다 (구조는 설계 §4.2 "코드 구조")
 - 사용자가 바꾼 값은 지금 설정과 다를 때만 적용한다. 설정을 화면에 다시 채울 때 저장이 일어나지 않게 하는 방법이다 (막는 플래그를 두지 않는다)
 - 안내 줄은 ViewModel의 `Hint`(글·종류·알릴지)로 내고 창이 그린다 (아이콘·색·스크린리더 알림). 같은 글이어도 보일 때마다 다시 알린다
 - 색은 `DynamicResource`로 칠한다 (테마가 바뀌면 따라가게)
@@ -42,19 +42,19 @@
 - 패널에 자식을 넣던 목록(키캡, 음량 눈금, 서버 목록 등)은 `PlainItems`로: 스크린리더에 목록으로 읽히지 않고 Tab에 서지 않아 패널과 같다
 - 고르기 칸은 ComboBox 대신 `PickBox`로: 목록이 닫혀 있으면 휠로 고른 것이 바뀌지 않고 창이 스크롤된다 (ComboBox는 포커스가 있으면 휠로 항목을 바꿔, 설정 창을 스크롤하다 마이크가 모르게 바뀌었다)
 
-## Avalonia 화면 (`app/Voxt.Ui`)
+## Avalonia 화면 (`app/Carrij.Ui`)
 
 - 바인딩에는 모두 `x:DataType`(컴파일 바인딩). 경로 오타는 빌드가 잡는다
-- 색·글꼴은 `VoxtTheme.cs`가 `ThemeDictionaries`(밝은·어두운)에 같은 키로 넣고, 공용 스타일은 `VoxtStyles.axaml`. `DynamicResource`로 가리킨다. 테마는 시스템을 따른다. 앱과 미리보기는 `UiTheme.Apply`로만 준비한다
+- 색·글꼴은 `CarrijTheme.cs`가 `ThemeDictionaries`(밝은·어두운)에 같은 키로 넣고, 공용 스타일은 `CarrijStyles.axaml`. `DynamicResource`로 가리킨다. 테마는 시스템을 따른다. 앱과 미리보기는 `UiTheme.Apply`로만 준비한다
 - 아이콘은 `Icons.axaml`의 경로 키(`IconServer` 등). 글리프 글자를 쓰지 않는다
 - 안내 줄은 `HintLine`(아이콘·색·스크린리더 알림). 줄을 접어도 보여야 하는 경고는 `SettingCard`·`SettingExpander`의 `Notice`(설명 바로 아래). 스크린리더가 글자 대신 정해 준 이름을 읽어야 하는 글은 `NamedText` (Avalonia `TextBlock`은 이름을 무시하고 글자를 읽는다)
 - 운영체제마다 다른 창 일(제목 표시줄, 오버레이의 활성화하지 않는 창·놓을 화면)은 한 곳(`UiPlatform`, `IOverlayPlatform`)에서. 문구는 ViewModel이 `PlatformConventions`로 낸다
 
 ## 문구
 
-- 화면에 나오는 글은 모두 `UiText`(`app/Voxt.Core/Text/`)에 두고 `KoreanText`·`EnglishText`를 함께 채운다. axaml에서는 `{Binding X, Source={x:Static t:UiText.Current}}`. 코드나 axaml에 문구를 바로 쓰지 않는다 (로그는 예외, 한국어)
+- 화면에 나오는 글은 모두 `UiText`(`app/Carrij.Core/Text/`)에 두고 `KoreanText`·`EnglishText`를 함께 채운다. axaml에서는 `{Binding X, Source={x:Static t:UiText.Current}}`. 코드나 axaml에 문구를 바로 쓰지 않는다 (로그는 예외, 한국어)
 - 문장을 조각으로 이어 붙이지 않는다. 값이 들어가는 문장은 매개변수가 있는 멤버 하나로
-- 영어: 짧고 평이한 미국 영어, 제목·단추는 sentence case("Restart now"), 앱 이름은 소문자 `voxt`. 언어 이름은 늘 자기 언어로("한국어", "English")
+- 영어: 짧고 평이한 미국 영어, 제목·단추는 sentence case("Restart now"), 앱 이름은 `Carrij`. 언어 이름은 늘 자기 언어로("한국어", "English")
 - 영어 문구가 길다. 고정 너비로 잘리지 않게 하되 한국어 화면이 바뀌지 않는 방법으로
 
 ## 확인

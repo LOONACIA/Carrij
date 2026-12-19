@@ -38,7 +38,7 @@ jobs:
 
       # 다른 운영체제 쪽 코드도 컴파일되는지 / Make sure the other OS's code still compiles
       - name: Build (all platforms)
-        run: dotnet build -c Release -p:VoxtAllPlatforms=true
+        run: dotnet build -c Release -p:CarrijAllPlatforms=true
 
       - name: Test
         run: dotnet test -c Release

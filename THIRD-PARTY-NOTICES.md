@@ -1,7 +1,7 @@
 # Third-party notices
 
-voxt 배포 파일에 들어 있는 다른 사람의 소프트웨어와 그 라이선스.
-voxt 자체의 라이선스는 `LICENSE`(MIT).
+Carrij 배포 파일에 들어 있는 다른 사람의 소프트웨어와 그 라이선스.
+Carrij 자체의 라이선스는 `LICENSE`(MIT).
 
 | 구성 요소 | 들어 있는 곳 | 라이선스 |
 |---|---|---|
