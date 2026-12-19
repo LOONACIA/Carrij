@@ -23,13 +23,13 @@ AI 에이전트(Claude Code 등)에 프롬프트를 말로 입력하려고 만�
 
 ## 설치
 
-[GitHub Release](https://github.com/LOONACIA/Carrij/releases/latest)에서 `carrij-app-win-Setup.exe`를 받아 실행합니다.
+[GitHub Release](https://github.com/LOONACIA/Carrij/releases/latest)에서 `carrij-app-windows-Setup.exe`를 받아 실행합니다.
 
 - 관리자 권한이나 .NET 설치는 필요 없습니다
 - 설치 파일에 서명이 없어 처음에 "Windows의 PC 보호" 창이 뜹니다. **추가 정보 → 실행**을 누르세요
 - 새 버전이 나오면 알림이 뜨고, 설정 창의 **업데이트**를 눌러야 바뀝니다
 - 지우기: Windows 설정 → 앱 → 설치된 앱 → Carrij. 설정과 모델(`%LOCALAPPDATA%\carrij`)은 남으니 필요 없으면 직접 지우세요
-- 설치 없이 쓰려면 `carrij-app-win-Portable.zip`을 풀어 `carrij.exe`를 실행합니다
+- 설치 없이 쓰려면 `carrij-app-windows-Portable.zip`을 풀어 `carrij.exe`를 실행합니다
 
 처음 실행하면 설정 창이 "어디서 받아쓸까요?"를 묻습니다. 고르기 전에는 아무것도 받지 않습니다.
 - **이 PC에서**: GPU가 있으면 GPU로, 없으면 CPU로 받아씁니다. 모델 `2.0`(2B, GPU 약 1.7GB·CPU 약 2.3GB, 정확)과 `nano`(450M, 가볍고 빠름) 중 하나를 골라 받습니다. 받는 상황은 트레이 아이콘에 마우스를 올리면 보입니다. "준비됨"이 나오면 쓸 수 있습니다

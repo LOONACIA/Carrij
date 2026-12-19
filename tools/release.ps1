@@ -5,9 +5,9 @@ Carrij 릴리스 파일을 만든다 (설계 §7.2). 올리지는 않는다.
   pwsh tools/release.ps1 -Version 0.2.0  # 앱·서버 csproj의 <Version>도 이 값으로 맞춰 두고 부른다
 
 out/release/dist에 만든다:
-  carrij-app-win-Setup.exe                 Windows 설치 파일 (관리자 권한 없이 %LOCALAPPDATA%\carrij-app에 설치, 시작 메뉴, 제거)
-  carrij-app-win-Portable.zip              설치 없이 풀어 쓰는 묶음
-  carrij-app-<버전>-full.nupkg, releases.win.json, RELEASES   앱이 새 버전을 확인·받는 데 쓴다 (함께 올린다)
+  carrij-app-windows-Setup.exe                 Windows 설치 파일 (관리자 권한 없이 %LOCALAPPDATA%\carrij-app에 설치, 시작 메뉴, 제거)
+  carrij-app-windows-Portable.zip              설치 없이 풀어 쓰는 묶음
+  carrij-app-<버전>-windows-full.nupkg, releases.windows.json, RELEASES-windows   앱이 새 버전을 확인·받는 데 쓴다 (함께 올린다)
   carrij-server-macos-arm64.tar.gz(.sha256), carrij-server-setup.sh   Mac 원격 서버와 한 줄 설치 스크립트
 
 올리기 (GitHub Release, 태그 v<버전>): gh release create v<버전> out/release/dist/* --title "Carrij <버전>" --notes-file <노트>
@@ -83,9 +83,10 @@ if ($serverReported -notmatch [regex]::Escape($Version)) { throw "서버 --versi
 # 5. Windows 설치 파일 (Velopack). 시작 메뉴에만 바로 가기 (트레이 앱이라 바탕 화면은 두지 않는다).
 #    packId가 설치 폴더 이름이고 제거하면 그 폴더를 통째로 지운다: 설정·모델이 있는 %LOCALAPPDATA%\carrij와 겹치지 않게 carrij-app.
 #    한번 배포하면 바꾸지 않는다 (바꾸면 업데이트가 끊긴다)
+#    채널은 기본값 win이 아닌 windows: 옛 이름 voxt 0.2.0이 보는 releases.win.json과 겹치지 않게 (옛 앱이 Carrij를 자기 업데이트로 받지 않음)
 Invoke-Checked 'Windows 설치 파일 (vpk pack)' {
     dotnet tool restore | Out-Null
-    dotnet vpk pack --packId carrij-app --packVersion $Version --packDir $win --mainExe carrij.exe --packTitle Carrij --packAuthors LOONACIA `
+    dotnet vpk pack --packId carrij-app --packVersion $Version --packDir $win --mainExe carrij.exe --packTitle Carrij --packAuthors LOONACIA --channel windows `
         --icon app/Carrij.WinApp/carrij.ico --shortcuts StartMenuRoot --outputDir $dist --yes
 }
 

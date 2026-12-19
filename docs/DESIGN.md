@@ -406,11 +406,11 @@ Carrij를 쓰는 Windows PC가 자기 서버를 같은 네트워크의 다른 PC
 
 ### 7.2 배포 파일 (GitHub Release)
 Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로 끝나게 한다. 사용자는 .NET·Python을 설치하지 않는다 (이유는 `docs/DECISIONS.md` "배포"). 앱과 서버는 같은 버전 번호를 쓴다.
-- **Windows 설치 파일** (`carrij-app-win-Setup.exe`, Velopack. 구현함): `carrij.exe`와 서버(`server\`, 둘 다 .NET 런타임 포함, win-x64), 라이선스. 관리자 권한 없이 `%LOCALAPPDATA%\carrij-app`에 설치하고 시작 메뉴 바로 가기와 "설치된 앱"의 제거 항목을 만든 뒤 바로 실행한다
+- **Windows 설치 파일** (`carrij-app-windows-Setup.exe`, Velopack. 구현함): `carrij.exe`와 서버(`server\`, 둘 다 .NET 런타임 포함, win-x64), 라이선스. 관리자 권한 없이 `%LOCALAPPDATA%\carrij-app`에 설치하고 시작 메뉴 바로 가기와 "설치된 앱"의 제거 항목을 만든 뒤 바로 실행한다
   - 설치 폴더는 데이터 폴더(`%LOCALAPPDATA%\carrij`: 설정, 모델, 로그)와 따로 둔다. 제거하면 설치 폴더를 통째로 지우므로 같으면 모델(수 GB)과 설정까지 지워진다. packId `carrij-app`은 바꾸지 않는다 (바꾸면 업데이트가 끊긴다)
   - 제거할 때 자동 실행 등록을 지운다 (`Program.Main`의 Velopack 훅). 데이터 폴더는 남긴다
   - 진입점은 `Program.Main`: Velopack이 설치·업데이트·제거 때 부르면 그 일만 하고 끝난다. 그 밖에는 Avalonia 앱
-  - 설치 없이 쓰는 `carrij-app-win-Portable.zip`도 함께 낸다
+  - 설치 없이 쓰는 `carrij-app-windows-Portable.zip`도 함께 낸다
   - 서명하지 않는다: 처음에 SmartScreen 경고가 뜬다 (README에 안내)
 - **업데이트** (구현함): 앱이 시작 3초 뒤, 그다음 6시간마다 GitHub Release를 확인한다(`Updater`). 설정 창을 열 때 확인한 지 1시간이 넘었으면(또는 아직 확인하지 않았거나 실패했으면) 다시 확인한다. 새 버전이 있으면 트레이 알림을 한 번 띄우고(포커스를 가져가지 않음), 설정 창 맨 위 카드에 "새 버전 … · 업데이트"를 보인다.
   - 카드에는 그 릴리스 노트의 요약과 "변경 사항 전체 보기"(브라우저로 릴리스 페이지)를 함께 보인다. 요약은 GitHub API(`/repos/…/releases/tags/v<버전>`)의 본문에서 화면 언어 부분(영어 `---` 한국어)의 첫 목록 항목을 3개까지, 항목마다 첫 문장만 마크다운 없이 뽑는다(`ReleaseNotes`). 노트를 받지 못하면 요약 없이 알린다 누르면 받아서, 앱을 정상 종료(설정 저장·서버 정리)한 뒤 바꾸고 다시 실행한다. 저절로 바꾸지 않는다. 녹음·받아쓰는 중에는 하지 않는다. 설치 파일로 설치하지 않은 실행(개발 빌드)은 확인하지 않는다. "고급 → 버전"에서 지금 버전을 보고 직접 확인할 수 있다
@@ -432,7 +432,7 @@ Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로
   - 서버 오류면 맨 위 카드의 원인 옆에 **다시 시도**(서버 다시 띄우기. 받다 멈춘 모델은 이어 받음)
   - `server.runLocal`의 기본값은 false(아직 고르지 않음). 첫 실행에 모델이 이미 있고 이 컴퓨터가 서버가 아니면 true로 두고 바로 띄운다
 - **아이콘**: exe·설치 파일·시작 메뉴·설정 창·트레이는 같은 그림 `app/Carrij.WinApp/carrij.ico`
-- **릴리스 스크립트** (`tools/release.ps1`, 구현함): 앱·서버 csproj의 버전이 같은지 확인 → 앱과 서버를 따로 `dotnet publish`(self-contained, publish에는 `BundleServer.targets`가 없으므로) → `.lib`·`.pdb` 빼기 → 라이선스 복사 → 들어 있어야 할 파일 확인 → `vpk pack` → Mac 묶음·해시·설치 스크립트. 결과는 `out/release/dist`. 올리기는 `v*` 태그를 push하면 GitHub Actions가 같은 스크립트로 만들어 초안 릴리스에 올리고, 공개는 사람이 초안을 확인하고 누른다 (`docs/DEVELOPMENT.md` "릴리스 파일"). Velopack의 `releases.win.json`·`*.nupkg`도 함께 올려야 앱이 새 버전을 찾는다
+- **릴리스 스크립트** (`tools/release.ps1`, 구현함): 앱·서버 csproj의 버전이 같은지 확인 → 앱과 서버를 따로 `dotnet publish`(self-contained, publish에는 `BundleServer.targets`가 없으므로) → `.lib`·`.pdb` 빼기 → 라이선스 복사 → 들어 있어야 할 파일 확인 → `vpk pack` → Mac 묶음·해시·설치 스크립트. 결과는 `out/release/dist`. 올리기는 `v*` 태그를 push하면 GitHub Actions가 같은 스크립트로 만들어 초안 릴리스에 올리고, 공개는 사람이 초안을 확인하고 누른다 (`docs/DEVELOPMENT.md` "릴리스 파일"). Velopack의 `releases.windows.json`·`*.nupkg`도 함께 올려야 앱이 새 버전을 찾는다
 - **라이선스**: 저장소 루트 `LICENSE`(MIT)와 `THIRD-PARTY-NOTICES.md`(구성 요소, 글꼴, 모델 Apache 2.0). 배포 파일에도 넣는다
 
 

@@ -23,13 +23,13 @@ It was built for speaking prompts to AI agents (Claude Code and the like), but i
 
 ## Install
 
-Download `carrij-app-win-Setup.exe` from [GitHub Releases](https://github.com/LOONACIA/Carrij/releases/latest) and run it.
+Download `carrij-app-windows-Setup.exe` from [GitHub Releases](https://github.com/LOONACIA/Carrij/releases/latest) and run it.
 
 - No administrator rights or .NET install needed
 - The installer isn't signed, so Windows shows a "Windows protected your PC" screen the first time. Select **More info → Run anyway**
 - When a new version is out, Carrij lets you know. It only updates when you select **Update** in Settings
 - To uninstall: Windows Settings → Apps → Installed apps → Carrij. Your settings and models (`%LOCALAPPDATA%\carrij`) stay behind; delete them yourself if you don't need them
-- To run without installing, unzip `carrij-app-win-Portable.zip` and run `carrij.exe`
+- To run without installing, unzip `carrij-app-windows-Portable.zip` and run `carrij.exe`
 
 On first launch, Settings asks **Where should Carrij transcribe?** Nothing is downloaded until you choose.
 - **On this PC**: transcribes on the GPU if there is one, otherwise on the CPU. Pick a model to download: `2.0` (2B, about 1.7 GB for GPU or 2.3 GB for CPU, most accurate) or `nano` (450M, light and fast). Hover over the tray icon to see progress; once it says "Ready", you're set
