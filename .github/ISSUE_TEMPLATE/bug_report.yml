@@ -32,7 +32,7 @@ body:
     attributes:
       label: Carrij 버전 / Carrij version
       description: 설정 창 → 고급 → 버전 / Settings → Advanced → Version
-      placeholder: "0.2.0"
+      placeholder: "0.3.0"
     validations:
       required: true
 
