@@ -432,7 +432,7 @@ Windows는 설치 파일을 눌러 끝나고, Mac 서버는 터미널 한 줄로
   - 서버 오류면 맨 위 카드의 원인 옆에 **다시 시도**(서버 다시 띄우기. 받다 멈춘 모델은 이어 받음)
   - `server.runLocal`의 기본값은 false(아직 고르지 않음). 첫 실행에 모델이 이미 있고 이 컴퓨터가 서버가 아니면 true로 두고 바로 띄운다
 - **아이콘**: exe·설치 파일·시작 메뉴·설정 창·트레이는 같은 그림 `app/Carrij.WinApp/carrij.ico`
-- **릴리스 스크립트** (`tools/release.ps1`, 구현함): 앱·서버 csproj의 버전이 같은지 확인 → 앱과 서버를 따로 `dotnet publish`(self-contained, publish에는 `BundleServer.targets`가 없으므로) → `.lib`·`.pdb` 빼기 → 라이선스 복사 → 들어 있어야 할 파일 확인 → `vpk pack` → Mac 묶음·해시·설치 스크립트. 결과는 `out/release/dist`. 올리기는 `v*` 태그를 push하면 GitHub Actions가 같은 스크립트로 만들어 초안 릴리스에 올리고, 공개는 사람이 초안을 확인하고 누른다 (`docs/DEVELOPMENT.md` "릴리스 파일"). Velopack의 `releases.windows.json`·`*.nupkg`도 함께 올려야 앱이 새 버전을 찾는다
+- **릴리스 스크립트** (`tools/release.ps1`, 구현함): 앱·서버 csproj의 버전이 같은지 확인 → 앱과 서버를 따로 `dotnet publish`(self-contained, publish에는 `BundleServer.targets`가 없으므로) → `.lib`·`.pdb` 빼기 → 라이선스 복사 → 들어 있어야 할 파일 확인 → `vpk pack` → Mac 묶음·해시·설치 스크립트. 결과는 `out/release/dist`. `v*` 태그를 push하면 GitHub Actions가 태그 커밋의 Windows·macOS CI가 모두 성공한 뒤 같은 스크립트로 만들고 Windows 설치·업데이트와 Mac 서버 묶음·서비스 등록을 확인한 다음 그 파일을 초안 릴리스에 올린다. 서버 동작 확인에는 가짜 모델을 쓴다. 공개는 사람이 초안을 확인하고 누른다 (`docs/DEVELOPMENT.md` "릴리스 파일"). Velopack의 `releases.windows.json`·`*.nupkg`도 함께 올려야 앱이 새 버전을 찾는다
 - **라이선스**: 저장소 루트 `LICENSE`(MIT)와 `THIRD-PARTY-NOTICES.md`(구성 요소, 글꼴, 모델 Apache 2.0). 배포 파일에도 넣는다
 
 

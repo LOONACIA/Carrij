@@ -80,7 +80,7 @@ pwsh tools/release.ps1
 
 앱과 서버 csproj의 `<Version>`이 같아야 한다 (다르면 멈춤. 새 버전이면 두 곳을 먼저 고친다). `out/release/dist`에 Windows 설치 파일(`carrij-app-windows-Setup.exe`, Velopack), 설치 없이 쓰는 zip, 업데이트용 파일(`releases.windows.json`, `*.nupkg`), Mac 서버 묶음과 한 줄 설치 스크립트가 생긴다. 무엇이 들어 있어야 하는지 확인하고, 빠지면 멈춘다. Velopack의 `vpk`는 `dotnet-tools.json`에 있어 스크립트가 복원한다.
 
-올리기는 태그로: 앱(`Carrij.WinApp`·`Carrij.MacApp`)과 서버 csproj의 `<Version>`을 올려 커밋하고 `git tag v<버전> && git push origin v<버전>`. GitHub Actions의 Release 워크플로우(`.github/workflows/release.yml`, Windows)가 테스트 → `release.ps1 -Version <버전>` → **초안(draft)** 릴리스에 파일과 자동 노트를 올린다. GitHub에서 초안의 파일과 노트를 확인하고 "Publish release"를 누르면 공개된다. 앱의 업데이트 확인과 Mac 한 줄 설치는 공개된 "최신 릴리스"만 보므로, 초안인 동안은 사용자에게 나가지 않는다.
+올리기는 태그로: 앱(`Carrij.WinApp`·`Carrij.MacApp`)과 서버 csproj의 `<Version>`을 올려 커밋하고 `git tag v<버전> && git push origin v<버전>`. GitHub Actions의 Release 워크플로우(`.github/workflows/release.yml`)가 태그 커밋에서 Windows·macOS CI를 실행하고 둘 다 성공하면 Windows에서 `release.ps1 -Version <버전>`으로 파일을 만든다. Windows 설치·업데이트와 Mac 서버 묶음·서비스 등록을 확인한 뒤 같은 파일을 **초안(draft)** 릴리스에 올린다. 설치·업데이트 확인은 CI의 격리된 Windows runner에서만 무인으로 돌리고, 서버 받아쓰기는 양쪽 모두 가짜 모델을 쓴다. 실제 모델은 위의 별도 수동 테스트가 필요하다. GitHub에서 초안의 파일과 노트를 확인하고 "Publish release"를 누르면 공개된다. 앱의 업데이트 확인과 Mac 한 줄 설치는 공개된 "최신 릴리스"만 보므로, 초안인 동안은 사용자에게 나가지 않는다.
 
 노트는 영어, `---` 줄, 한국어 순서로 쓴다. 앱의 업데이트 카드는 화면 언어 부분의 **첫 목록**(`- ` 항목) 3개까지, 항목마다 첫 문장만 보인다. 가장 알려야 할 변화를 첫 목록 앞쪽에, 첫 문장에 담는다.
 
